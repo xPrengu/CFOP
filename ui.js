@@ -116,13 +116,13 @@ const go = h => { location.hash = h; };
 const CFOP_STAGES = [
 {id:'cross',name:'Cross',description:'Solve the four bottom cross edges.',available:false},
 {id:'f2l',name:'F2L',description:'Pair and insert all four corner-edge pairs.',available:true},
-{id:'oll',name:'OLL',description:'Orient the last layer.',available:false},
+{id:'oll',name:'OLL',description:'Orient the last layer with 2-Look and full OLL.',available:true},
 {id:'pll',name:'PLL',description:'Permute the last layer to finish the cube.',available:false}
 ];
 function pHome(){
  const s=L.summary();
  app.innerHTML=`<section class="hero"><div class="mono small" style="color:var(--accent)">CFOP TRAINER</div><h1>Master CFOP, one step at a time.</h1><p class="sub">Learn recognition and practise verified algorithms on an interactive cube.</p><div class="row"><a class="btn primary" href="#/learn">Start F2L learning</a><a class="btn" href="#/library">Explore library</a></div></section>
- <section class="card"><h3>CFOP learning roadmap</h3><div class="grid">${CFOP_STAGES.map((st,i)=>`<article class="panel"><div class="mono small">0${i+1} / ${st.id.toUpperCase()}</div><h3>${st.name}</h3><p class="muted small">${st.description}</p>${st.available?`<p class="small">${s.coreMastered}/${s.coreTotal} standard cases mastered</p><div class="row"><a class="btn sm primary" href="#/learn">Learn</a><a class="btn sm" href="#/practice">Practice</a></div>`:'<span class="chip">Not available yet</span>'}</article>`).join('')}</div></section>
+ <section class="card"><h3>CFOP learning roadmap</h3><div class="grid">${CFOP_STAGES.map((st,i)=>`<article class="panel"><div class="mono small">0${i+1} / ${st.id.toUpperCase()}</div><h3>${st.name}</h3><p class="muted small">${st.description}</p>${st.available?(st.id==='f2l'?'<p class="small">'+s.coreMastered+'/'+s.coreTotal+' standard cases mastered</p><div class="row"><a class="btn sm primary" href="#/learn?stage=f2l">Learn</a><a class="btn sm" href="#/practice?stage=f2l">Practice</a></div>':'<p class="small">'+OLL_DATA.summary().mastered+'/57 OLL cases mastered</p><div class="row"><a class="btn sm primary" href="#/learn?stage=oll">Learn</a><a class="btn sm" href="#/practice?stage=oll">Practice</a></div>'):'<span class="chip">Not available yet</span>'}</article>`).join('')}</div></section>
  <div class="card smart"><div><div class="mono small" style="color:var(--accent)">SMART PRACTICE</div><h3>Let the trainer choose your next case</h3><p class="muted small">Based on accuracy, hints, speed and review schedule.</p></div><button class="btn primary" id="smartBtn">Smart Practice</button></div>
  <div class="menu">${[['library','Algorithm Library','Browse verified cases.'],['learn','Learn','Study notation and guided demonstrations.'],['practice','Practice','Execute algorithms on the interactive cube.'],['progress','Progress','Track mastery and solving times.'],['levels','F2L Levels','Follow five structured F2L levels.']].map(([k,t,d])=>`<a class="card" href="#/${k}"><h3>${t}</h3><p class="muted small">${d}</p></a>`).join('')}</div>
  <div class="stat-row"><div class="stat"><b>Level ${s.level}</b><span>${s.mastered}/${s.total} cases mastered</span></div><div class="stat"><b>${pct(s.accuracy)}</b><span>Success rate</span></div><div class="stat"><b>${s.attempts}</b><span>Attempts</span></div><div class="stat"><b>${s.streak}</b><span>Day streak</span></div></div>`;
@@ -882,12 +882,10 @@ function pOLLPractice(q) {
 function pPractice(parts, q) {
   if (parts[1] === 'run') return runPractice(q);
   if (parts[1] === 'oll') return runOLLPractice(q);
-  if (parts[1] === 'oll') return runOLLPractice(q);
   const requestedStage = (q.get('stage') || pf.stage || 'f2l').toLowerCase();
   pf.stage = ['cross', 'f2l', 'oll', 'pll'].includes(requestedStage) ? requestedStage : 'f2l';
   const unlocked = L.unlockedCases();
   const dueCount = L.dueCases().length;
-  if (pf.stage === 'oll') return pOLLPractice(q);
   if (pf.stage === 'oll') return pOLLPractice(q);
   app.innerHTML =
     '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING</div><h1 class="page-title">Practice</h1>' +
