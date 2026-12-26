@@ -94,7 +94,7 @@ const CubeView = (() => {
         if (ptrs.size > 2) return;
         if (this.camAnim) return;
         const refHit = (() => { const h = e.target.closest && e.target.closest('.f'); return !!(h && !h.classList.contains('int') && h._pos && h._L === this.refFace); })();
-        if (this.turnOn && this.locked && !(this.frontMode && !refHit)) { if (this.animating || this.snapping) return;
+        if (this.turnOn && (this.locked || this.frontMode) && !(this.frontMode && !refHit)) { if (this.animating || this.snapping) return;
           const hit = e.target.closest && e.target.closest('.f'), ok = hit && !hit.classList.contains('int') && hit._pos;
           if (!ok) return;   // empty space: the page may scroll
           const centre = hit._pos.filter(x => x).length === 1;
