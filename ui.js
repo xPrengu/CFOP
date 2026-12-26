@@ -198,7 +198,7 @@ function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1;
       (st.attempts ? ' · ' + pct(st.accuracy) + ' (' + st.successes + '/' + st.attempts + ')' : '') + '</div>' +
     '<div class="chips">' + diffChip(c.difficulty) +
       (c.core || c.level ? '<span class="chip">Level ' + c.level + '</span>' : '') +
-      (L.caseUnlocked(c) ? '' : '<span class="chip bad">🔒 Locked</span>') +
+      '' +
       (c.tag === 'flowchart' ? '<span class="chip acc">From the flowchart</span>' : c.core ? '<span class="chip">Standard case ' + c.classId + '</span>' : '<span class="chip">Additional standard' + (c.classId ? ' · same case as ' + c.classId : '') + '</span>') +
       (alts > 0 ? '<span class="chip ok">+' + alts + ' verified alternative' + (alts > 1 ? 's' : '') + '</span>' : '') +
       (c.verified ? '' : '<span class="chip bad">Unverified: not playable</span>') + '</div></div>' +
