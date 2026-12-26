@@ -2,7 +2,7 @@
 (() => {
 const L = Logic, E = Engine;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const app = $('#app');
+const app = $$('#app');
 const SPEED = { slow: 900, normal: 520, fast: 240 };
 const speedMs = () => SPEED[L.settings().speed] || 520;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -30,7 +30,7 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 // ---------- cube helper ----------
 function mountCube(host, c, st, o = {}) {
   host.innerHTML = `<div class="scene ${o.small ? 'small' : ''} ${o.mini ? 'mini' : ''} ${o.oll ? 'oll-scene' : ''}"><div class="cube"></div></div>`;
-  const scene = $('.scene', host), root = $('.cube', host);
+  const scene = $$('.scene', host), root = $$('.cube', host);
   const view = new CubeView(root, { yaw: c.side === 'left' ? 38 : -38, drag: (o.mini || o.noDrag) ? null : scene });
   const d = c.slot ? E.SLOT_DEFS[c.slot] : null;
   const cornerIds = d ? new Set(E.cubieSlots(d.corner)) : (c.stage === 'oll' || c.stage === 'pll') ? new Set(OLL_DATA.topCornerIds) : new Set();
@@ -135,11 +135,11 @@ const notationHTML = open => `<details class="fold nota" ${open ? 'open' : ''}><
 
 // ---------- router ----------
 const NAV = [['home', 'Home'], ['library', 'Library'], ['learn', 'Learn'], ['levels', 'Levels'], ['practice', 'Practice'], ['progress', 'Progress'], ['settings', 'Settings']];
-function buildHeader() { $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}</a>`).join('');
-  $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); }
+function buildHeader() { $$('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}</a>`).join('');
+  $$('#menuBtn').onclick = () => $$('#nav').classList.toggle('open'); }
 function parseHash() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [path, q] = h.split('?'); return { parts: path.split('/'), q: new URLSearchParams(q || '') }; }
 function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
-  const { parts, q } = parseHash(), top = parts[0]; $('#nav').classList.remove('open');
+  const { parts, q } = parseHash(), top = parts[0]; $$('#nav').classList.remove('open');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
   window.scrollTo(0, 0);
   try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); }
@@ -161,13 +161,13 @@ function pHome(){
  <div class="card smart"><div><div class="mono small" style="color:var(--accent)">SMART PRACTICE</div><h3>Let the trainer choose your next case</h3><p class="muted small">Based on accuracy, hints, speed and review schedule.</p></div><button class="btn primary" id="smartBtn">Smart Practice</button></div>
  <div class="menu">${[['library','Algorithm Library','Browse verified cases.'],['learn','Learn','Study notation and guided demonstrations.'],['practice','Practice','Execute algorithms on the interactive cube.'],['progress','Progress','Track mastery and solving times.'],['levels','F2L Levels','Follow five structured F2L levels.']].map(([k,t,d])=>`<a class="card" href="#/${k}"><h3>${t}</h3><p class="muted small">${d}</p></a>`).join('')}</div>
  <div class="stat-row"><div class="stat"><b>Level ${s.level}</b><span>${s.mastered}/${s.total} cases mastered</span></div><div class="stat"><b>${pct(s.accuracy)}</b><span>Success rate</span></div><div class="stat"><b>${s.attempts}</b><span>Attempts</span></div><div class="stat"><b>${s.streak}</b><span>Day streak</span></div></div>`;
- $('#smartBtn').onclick=startSmart;
+ $$('#smartBtn').onclick=startSmart;
 }
 function pLibrary(){
  app.innerHTML=`<div class="library-head"><div><div class="kicker">CFOP REFERENCE</div><h1 class="page-title">Algorithm Library</h1><p class="sub">One searchable reference for F2L, OLL and PLL, with real cube-state previews.</p></div><span class="library-total" id="libraryCount"></span></div>
   <div class="library-toolbar"><input id="librarySearch" type="search" placeholder="Search case, shape, or algorithm" aria-label="Search algorithms"><select id="libraryDifficulty" aria-label="Difficulty"><option value="">All difficulties</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
   <div class="row library-actions"><span class="muted small">Open a stage, then a folder to explore its cases.</span><span class="row"><button class="btn sm" id="libraryExpand">Expand all</button><button class="btn sm" id="libraryCollapse">Collapse all</button></span></div><div id="libraryFolders"></div>`;
- const search=$('#librarySearch'),difficulty=$('#libraryDifficulty'),host=$('#libraryFolders');
+ const search=$$('#librarySearch'),difficulty=$$('#libraryDifficulty'),host=$$('#libraryFolders');
  let expandedStages=new Set(['f2l','oll','pll']),expandedF2LGroups=new Set(),expandedOLLGroups=new Set(['oclL']),expandedPLLGroups=new Set(['edges']);
  function render(){
   const query=search.value.trim().toLowerCase(),diff=difficulty.value;
@@ -195,16 +195,16 @@ function pLibrary(){
   host.innerHTML=`<details class="lib-stage" data-stage="f2l" ${expandedStages.has('f2l')?'open':''}><summary><span class="stage-index">02</span><span class="stage-name"><b>F2L</b><small>First two layers · pair and insert all four corner-edge pairs</small></span><span class="stage-count">${cases.length} cases</span></summary><div class="lib-stage-body">${f2lGroups||'<p class="muted">No F2L cases match your search.</p>'}</div></details>
    <details class="lib-stage" data-stage="oll" ${expandedStages.has('oll')?'open':''}><summary><span class="stage-index">03</span><span class="stage-name"><b>OLL</b><small>Orient the last layer · 14 recognition groups</small></span><span class="stage-count">${ollCases.length}/57</span></summary><div class="lib-stage-body">${twoLookMarkup}${shapeGroups}</div></details>
    <details class="lib-stage" data-stage="pll" ${expandedStages.has('pll')?'open':''}><summary><span class="stage-index">04</span><span class="stage-name"><b>PLL</b><small>Permute the last layer · finish the cube</small></span><span class="stage-count">${pllCases.length}/21</span></summary><div class="lib-stage-body">${pllTwoLookMarkup}${pllGroups}</div></details>`;
-  $('#libraryCount').textContent=`${cases.length} F2L · ${ollCases.length} OLL · ${pllCases.length} PLL`;
+  $$('#libraryCount').textContent=`${cases.length} F2L · ${ollCases.length} OLL · ${pllCases.length} PLL`;
   $$('details[data-stage]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedStages.add(d.dataset.stage);else expandedStages.delete(d.dataset.stage);}));
   $$('details[data-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedF2LGroups.add(d.dataset.group);else expandedF2LGroups.delete(d.dataset.group);}));
-  $('details[data-oll-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedOLLGroups.add(d.dataset.ollGroup);else expandedOLLGroups.delete(d.dataset.ollGroup);}));
-  $('details[data-pll-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedPLLGroups.add(d.dataset.pllGroup);else expandedPLLGroups.delete(d.dataset.pllGroup);}));
+  $$('details[data-oll-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedOLLGroups.add(d.dataset.ollGroup);else expandedOLLGroups.delete(d.dataset.ollGroup);}));
+  $$('details[data-pll-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedPLLGroups.add(d.dataset.pllGroup);else expandedPLLGroups.delete(d.dataset.pllGroup);}));
   hydrateCaseCubePreviews(host);hydrateOLLCasePreviews(host);hydratePLLCasePreviews(host);
  }
  search.oninput=render;difficulty.onchange=render;
- $('#libraryExpand').onclick=()=>{$$('details',host).forEach(d=>d.open=true);expandedStages.add('f2l');expandedStages.add('oll');expandedStages.add('pll');['A','B','C'].forEach(k=>expandedF2LGroups.add(k));OLL_DATA.groups().forEach(g=>expandedOLLGroups.add(g.id));PLL_DATA.groups().forEach(g=>expandedPLLGroups.add(g.id));};
- $('#libraryCollapse').onclick=()=>{$$('details',host).forEach(d=>d.open=false);expandedStages.clear();expandedF2LGroups.clear();expandedOLLGroups.clear();expandedPLLGroups.clear();};
+ $$('#libraryExpand').onclick=()=>{$$('details',host).forEach(d=>d.open=true);expandedStages.add('f2l');expandedStages.add('oll');expandedStages.add('pll');['A','B','C'].forEach(k=>expandedF2LGroups.add(k));OLL_DATA.groups().forEach(g=>expandedOLLGroups.add(g.id));PLL_DATA.groups().forEach(g=>expandedPLLGroups.add(g.id));};
+ $$('#libraryCollapse').onclick=()=>{$$('details',host).forEach(d=>d.open=false);expandedStages.clear();expandedF2LGroups.clear();expandedOLLGroups.clear();expandedPLLGroups.clear();};
  render();
 }
 function startSmart() { const r = L.recommend(); if (!r) return toast('No verified cases available.'); nextReason = r.why; go(`/practice/run?case=${r.c.id}&mode=smart`); }
@@ -281,7 +281,7 @@ function pLearn(parts, q) {
    <div id="learnStage"></div>`;
 
   $$('[data-stage]').forEach(b => b.onclick = () => go('/learn?stage=' + b.dataset.stage));
-  const host = $('#learnStage');
+  const host = $$('#learnStage');
 
 
   function renderF2L() {
@@ -322,7 +322,7 @@ function pLearn(parts, q) {
       '<div id="learnBody" class="f2l-case-groups"></div></section>'
     );
     $$('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
-    if(tab==='moves'){moveGuide($('#learnMoveBody',host));return;}
+    if(tab==='moves'){moveGuide($$('#learnMoveBody',host));return;}
     let openGroups=new Set(['A']);
     const redraw=()=>{
       const filtered=libFilter();
@@ -334,22 +334,22 @@ function pLearn(parts, q) {
         const c=counts[key];
         return '<details class="oll-shape-group f2l-learn-group" data-f2l-group="'+key+'" '+(open?'open':'')+'><summary><span class="f2l-group-key">'+key+'</span><span><b>'+key+' · '+esc(L.CATEGORIES[key])+'</b><small>'+groupTips[key]+'</small></span><em>'+list.length+' cases</em></summary><div class="cases">'+(list.map(caseCard).join('')||'<p class="muted small">No cases in this group match the current filters.</p>')+'</div></details>';
       }).join('');
-      $('#learnBody',host).innerHTML=html||'<p class="muted">No cases match these filters.</p>';
+      $$('#learnBody',host).innerHTML=html||'<p class="muted">No cases match these filters.</p>';
       const count=filtered.length;
-      $('#f2lFilterCount',host).textContent=count+' of '+verifiedTotal+' verified F2L cases';
+      $$('#f2lFilterCount',host).textContent=count+' of '+verifiedTotal+' verified F2L cases';
       $$('[data-f2l-group]',host).forEach(details=>details.addEventListener('toggle',()=>{
         if(details.open)openGroups.add(details.dataset.f2lGroup);else openGroups.delete(details.dataset.f2lGroup);
       }));
-      hydrateCaseCubePreviews($('#learnBody',host));
+      hydrateCaseCubePreviews($$('#learnBody',host));
     };
-    $('#lfQ',host).oninput=e=>{LF.q=e.target.value;redraw();};
-    $('#lfD',host).onchange=e=>{LF.diff=e.target.value;redraw();};
-    $('#lfM',host).onchange=e=>{LF.mastery=e.target.value;redraw();};
-    $('#lfL',host).onchange=e=>{LF.level=e.target.value;redraw();};
-    $('#lfS',host).onchange=e=>{LF.slot=e.target.value;redraw();};
-    $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
-    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
-    $('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
+    $$('#lfQ',host).oninput=e=>{LF.q=e.target.value;redraw();};
+    $$('#lfD',host).onchange=e=>{LF.diff=e.target.value;redraw();};
+    $$('#lfM',host).onchange=e=>{LF.mastery=e.target.value;redraw();};
+    $$('#lfL',host).onchange=e=>{LF.level=e.target.value;redraw();};
+    $$('#lfS',host).onchange=e=>{LF.slot=e.target.value;redraw();};
+    $$('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
+    $$('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
+    $$('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
     redraw();
   }
 
@@ -377,14 +377,14 @@ function pLearn(parts, q) {
       <div id="ollLearnGroups">${groupMarkup(OLL_DATA.groups())}</div>
      </section>
      <div class="data-status"><b>Verified case data loaded.</b><p>All 57 algorithms have generated starting states. Each state is checked to preserve the solved Cross/F2L, and applying its reference algorithm restores the cube.</p></div>`;
-    const groupHost=$('#ollLearnGroups',host);
+    const groupHost=$$('#ollLearnGroups',host);
     const redraw=()=>{
-      const q=$('#ollLearnSearch',host).value.trim().toLowerCase();
+      const q=$$('#ollLearnSearch',host).value.trim().toLowerCase();
       const groups=OLL_DATA.groups().map(g=>({...g,items:g.items.filter(c=>!q||[c.name,c.id,c.algorithm,c.groupLabel,String(c.number)].join(' ').toLowerCase().includes(q))})).filter(g=>!q||g.items.length);
       groupHost.innerHTML=groupMarkup(groups);
       hydrateOLLCasePreviews(host);
     };
-    $('#ollLearnSearch',host).oninput=redraw;
+    $$('#ollLearnSearch',host).oninput=redraw;
     hydrateOLLCasePreviews(host);
   }
 
@@ -407,14 +407,14 @@ function pLearn(parts, q) {
       '<div class="library-toolbar"><input id="pllLearnSearch" type="search" placeholder="Search PLL name, group, or algorithm" aria-label="Search PLL cases"></div>'+
       '<div id="pllLearnGroups">'+groupMarkup(groups)+'</div></section>'+
     '<div class="data-status"><b>21 verified PLL cases loaded.</b><p>All starting states preserve the solved Cross, F2L and OLL. Applying each reference algorithm returns the cube to the solved state, with final U alignment accepted.</p></div>';
-    const groupHost=$('#pllLearnGroups',host);
+    const groupHost=$$('#pllLearnGroups',host);
     const redraw=()=>{
-      const q=$('#pllLearnSearch',host).value.trim().toLowerCase();
+      const q=$$('#pllLearnSearch',host).value.trim().toLowerCase();
       const filtered=PLL_DATA.groups().map(g=>({...g,items:g.items.filter(c=>[c.name,c.id,c.algorithm,c.groupLabel,c.shortName].join(' ').toLowerCase().includes(q))})).filter(g=>!q||g.items.length);
       groupHost.innerHTML=groupMarkup(filtered);
       hydratePLLCasePreviews(host);
     };
-    $('#pllLearnSearch',host).oninput=redraw;
+    $$('#pllLearnSearch',host).oninput=redraw;
     hydratePLLCasePreviews(host);
   }
 
@@ -428,19 +428,19 @@ function moveGuide(host) {
   host.innerHTML = `${notationHTML(true)}<div class="trainer" style="margin-top:12px"><div class="cubepanel"><div id="mgCube"></div><div class="cube-caption" id="mgCap">Tap a move. The layer it turns lights up, then the cube performs it.</div>
     <div class="row" style="margin-top:8px"><button class="btn sm" id="mgReset">Reset cube</button></div></div>
    <div><div class="panel"><h3>Moves</h3><div class="pad" id="mgPad"></div></div><div class="panel" id="mgUse"><h3>How the moves are used in the F2L cases</h3><p class="muted">Select a move to see what it does in the real cases.</p></div></div></div>`;
-  const c = L.byId('insert1-right'); const view = mountCube($('#mgCube'), c, E.solved(), { mode: 'full' }); view.decor.slotSlots = new Set(); view.setDecor({ cornerIds: new Set(), edgeIds: new Set(), slot: false }); view.setState(E.solved());
-  $('#mgPad').innerHTML = MOVE_FACES.map(([f, n]) => `<div class="pgroup"><h4>${n} (${f})</h4><div>${[f, f + "'", f + '2'].map(m => `<button data-m="${m}">${nice(m)}</button>`).join('')}</div></div>`).join('');
+  const c = L.byId('insert1-right'); const view = mountCube($$('#mgCube'), c, E.solved(), { mode: 'full' }); view.decor.slotSlots = new Set(); view.setDecor({ cornerIds: new Set(), edgeIds: new Set(), slot: false }); view.setState(E.solved());
+  $$('#mgPad').innerHTML = MOVE_FACES.map(([f, n]) => `<div class="pgroup"><h4>${n} (${f})</h4><div>${[f, f + "'", f + '2'].map(m => `<button data-m="${m}">${nice(m)}</button>`).join('')}</div></div>`).join('');
   let busy = false;
-  $$('#mgPad button').forEach(b => b.onclick = async () => { if (busy) return; busy = true; const m = b.dataset.m; $('#mgCap').innerHTML = `<b>${nice(m)}</b>: ${esc(L.moveWords(m))}.`;
+  $$('#mgPad button').forEach(b => b.onclick = async () => { if (busy) return; busy = true; const m = b.dataset.m; $$('#mgCap').innerHTML = `<b>${nice(m)}</b>: ${esc(L.moveWords(m))}.`;
     await view.move(m, speedMs()); busy = false; sfx.tick();
     const uses = []; L.verifiedCases().forEach(cs => cs.alg.forEach((mv, i) => { if (mv === m && uses.length < 4) uses.push([cs, i]); }));
-    $('#mgUse').innerHTML = `<h3>${nice(m)} in the F2L cases</h3>` + (uses.length ? uses.map(([cs, i]) => `<p style="margin-top:10px"><a href="#/learn/case/${cs.id}"><b>${esc(cs.name)}</b></a> <span class="muted small">(step ${i + 1})</span><br>${esc(L.explainMove(cs, cs.alg, i, true).why)}</p>`).join('') : '<p class="muted">This move is not used in the current verified cases.</p>'); });
-  $('#mgReset').onclick = () => { if (!busy) view.setState(E.solved()); }; }
+    $$('#mgUse').innerHTML = `<h3>${nice(m)} in the F2L cases</h3>` + (uses.length ? uses.map(([cs, i]) => `<p style="margin-top:10px"><a href="#/learn/case/${cs.id}"><b>${esc(cs.name)}</b></a> <span class="muted small">(step ${i + 1})</span><br>${esc(L.explainMove(cs, cs.alg, i, true).why)}</p>`).join('') : '<p class="muted">This move is not used in the current verified cases.</p>'); });
+  $$('#mgReset').onclick = () => { if (!busy) view.setState(E.solved()); }; }
 
 // ---------- trainer (watch + practice for one case) ----------
 function pCase(id) { const c = L.byId(id); if (!c) return go('/learn'); L.markSeen(id);
   app.innerHTML = `<a class="back" href="#/learn">\u2039 Learn</a><div id="tr"></div>`;
-  mountTrainer($('#tr'), { c, tab: 'watch', mode: 'learn' }); }
+  mountTrainer($$('#tr'), { c, tab: 'watch', mode: 'learn' }); }
 
 
 function mountOLLCaseTrainer(host,c,opts={}) {
@@ -459,10 +459,10 @@ function mountOLLCaseTrainer(host,c,opts={}) {
     (isPractice?(task==='recognition'?'<div class="oll-task"><b>Which OLL case is shown?</b><p class="muted small">Choose the matching case number/name.</p><div class="oll-recognition-options" id="ollRecognitionOptions"></div></div>':'<div class="oll-task"><label for="ollAnswer"><b>Enter the algorithm</b><small>Use standard notation, including wide turns like r and slice turns like M.</small></label><input id="ollAnswer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="R U2 R2 F R F&#39;"><button class="btn primary" id="ollCheck" type="button">Check algorithm</button></div>') :
     '<div class="oll-learning-note"><b>How to learn this case</b><ol><li>Study the top pattern and side-sticker clues.</li><li>Hold the cube with yellow on top and match the displayed orientation.</li><li>Say the move sequence aloud, then play the demonstration slowly.</li><li>Reset the cube and repeat without looking at the algorithm.</li></ol><a class="btn primary" href="#/practice?stage=oll&amp;set='+(c.twoLookStep?'two-look':'all')+'">Practise OLL</a></div>')+
     '<div class="oll-next-row">'+(isPractice?'<button class="btn" id="ollNext" type="button">Next case</button>':'<a class="btn" href="#/learn?stage=oll">Back to OLL lessons</a>')+'</div></div></div></div>';
-  const view=mountCube($('#ollCaseCube',host),c,c.start,{mode:'focus',oll:true,noDrag:true});
-  const feedback=$('#ollFeedback',host);
+  const view=mountCube($$('#ollCaseCube',host),c,c.start,{mode:'focus',oll:true,noDrag:true});
+  const feedback=$$('#ollFeedback',host);
   const setFeedback=(html,kind)=>{feedback.className='oll-feedback '+(kind||'');feedback.innerHTML=html;};
-  const showAlgorithm=()=>{ $('#ollAlgorithmArea',host).innerHTML=algMarkup();revealed=true;const btn=$('#ollReveal',host);if(btn)btn.remove(); };
+  const showAlgorithm=()=>{ $$('#ollAlgorithmArea',host).innerHTML=algMarkup();revealed=true;const btn=$$('#ollReveal',host);if(btn)btn.remove(); };
   async function playDemo(){
     if(busy)return;
     busy=true;const token=++animationToken;view.setState(c.start);
@@ -474,9 +474,9 @@ function mountOLLCaseTrainer(host,c,opts={}) {
     } else busy=false;
   }
   function resetCube(){animationToken++;busy=false;view.setState(c.start);setFeedback('');}
-  $('#ollWatch',host).onclick=playDemo;
-  $('#ollReset',host).onclick=resetCube;
-  const reveal=$('#ollReveal',host);
+  $$('#ollWatch',host).onclick=playDemo;
+  $$('#ollReset',host).onclick=resetCube;
+  const reveal=$$('#ollReveal',host);
   if(reveal)reveal.onclick=()=>{showAlgorithm();setFeedback('<b>Algorithm revealed.</b> Try saying the sequence and replaying it.','hint');};
   function finishAttempt(success,message){
     if(answered)return;
@@ -488,31 +488,31 @@ function mountOLLCaseTrainer(host,c,opts={}) {
     const taskLabel=task==='recognition'?'recognition answers correct':'algorithm solves';
     const retryHint=!success&&task==='recall'?' You can correct the sequence and check this same case again.':'';
     setFeedback((success?'<b>Correct.</b> ':'<b>Not solved yet.</b> ')+message+retryHint+'<div class="muted small" style="margin-top:5px">'+taskCount+' '+taskLabel+' · '+st.mastery+' algorithm mastery</div>',success?'success':'error');
-    const check=$('#ollCheck',host);if(check)check.disabled=lockAfterResult;
+    const check=$$('#ollCheck',host);if(check)check.disabled=lockAfterResult;
     $$('[data-oll-choice]',host).forEach(btn=>btn.disabled=lockAfterResult);
   }
   if(isPractice&&task==='recall'){
-    $('#ollCheck',host).onclick=()=>{
-      const text=$('#ollAnswer',host).value.trim();let moves;
+    $$('#ollCheck',host).onclick=()=>{
+      const text=$$('#ollAnswer',host).value.trim();let moves;
       try{moves=OLL_DATA.parseAlgorithm(text);}catch(e){setFeedback('<b>Notation error.</b> '+esc(e.message),'error');return;}
       const final=E.applySeq(c.start,moves),normalized=E.normalize(final);
       const success=!!normalized&&E.isGoal(final)&&OLL_DATA.topOriented(normalized.state);
       finishAttempt(success,success?'The yellow top face is completely oriented and the first two layers remain solved.':'The cube does not yet have a fully oriented top face with the first two layers preserved.');
     };
-    $('#ollAnswer',host).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#ollCheck',host).click();}};
+    $$('#ollAnswer',host).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$$('#ollCheck',host).click();}};
   }
   if(isPractice&&task==='recognition'){
     const pool=opts.pool||OLL_DATA.cases,choicePool=pool.length>=4?pool:OLL_DATA.cases,alternatives=choicePool.filter(x=>x.id!==c.id);
     while(choices.length<3&&alternatives.length){const index=Math.floor(Math.random()*alternatives.length);choices.push(alternatives.splice(index,1)[0]);}
     choices.push(c);choices.sort(()=>Math.random()-.5);
-    $('#ollRecognitionOptions',host).innerHTML=choices.map(x=>'<button class="oll-choice" type="button" data-oll-choice="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+esc(x.groupLabel)+'</small></button>').join('');
-    $$$('[data-oll-choice]',host).forEach(btn=>btn.onclick=()=>{
+    $$('#ollRecognitionOptions',host).innerHTML=choices.map(x=>'<button class="oll-choice" type="button" data-oll-choice="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+esc(x.groupLabel)+'</small></button>').join('');
+    $$('[data-oll-choice]',host).forEach(btn=>btn.onclick=()=>{
       const correct=btn.dataset.ollChoice===c.id;
       finishAttempt(correct,correct?'You matched the top pattern to the correct case.':'The correct case is '+c.name+'. Compare its top-face pattern and side stickers.');
       if(!revealed)showAlgorithm();
     });
   }
-  const next=$('#ollNext',host);
+  const next=$$('#ollNext',host);
   if(next)next.onclick=()=>{if(opts.onNext)opts.onNext(c.id);else go('/practice?stage=oll');};
   onLeave(()=>{animationToken++;busy=false;});
 }
@@ -523,14 +523,14 @@ function pPLLCase(id) {
   const trainerCase={...c,stage:'pll',slot:null,side:'right',difficulty:'Intermediate',level:5,tag:'pll',core:false,
     alg:c.moves.slice(),algs:[{name:'Reference',moves:c.moves.slice(),ref:true}]};
   app.innerHTML='<a class="back" href="#/learn?stage=pll">‹ PLL</a><div id="pllLessonTrainer"></div>';
-  mountTrainer($('#pllLessonTrainer'),{c:trainerCase,tab:'watch',mode:'learn',stage:'pll'});
+  mountTrainer($$('#pllLessonTrainer'),{c:trainerCase,tab:'watch',mode:'learn',stage:'pll'});
 }
 function pOLLCase(id){
   const c=OLL_DATA.byId(id);
   if(!c||!c.verified)return go('/learn?stage=oll');
   OLL_DATA.markSeen(id);
   app.innerHTML='<a class="back" href="#/learn?stage=oll">‹ OLL</a><div id="ollLessonTrainer"></div>';
-  mountOLLCaseTrainer($('#ollLessonTrainer'),c,{mode:'learn'});
+  mountOLLCaseTrainer($$('#ollLessonTrainer'),c,{mode:'learn'});
 }
 const PAD = [['U', 'Up'], ['D', 'Down'], ['R', 'Right'], ['L', 'Left'], ['F', 'Front'], ['B', 'Back']];
 const ROTS = [['x', 'Rotate x'], ['y', 'Rotate y'], ['z', 'Rotate z']];
@@ -555,7 +555,7 @@ function mountTrainer(host, o) {
     <div class="seg" id="vm"><button data-v="focus">Focus</button><button data-v="full">Full cube</button></div>
     <details class="viewopt" ${matchMedia('(min-width:981px)').matches ? 'open' : ''}><summary>View options</summary><div class="toggles"><label class="tog"><input type="checkbox" id="tC" checked>Corner</label><label class="tog"><input type="checkbox" id="tE" checked>Edge</label><label class="tog"><input type="checkbox" id="tS" checked>Slot</label><label class="tog"><input type="checkbox" id="tL">Labels</label><button class="btn sm" id="rv">Reset view</button></div></details></div></div>
     <div id="side"></div><div id="fsTools"></div><div id="fsOv"></div><div id="fsMenu" hidden></div></div>`;
-  const view = mountCube($('#cubeHost'), c, c.start, { mode: T.viewMode });
+  const view = mountCube($$('#cubeHost'), c, c.start, { mode: T.viewMode });
   view.thresh.min = L.settings().turnMin || 30;
   view.setDecor({ ...prefs().opt });
   view.camCb = () => { if (T._camApply || T.tab !== 'practice' || view.frontMode) return; const same = view.ry === view.home && view.rx === -28 && view.zoom === 1; savePref('cam', same ? null : { ry: +view.ry.toFixed(1), rx: +view.rx.toFixed(1), zoom: +view.zoom.toFixed(2) }); };
@@ -566,7 +566,7 @@ function mountTrainer(host, o) {
     if (was) T.front = false; else { T.locked = true; T.front = true; T.ref = letter; }
     T.half = false; syncLock(); toast(was ? 'Orientation lock off' : 'Locked to the ' + FNAME[letter] + ' face. Drag its left or right column, or its top or bottom row.'); };
   view.gestureCb = on => { T.gesture = on; syncLock(); };
-  view.msgCb = t => { const m = $('#lockMsg'); if (m) { m.textContent = t; clearTimeout(T._mm); T._mm = setTimeout(syncLock, 2600); } };
+  view.msgCb = t => { const m = $$('#lockMsg'); if (m) { m.textContent = t; clearTimeout(T._mm); T._mm = setTimeout(syncLock, 2600); } };
   const LOCK_SVG = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${on ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.5-1.5'}"/></svg>`;
   function camFor() { const key = T.tab === 'practice' ? 'p' : 'c'; if (T._cam === key) return; T._cam = key; const left = c.side === 'left' && key === 'c';
     T._camApply = true; view.home = left ? 38 : -38; view.setOrient(left ? 'left' : 'right'); view.setState(view.state); view.resetView();
@@ -576,26 +576,26 @@ function mountTrainer(host, o) {
     if (view.frontMode) { if (T._ori !== T.ref) { T._ori = T.ref; if (!view.faceVisible(T.ref)) { T._camApply = true; view.orientTo(T.ref).then(() => { T._camApply = false; }); } } } else T._ori = null; view.halfNext = view.frontMode && !!T.half; sc.classList.toggle('fl', view.frontMode); for (const L of 'UDFBLR') view.scene.classList.toggle('rf'+L, !!view.frontMode && view.refFace === L); sc.dataset.ref = 'LOCKED \u00b7 ' + (FNAME[T.ref] || 'front').toUpperCase(); sc.classList.toggle('tm', locked); sc.classList.toggle('cam', !locked);
     if (prac && prefs().front !== !!T.front) savePref('front', !!T.front); if (prac && prefs().ref !== T.ref) savePref('ref', T.ref);
     if (prac) return renderTools();
-    const row = $('#lockRow'); if (!row) return; if (!prac) { row.innerHTML = ''; return; }
+    const row = $$('#lockRow'); if (!row) return; if (!prac) { row.innerHTML = ''; return; }
     row.innerHTML = `<button class="lockbtn ${T.locked ? 'on' : 'off'}" id="lockBtn" aria-pressed="${T.locked}" ${T.gesture ? 'disabled' : ''}>${LOCK_SVG(T.locked)}<span>${T.locked ? 'View Locked' : 'View Unlocked'}</span></button>
       <button class="btn" id="resetView">Reset view</button><button class="btn" id="guideBtn">Help</button>
       <button class="btn ${T.front ? 'on' : ''}" id="frontBtn" aria-pressed="${!!T.front}" ${T.gesture || !T.locked ? 'disabled' : ''}>${T.front ? 'Unlock front' : 'Front Lock'}</button>${T.front ? `<button class="btn ${T.half ? 'on' : ''}" id="halfBtn" aria-pressed="${!!T.half}">${T.half ? 'Half-turn: next drag' : '180\u00b0 turn'}</button>` : ''}
       <div class="faceq" aria-label="Look at another side"><span>Look at</span>${['L', 'B', 'D'].map(f => `<button class="btn" data-look="${f}" ${T.gesture ? 'disabled' : ''}>${f}</button>`).join('')}</div>
       <div class="lockmsg ${T.locked ? '' : 'off'}" id="lockMsg">${T.locked ? 'View locked \u2014 drag a face to turn.' : 'View unlocked \u2014 drag to rotate view.'}</div>`;
-    $('#lockBtn').onclick = () => { if (T.gesture) return; T.locked = !T.locked; if (!T.locked) T.half = false; syncLock(); };
-    $('#frontBtn').onclick = () => { if (T.gesture) return; if (T.front) { T.front = false; T.half = false; } else T.front = true; syncLock(); };
-    const hb = $('#halfBtn'); if (hb) hb.onclick = () => { T.half = !T.half; syncLock(); };
-    $('#resetView').onclick = () => { if (!T.gesture) view.resetView(); };
+    $$('#lockBtn').onclick = () => { if (T.gesture) return; T.locked = !T.locked; if (!T.locked) T.half = false; syncLock(); };
+    $$('#frontBtn').onclick = () => { if (T.gesture) return; if (T.front) { T.front = false; T.half = false; } else T.front = true; syncLock(); };
+    const hb = $$('#halfBtn'); if (hb) hb.onclick = () => { T.half = !T.half; syncLock(); };
+    $$('#resetView').onclick = () => { if (!T.gesture) view.resetView(); };
     $$('[data-look]', row).forEach(b => b.onclick = () => { if (!T.gesture) view.lookAt(b.dataset.look); });
-    $('#guideBtn').onclick = () => { T.showGuide = !T.showGuide; renderSide(); }; }
+    $$('#guideBtn').onclick = () => { T.showGuide = !T.showGuide; renderSide(); }; }
   const setMode = v => { T.viewMode = v; savePref('view', v); view.setDecor({ mode: v }); $$('#vm button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); };
   setMode(T.viewMode);
   $$('#vm button').forEach(b => b.onclick = () => setMode(b.dataset.v));
-  $('#tC').onchange = e => view.setDecor({ corner: e.target.checked }); $('#tE').onchange = e => view.setDecor({ edge: e.target.checked });
-  $('#tS').onchange = e => view.setDecor({ slot: e.target.checked }); $('#tL').onchange = e => view.setDecor({ labels: e.target.checked });
-  $('#rv').onclick = () => view.resetView();
+  $$('#tC').onchange = e => view.setDecor({ corner: e.target.checked }); $$('#tE').onchange = e => view.setDecor({ edge: e.target.checked });
+  $$('#tS').onchange = e => view.setDecor({ slot: e.target.checked }); $$('#tL').onchange = e => view.setDecor({ labels: e.target.checked });
+  $$('#rv').onclick = () => view.resetView();
   // picture-in-picture: when the cube scrolls out of view on a phone, it shrinks into a corner
-  { const cw = $('.cwrap', host), ph = document.createElement('div'), mq = matchMedia('(max-width:980px)'); let pip = false, hidden = false;
+  { const cw = $$('.cwrap', host), ph = document.createElement('div'), mq = matchMedia('(max-width:980px)'); let pip = false, hidden = false;
     cw.parentNode.insertBefore(ph, cw);
     const io = new IntersectionObserver(([e]) => { if (!mq.matches) { if (pip) setPip(false); return; }
       if (!pip && !e.isIntersecting && e.boundingClientRect.bottom < innerHeight / 2) setPip(true);
@@ -604,7 +604,7 @@ function mountTrainer(host, o) {
       else { cw.classList.remove('pip', 'gone'); ph.style.height = '0'; hidden = false; io.observe(cw); } };
     io.observe(cw);
     // tap = back to the cube; drag = move it to another corner (it snaps)
-    const go2 = $('#pipGo'); let drag = null;
+    const go2 = $$('#pipGo'); let drag = null;
     go2.addEventListener('pointerdown', e => { const r = cw.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, moved: false }; go2.setPointerCapture(e.pointerId); });
     go2.addEventListener('pointermove', e => { if (!drag) return; if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 8) drag.moved = true;
       if (drag.moved) { cw.style.transition = 'none'; cw.style.left = (e.clientX - drag.dx) + 'px'; cw.style.top = (e.clientY - drag.dy) + 'px'; cw.style.right = 'auto'; cw.style.bottom = 'auto'; } });
@@ -613,24 +613,24 @@ function mountTrainer(host, o) {
       const r = cw.getBoundingClientRect(), left = r.left + r.width / 2 < innerWidth / 2, top = r.top + r.height / 2 < innerHeight / 2;
       cw.style.transition = ''; cw.style.left = left ? '10px' : 'auto'; cw.style.right = left ? 'auto' : '10px'; cw.style.top = top ? 'calc(var(--hdr,64px) + 8px)' : 'auto'; cw.style.bottom = top ? 'auto' : '10px'; };
     go2.addEventListener('pointerup', end); go2.addEventListener('pointercancel', end);
-    $('#pipX').onclick = () => { hidden = true; cw.classList.add('gone'); };
+    $$('#pipX').onclick = () => { hidden = true; cw.classList.add('gone'); };
     onLeave(() => io.disconnect()); }
   let tick = null;
   const stopTimer = () => { clearInterval(tick); tick = null; };
   const elapsed = () => T.finalTime != null ? T.finalTime : T.timerStart != null ? performance.now() - T.timerStart : 0;
   onLeave(() => { T.dead = true; T.playing = false; stopTimer(); });
-  const startTick = () => { if (tick) return; tick = setInterval(() => { const t = $('#timer'); if (t) t.textContent = fmtClock(elapsed()); }, 100); };
+  const startTick = () => { if (tick) return; tick = setInterval(() => { const t = $$('#timer'); if (t) t.textContent = fmtClock(elapsed()); }, 100); };
   if (mode === 'timed') startTick();
 
   // ----- header -----
   function head() {
     if (isLastLayer) {
       const tracker = isPLL ? PLL_DATA : OLL_DATA, st = tracker.stats(c.id);
-      $('#trHead').innerHTML = `<div class="row thead" style="justify-content:space-between;align-items:flex-start"><div><div class="kicker">${isPLL?'PLL':'OLL'} INTERACTIVE ${mode==='learn'?'LESSON':'PRACTICE'}</div><h1 class="page-title">${esc(c.name)}</h1><div class="row"><span class="chip acc">${esc(c.groupLabel)}</span><span class="chip ok">Verified cube state</span><span class="chip">${st.mastery}</span></div></div></div>`;
+      $$('#trHead').innerHTML = `<div class="row thead" style="justify-content:space-between;align-items:flex-start"><div><div class="kicker">${isPLL?'PLL':'OLL'} INTERACTIVE ${mode==='learn'?'LESSON':'PRACTICE'}</div><h1 class="page-title">${esc(c.name)}</h1><div class="row"><span class="chip acc">${esc(c.groupLabel)}</span><span class="chip ok">Verified cube state</span><span class="chip">${st.mastery}</span></div></div></div>`;
       return;
     }
     const st = L.caseStats(c.id);
-    $('#trHead').innerHTML = `${o.reason ? `<p class="reason"><b>Why this case?</b> ${esc(o.reason)}</p>` : ''}
+    $$('#trHead').innerHTML = `${o.reason ? `<p class="reason"><b>Why this case?</b> ${esc(o.reason)}</p>` : ''}
      <div class="row thead" style="justify-content:space-between;align-items:flex-start"><div><h1 class="page-title">${hidden() ? (mode === 'timed' ? 'Timed challenge' : 'Practice case') : esc(c.name)}</h1>
      <div class="row">${diffChip(c.difficulty)}${masteryChip(c.id)}<span class="chip x">${c.slot} slot</span>${c.verified ? '<span class="chip ok x">Verified</span>' : '<span class="chip bad">Unverified</span>'}${hidden() ? '' : `<span class="chip x ${c.tag === 'flowchart' ? 'acc' : ''}">${c.tag === 'flowchart' ? 'Flowchart' : 'Standard'}</span>`}</div></div>
      ${mode === 'timed' ? `<div class="timer" id="timer">${fmtClock(elapsed())}</div>` : ''}</div>`; }
@@ -641,7 +641,7 @@ function mountTrainer(host, o) {
   const enqueue = fn => { queue = queue.then(() => T.dead ? null : fn()).catch(() => {}); return queue; };
   const stepMs = () => Math.min(speedMs(), 320);
   const syncCube = () => enqueue(() => setCube(view, E.applySeq(c.start, T.entered)));
-  function caption(html) { $('#cap').innerHTML = html; }
+  function caption(html) { $$('#cap').innerHTML = html; }
   function situationLines() { const lines = isOLL ? ['Keep the Cross and all four F2L pairs solved.','Turn the top layer until the yellow stickers required for this OLL step face upward.',c.type === 'two-look-edge' ? 'For this first 2-Look step, the goal is a yellow cross.' : 'For this OLL case, all nine top-face stickers must be yellow.'] : isPLL ? ['Keep the yellow top face oriented and the Cross/F2L pairs solved.','Move the four top-layer corners and four top-layer edges into their matching side-centre positions.','A final U, U\u2032 or U2 adjustment is accepted when the cube is otherwise solved.'] : L.describeSituation(c); return lines.map(t => `<li>${esc(t)}</li>`).join(''); }
 
   // ----- tabs -----
@@ -658,9 +658,9 @@ function mountTrainer(host, o) {
     view.arrows = T.tab === 'watch'; if (T.tab !== 'watch' && !T._ha) view.showArrow(null);
     if (fs) { renderFS(); syncLock(); fit(); return; }
     view.root.style.removeProperty('--s'); head();
-    const side = $('#side'); side.innerHTML = tabsHTML() + (T.tab === 'watch' ? watchHTML() : practiceHTML());
+    const side = $$('#side'); side.innerHTML = tabsHTML() + (T.tab === 'watch' ? watchHTML() : practiceHTML());
     $$('.tabs button', side).forEach(b => b.onclick = () => switchTab(b.dataset.t));
-    const sel = $('#algSel', side); if (sel) sel.onchange = () => { T.algIdx = +sel.value; T.entered = []; T.hintLog = []; T.hint = null; T.result = null; T.step = 0; T.shown = -1; T.note = ''; T.tab === 'watch' ? setCube(view, c.start) : showStart(); renderSide(); };
+    const sel = $$('#algSel', side); if (sel) sel.onchange = () => { T.algIdx = +sel.value; T.entered = []; T.hintLog = []; T.hint = null; T.result = null; T.step = 0; T.shown = -1; T.note = ''; T.tab === 'watch' ? setCube(view, c.start) : showStart(); renderSide(); };
     T.tab === 'watch' ? bindWatch(side) : bindPractice(side); syncLock(); }
 
   // ----- watch -----
@@ -683,20 +683,20 @@ function mountTrainer(host, o) {
     const info=L.stepInfo(c,a,j,T.algIdx===0);
     return `${T.shown<0?'<div class="upnext">Starting position. Up next:</div>':''}<div class="row" style="align-items:baseline;gap:10px;margin-bottom:6px"><span class="big">${nice(a[j])}</span><b>Move ${j+1} of ${a.length}</b></div><div class="abc"><div><h5>What happens</h5><p>${esc(info.what)}</p></div><div><h5>Where the pieces go</h5><p class="mono"><span class="tc">${esc(info.corner)}</span><br><span class="te">${esc(info.edge)}</span></p></div><div><h5>Why it matters</h5><p>${esc(info.why)}</p></div></div>`;
   }
-  function mountMini(sel, st) { const h = $(sel); if (h) mountCube(h, c, st, { mini: true, mode: T.viewMode, from: view }); }
+  function mountMini(sel, st) { const h = $$(sel); if (h) mountCube(h, c, st, { mini: true, mode: T.viewMode, from: view }); }
   function bindWatch(side) { const a = alg(), jump = i => { if (T.busy) return; T.playing = false; T.step = i + 1; T.shown = i; setCube(view, stateAfter(c, a, i + 1)); view.flash(a[i]); renderSide(); };
     $$('.steps button, .segbar button', side).forEach(b => b.onclick = () => jump(+b.dataset.i));
-    $('#wR').onclick = () => { if (T.busy) return; resetWatch(); renderSide(); };
-    $('#wP').onclick = async () => { if (T.busy || T.step === 0) return; T.playing = false; T.busy = true; view.arrows = false; const i = T.step - 1; await view.move(E.invMove(a[i]), speedMs()); T.step = i; T.shown = i - 1; T.busy = false; renderSide(); };
-    $('#wN').onclick = () => { T.playing = false; stepFwd(); };
-    $('#wPlay').onclick = play;
-    $('#wS').onchange = e => { L.settings().speed = e.target.value; L.save(); };
-    const tp = $('#toPractice'); if (tp) tp.onclick = () => { T.playing = false; restart(); };
+    $$('#wR').onclick = () => { if (T.busy) return; resetWatch(); renderSide(); };
+    $$('#wP').onclick = async () => { if (T.busy || T.step === 0) return; T.playing = false; T.busy = true; view.arrows = false; const i = T.step - 1; await view.move(E.invMove(a[i]), speedMs()); T.step = i; T.shown = i - 1; T.busy = false; renderSide(); };
+    $$('#wN').onclick = () => { T.playing = false; stepFwd(); };
+    $$('#wPlay').onclick = play;
+    $$('#wS').onchange = e => { L.settings().speed = e.target.value; L.save(); };
+    const tp = $$('#toPractice'); if (tp) tp.onclick = () => { T.playing = false; restart(); };
     const j = Math.max(T.shown, 0); mountMini('#baB', stateAfter(c, a, j)); mountMini('#baA', stateAfter(c, a, j + 1));
     if (!T.busy && !T.playing && T.step < a.length) view.showArrow(a[T.step]); else if (!T.busy) view.showArrow(null);
     caption(T.shown < 0 ? 'Start' : `After move <b>${T.step}</b> of ${a.length}`); }
   function resetWatch() { T.playing = false; T.step = 0; T.shown = -1; setCube(view, c.start); }
-  async function stepFwd() { const a = alg(); if (T.busy || T.step >= a.length || T.dead) return false; T.busy = true; T.shown = T.step; view.arrows = true; const ex = $('#ex'); if (ex) ex.innerHTML = explainHTML();
+  async function stepFwd() { const a = alg(); if (T.busy || T.step >= a.length || T.dead) return false; T.busy = true; T.shown = T.step; view.arrows = true; const ex = $$('#ex'); if (ex) ex.innerHTML = explainHTML();
     const m = a[T.step]; caption(`Turning <b>${nice(m)}</b>`); await view.move(m, speedMs()); if (T.dead) return false; T.step++; T.busy = false; sfx.tick(); renderSide(); return true; }
   async function play() { if (T.playing) { T.playing = false; renderSide(); return; } if (T.busy) return; if (T.step >= alg().length) resetWatch();
     T.playing = true; renderSide(); while (T.playing && !T.dead && T.step < alg().length) { const ok = await stepFwd(); if (!ok) break; await sleep(180); }
@@ -760,23 +760,23 @@ function mountTrainer(host, o) {
   function bindPractice(side) {
     caption(T.entered.length ? `After your move <b>${T.entered.length}</b>: <b>${nice(T.entered[T.entered.length - 1])}</b>` : 'Starting position');
     $$('.pad button', side).forEach(b => b.onclick = () => addMove(b.dataset.m));
-    $('#bUndo').onclick = undoTurn; $('#bRedo').onclick = redoTurn; $('#bRestart').onclick = restartCase;
-    const bu = $('#bUndoRestart'); if (bu) bu.onclick = () => { const b = T.undoRestart; T.entered = b.entered; T.hintLog = b.hintLog; T.hint = b.hint; T.undoRestart = null; enqueue(() => setCube(view, E.applySeq(c.start, T.entered))); renderSide(); };
-    const go = $('#guideOk'); if (go) go.onclick = () => { L.settings().guideSeen = true; L.save(); T.showGuide = false; renderSide(); };
-    const bh = $('#bHint'); if (bh) bh.onclick = hint;
-    $('#bSubmit').onclick = submit;
-    const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
-    const rv = $('#bReveal'); if (rv) rv.onclick = reveal;
-    const sk = $('#bSkip'); if (sk) sk.onclick = () => o.onNext();
-    const rr = $('#rRetry'); if (rr) rr.onclick = () => { T.result = null; renderSide(); };
-    const rs = $('#rRestart'); if (rs) rs.onclick = restartCase;
-    const rc = $('#rCmp'); if (rc) rc.onclick = () => { T.compare = !T.compare; renderSide(); };
-    const r2 = $('#rReveal2'); if (r2) r2.onclick = reveal;
-    const rm = $('#rMine'); if (rm) rm.onclick = replayMine;
-    const rp = $('#rReplay'); if (rp) rp.onclick = () => { switchTab('watch'); play(); };
+    $$('#bUndo').onclick = undoTurn; $$('#bRedo').onclick = redoTurn; $$('#bRestart').onclick = restartCase;
+    const bu = $$('#bUndoRestart'); if (bu) bu.onclick = () => { const b = T.undoRestart; T.entered = b.entered; T.hintLog = b.hintLog; T.hint = b.hint; T.undoRestart = null; enqueue(() => setCube(view, E.applySeq(c.start, T.entered))); renderSide(); };
+    const go = $$('#guideOk'); if (go) go.onclick = () => { L.settings().guideSeen = true; L.save(); T.showGuide = false; renderSide(); };
+    const bh = $$('#bHint'); if (bh) bh.onclick = hint;
+    $$('#bSubmit').onclick = submit;
+    const ts = $$('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
+    const rv = $$('#bReveal'); if (rv) rv.onclick = reveal;
+    const sk = $$('#bSkip'); if (sk) sk.onclick = () => o.onNext();
+    const rr = $$('#rRetry'); if (rr) rr.onclick = () => { T.result = null; renderSide(); };
+    const rs = $$('#rRestart'); if (rs) rs.onclick = restartCase;
+    const rc = $$('#rCmp'); if (rc) rc.onclick = () => { T.compare = !T.compare; renderSide(); };
+    const r2 = $$('#rReveal2'); if (r2) r2.onclick = reveal;
+    const rm = $$('#rMine'); if (rm) rm.onclick = replayMine;
+    const rp = $$('#rReplay'); if (rp) rp.onclick = () => { switchTab('watch'); play(); };
     const rate = r => { const card = L.rateCard(c.id, r, rateCtx()); toast(r === 'mastered' ? 'Mastered. Back in ' + L.intervalLabel(card.due - Date.now()) : 'Noted. This one comes back in ' + L.intervalLabel(card.due - Date.now())); if (o.onNext) o.onNext(); else restart(); };
-    const ra = $('#rAgain'); if (ra) ra.onclick = () => rate('again'); const rg = $('#rGood'); if (rg) rg.onclick = () => rate('mastered');
-    const rn = $('#rNext'); if (rn) rn.onclick = () => { if (o.onNext) o.onNext(); else restart(); }; }
+    const ra = $$('#rAgain'); if (ra) ra.onclick = () => rate('again'); const rg = $$('#rGood'); if (rg) rg.onclick = () => rate('mastered');
+    const rn = $$('#rNext'); if (rn) rn.onclick = () => { if (o.onNext) o.onNext(); else restart(); }; }
   function hint() {
     if (isLastLayer) {
       const pos=T.entered.length, m=alg()[pos];
@@ -834,7 +834,7 @@ function mountTrainer(host, o) {
     hint: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     front: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 16V8h6M9 12h4"/>' };
   const ico = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  function fit() { const h = $('#cubeHost'); if (!h || !isFS()) return; const r = h.getBoundingClientRect(); if (!r.width || !r.height) return;
+  function fit() { const h = $$('#cubeHost'); if (!h || !isFS()) return; const r = h.getBoundingClientRect(); if (!r.width || !r.height) return;
     view.root.style.setProperty('--s', Math.max(26, Math.min(r.width / 4.9, r.height / 6.6)).toFixed(1) + 'px'); }
   { const ro = new ResizeObserver(() => fit()); ro.observe(host); window.addEventListener('resize', fit); onLeave(() => { ro.disconnect(); window.removeEventListener('resize', fit); host.classList.remove('fs'); document.body.classList.remove('fsp'); }); }
   const refShown = () => !hidden() || !!T.showRef;
@@ -861,22 +861,22 @@ function mountTrainer(host, o) {
     const ref = a.map((m, i) => { const t = show ? m : hinted[i] || ''; return `<div class="sbox ${t ? 'fill' : ''} ${i === k ? 'next' : ''}"><small>${i + 1}</small>${t ? nice(t) : '\u00b7'}</div>`; }).join('');
     const you = T.entered.map((m, i) => `<div class="sbox fill ${i === k - 1 ? 'cur' : ''} ${i >= a.length ? 'extra' : ''}"><small>${i + 1}</small>${nice(m)}</div>`).join('') + (T.result && T.result.ok ? '' : `<div class="sbox next"><small>${k + 1}</small></div>`);
     const tm = timerBlock();
-    $('#fsTop').innerHTML = `${isLastLayer ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${isPLL ? 'Goal: permute all last-layer corners and edges until the entire cube is solved.' : c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="Back" title="Back">\u2039</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
+    $$('#fsTop').innerHTML = `${isLastLayer ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${isPLL ? 'Goal: permute all last-layer corners and edges until the entire cube is solved.' : c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="Back" title="Back">\u2039</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
       <div class="fsrow"><span class="lab you">YOU</span><div class="fsb" id="youB">${you}</div><span class="cnt ${k > a.length ? 'over' : ''}">${k}/${a.length}</span></div>`;
-    $('#fsBack').onclick = () => history.back();
-    const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
-    const yb = $('#youB'); if (yb) yb.scrollLeft = yb.scrollWidth; }
+    $$('#fsBack').onclick = () => history.back();
+    const ts = $$('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
+    const yb = $$('#youB'); if (yb) yb.scrollLeft = yb.scrollWidth; }
   function renderTools() { const done = !!(T.result && T.result.ok), k = T.entered.length;
     const b = (id, p, lab, on, dis) => `<button class="tb ${on ? 'on' : ''}" id="${id}" title="${lab}" aria-label="${lab}" ${on !== undefined && id.match(/Lock|Front/) ? `aria-pressed="${!!on}"` : ''} ${dis ? 'disabled' : ''}>${ico(p)}<span>${lab}</span></button>`;
-    $('#fsTools').innerHTML = b('tUndo', IC.undo, 'Undo', false, !k || done) + b('tRedo', IC.redo, 'Redo', false, !(T.redo && T.redo.length) || done) + b('tRevert', IC.rev, 'Revert', false, done)
+    $$('#fsTools').innerHTML = b('tUndo', IC.undo, 'Undo', false, !k || done) + b('tRedo', IC.redo, 'Redo', false, !(T.redo && T.redo.length) || done) + b('tRevert', IC.rev, 'Revert', false, done)
       + (L.settings().hints ? b('tHint', IC.hint, 'Hint' + (T.hintsUsed ? ' ' + T.hintsUsed : ''), false, done) : '')
       + b('tLock', LOCK_SVG(T.locked).replace(/^<svg[^>]*>|<\/svg>$/g, ''), T.locked ? 'Locked' : 'Unlocked', T.locked, T.gesture)
       + b('tFront', IC.front, T.front && T.locked ? 'Unlock' : 'Orient', !!T.front && T.locked, T.gesture) + b('tMore', IC.more, 'More', !!T.menu, false);
-    $('#tUndo').onclick = undoTurn; $('#tRedo').onclick = redoTurn; $('#tRevert').onclick = restartCase;
-    const th = $('#tHint'); if (th) th.onclick = hint;
-    $('#tLock').onclick = () => { if (T.gesture) return; T.locked = !T.locked; if (!T.locked) T.half = false; syncLock(); };
-    $('#tFront').onclick = () => { if (T.gesture) return; if (T.front && T.locked) { T.front = false; T.half = false; T.locked = false; T.pick = false; syncLock(); renderOv(); } else { T.pick = !T.pick; renderOv(); } };
-    $('#tMore').onclick = () => { T.menu = !T.menu; renderMenu(); renderTools(); }; }
+    $$('#tUndo').onclick = undoTurn; $$('#tRedo').onclick = redoTurn; $$('#tRevert').onclick = restartCase;
+    const th = $$('#tHint'); if (th) th.onclick = hint;
+    $$('#tLock').onclick = () => { if (T.gesture) return; T.locked = !T.locked; if (!T.locked) T.half = false; syncLock(); };
+    $$('#tFront').onclick = () => { if (T.gesture) return; if (T.front && T.locked) { T.front = false; T.half = false; T.locked = false; T.pick = false; syncLock(); renderOv(); } else { T.pick = !T.pick; renderOv(); } };
+    $$('#tMore').onclick = () => { T.menu = !T.menu; renderMenu(); renderTools(); }; }
   const rate = r => { const card = L.rateCard(c.id, r, rateCtx()); toast(r === 'mastered' ? 'Mastered. Back in ' + L.intervalLabel(card.due - Date.now()) : 'Noted. This one comes back in ' + L.intervalLabel(card.due - Date.now())); if (o.onNext) o.onNext(); else restart(); };
   function renderOv() { const r = T.result, parts = [];
     if (isPLL && r && r.ok) {
@@ -898,15 +898,15 @@ function mountTrainer(host, o) {
       const hs = T.hintLog.length > (T.hintHidden || 0) ? T.hintLog[T.hintLog.length - 1] : null;
       if (hs) parts.push(`<div class="ov hintc"><div><b>Hint ${T.hintLog.length}</b> \u00b7 move ${hs.pos + 1}${hs.move ? ` <span class="big">${nice(hs.move)}</span>` : ''}<br>${esc(hs.text)}</div><button class="x" id="hintX" aria-label="Dismiss hint">\u2715</button></div>`);
       if (T.note) parts.push(`<div class="ov row1"><span>${esc(T.note)}</span><button class="x" id="noteX" aria-label="Dismiss">\u2715</button></div>`); }
-    $('#fsOv').innerHTML = parts.join('');
-    const g = id => $(id, $('#fsOv')), on = (id, fn) => { const e = g(id); if (e) e.onclick = fn; };
-    $$('.chip6', $('#fsOv')).forEach(b => b.onclick = () => selectFace(b.dataset.f));
+    $$('#fsOv').innerHTML = parts.join('');
+    const g = id => $$(id, $$('#fsOv')), on = (id, fn) => { const e = g(id); if (e) e.onclick = fn; };
+    $$('.chip6', $$('#fsOv')).forEach(b => b.onclick = () => selectFace(b.dataset.f));
     on('#rAgain', () => rate('again')); on('#rGood', () => rate('mastered')); on('#rWatch', () => { switchTab('watch'); play(); }); on('#rAgain2', () => restart()); on('#rNext', () => { if (o.onNext) o.onNext(); else history.back(); });
     on('#guideOk', () => { L.settings().guideSeen = true; L.save(); T.showGuide = false; renderSide(); });
     on('#ovUndoR', () => { const b = T.undoRestart; T.entered = b.entered; T.hintLog = b.hintLog; T.hint = b.hint; T.undoRestart = null; enqueue(() => setCube(view, E.applySeq(c.start, T.entered))); renderSide(); });
     on('#hintX', () => { T.hintHidden = T.hintLog.length; renderOv(); }); on('#noteX', () => { T.note = ''; renderOv(); }); }
   T.opt = { ...prefs().opt };
-  function renderMenu() { const m = $('#fsMenu'); if (!T.menu) { m.hidden = true; m.innerHTML = ''; return; } m.hidden = false; const done = !!(T.result && T.result.ok);
+  function renderMenu() { const m = $$('#fsMenu'); if (!T.menu) { m.hidden = true; m.innerHTML = ''; return; } m.hidden = false; const done = !!(T.result && T.result.ok);
     const ck = (k, t) => `<label class="tog"><input type="checkbox" data-o="${k}" ${T.opt[k] ? 'checked' : ''}>${t}</label>`;
     m.innerHTML = `<div class="mh"><b>More</b><button class="x" id="mX" aria-label="Close">\u2715</button></div>
       <div class="mrow"><div class="seg" id="vm2"><button data-v="focus" class="${T.viewMode === 'focus' ? 'on' : ''}">Focus</button><button data-v="full" class="${T.viewMode === 'full' ? 'on' : ''}">Full cube</button></div></div>
@@ -917,17 +917,17 @@ function mountTrainer(host, o) {
       ${algSelect()}
       <details id="padD" ${T.padOpen ? 'open' : ''} style="margin-top:8px"><summary>Alternative input: notation buttons</summary>${padHTML(done)}</details>
       <div class="mrow" style="margin-top:8px"><button class="btn sm" id="mHelp">Gesture help</button>${L.settings().hints && !done && !T.revealed ? '<button class="btn sm" id="mReveal">Reveal solution</button>' : ''}${o.onNext && !done ? '<button class="btn sm" id="mSkip">Skip case</button>' : ''}</div>${notationHTML(false)}`;
-    const q = (id, fn) => { const e = $(id, m); if (e) e.onclick = fn; };
+    const q = (id, fn) => { const e = $$(id, m); if (e) e.onclick = fn; };
     q('#mX', () => { T.menu = false; renderMenu(); renderTools(); });
     $$('#vm2 button', m).forEach(b => b.onclick = () => { setMode(b.dataset.v); renderMenu(); });
     $$('[data-o]', m).forEach(i => i.onchange = () => { T.opt[i.dataset.o] = i.checked; savePref('opt', { ...T.opt }); view.setDecor({ [i.dataset.o]: i.checked }); });
     $$('[data-look]', m).forEach(b => { b.disabled = !!(T.front && T.locked); b.onclick = () => { if (!T.gesture && !(T.front && T.locked)) view.lookAt(b.dataset.look); }; });
     q('#mReset', () => { if (T.gesture) return; if (T.front) { T.ref = 'F'; syncLock(); } view.resetView(); });
     q('#mHalf', () => { T.half = !T.half; syncLock(); renderMenu(); });
-    const mr = $('#mRef', m); if (mr) mr.onchange = () => { T.showRef = mr.checked; renderTop(); renderMenu(); };
-    const sel = $('#algSel', m); if (sel) sel.onchange = () => { T.algIdx = +sel.value; recordMiss(); T.entered = []; T.redo = []; T.hintLog = []; T.hint = null; T.result = null; T.note = ''; showStart(); renderSide(); };
+    const mr = $$('#mRef', m); if (mr) mr.onchange = () => { T.showRef = mr.checked; renderTop(); renderMenu(); };
+    const sel = $$('#algSel', m); if (sel) sel.onchange = () => { T.algIdx = +sel.value; recordMiss(); T.entered = []; T.redo = []; T.hintLog = []; T.hint = null; T.result = null; T.note = ''; showStart(); renderSide(); };
     $$('.pad button', m).forEach(b => b.onclick = () => addMove(b.dataset.m));
-    const pd = $('#padD', m); if (pd) pd.ontoggle = () => { T.padOpen = pd.open; };
+    const pd = $$('#padD', m); if (pd) pd.ontoggle = () => { T.padOpen = pd.open; };
     q('#mHelp', () => { T.showGuide = true; T.menu = false; renderSide(); });
     q('#mReveal', () => { T.menu = false; reveal(); });
     q('#mSkip', () => { recordMiss(); o.onNext(); }); }
@@ -999,7 +999,7 @@ function runOLLPractice(q) {
     alg:c.moves.slice(),algs:[{name:'Reference',moves:c.moves.slice(),ref:true}]
   };
   app.innerHTML='<a class="back" href="#/practice?stage=oll&set='+encodeURIComponent(pf.ollType)+'">‹ OLL Practice</a><div id="tr"></div>';
-  mountTrainer($('#tr'),{
+  mountTrainer($$('#tr'),{
     c:trainerCase,tab:'practice',mode:'practice',stage:'oll',
     reason:c.type==='two-look-edge'?'Goal: orient all four top-layer edges while keeping the Cross and F2L solved.':'Goal: orient all nine top-face stickers while keeping the Cross and F2L solved.',
     onNext:()=>startOLLPractice(c.id)
@@ -1027,7 +1027,7 @@ function pOLLPractice(q) {
       '<button type="button" data-pstage="cross" disabled><b>01</b><span>Cross<small>Not available</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll" class="on" aria-current="page"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
-      '<button type="button" data-pstage="pll" class="on" aria-current="page"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
+      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
     '<section class="practice-config panel"><div class="practice-section-heading"><div><div class="kicker">ORIENTATION OF THE LAST LAYER</div><h2>Choose your OLL case pool</h2><p class="muted small">Start with 2-Look OLL, then move on to the full 57-case set. Each case opens the same interactive cube trainer used by F2L.</p></div><span class="practice-total">57 verified</span></div>'+
     '<div class="practice-modes" id="ollPracticeModes">'+modeOptions.map(([k,t,d])=>'<button type="button" class="practice-mode '+(pf.ollType===k?'on':'')+'" data-oll-mode="'+k+'" aria-pressed="'+(pf.ollType===k)+'"><b>'+t+'</b><small>'+d+'</small></button>').join('')+'</div>'+
     '<div class="practice-filters" id="ollGroupFilter" style="display:'+(pf.ollType==='group'?'grid':'none')+'"><label class="practice-control"><b>OLL shape group</b><select id="ollGroupSelect"><option value="edges"'+(pf.ollGroup==='edges'?' selected':'')+'>Edge orientation (3 cases)</option>'+groups.map(g=>'<option value="'+g.id+'"'+(pf.ollGroup===g.id?' selected':'')+'>'+g.label+' ('+g.items.length+')</option>').join('')+'</select></label></div>'+
@@ -1035,14 +1035,15 @@ function pOLLPractice(q) {
     '<div class="practice-summary"><div><b id="ollPoolCount">'+ollPracticePool().length+' cases available</b><small id="ollPoolDescription"></small></div><button class="btn primary" id="startOLL" type="button">Start interactive OLL practice</button></div></section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=oll"><b>Learn OLL</b><small>Study the 2-Look path, case patterns and algorithms before practice.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse the OLL cases and Focus Cube previews.</small></a></div>';
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
+  $$('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
     pf.ollType=b.dataset.ollMode;
     $$('[data-oll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
-    $('#ollGroupFilter').style.display=pf.ollType==='group'?'grid':'none';
-    $('#ollCustom').style.display=pf.ollType==='selected'?'block':'none';
+    $$('#ollGroupFilter').style.display=pf.ollType==='group'?'grid':'none';
+    $$('#ollCustom').style.display=pf.ollType==='selected'?'block':'none';
     updateOLLCount();
   });
-  $('#ollGroupSelect').onchange=e=>{pf.ollGroup=e.target.value;updateOLLCount();};
+  $$('#ollGroupSelect').onchange=e=>{pf.ollGroup=e.target.value;updateOLLCount();};
   $$('[data-oll-select]').forEach(box=>box.onchange=()=>{if(box.checked)pf.ollSelected.add(box.dataset.ollSelect);else pf.ollSelected.delete(box.dataset.ollSelect);updateOLLCount();});
   $$('[data-oll-select-group]').forEach(btn=>btn.onclick=()=>{
     const group=groups.find(g=>g.id===btn.dataset.ollSelectGroup);
@@ -1051,15 +1052,15 @@ function pOLLPractice(q) {
     $$('[data-oll-select]').forEach(box=>{if(groupCases.some(c=>c.id===box.dataset.ollSelect))box.checked=true;});
     updateOLLCount();
   });
-  $('#ollSelectAll').onclick=()=>{edges.concat(cases).forEach(c=>pf.ollSelected.add(c.id));$$('[data-oll-select]').forEach(box=>box.checked=true);updateOLLCount();};
-  $('#ollClear').onclick=()=>{pf.ollSelected.clear();$$('[data-oll-select]').forEach(box=>box.checked=false);updateOLLCount();};
+  $$('#ollSelectAll').onclick=()=>{edges.concat(cases).forEach(c=>pf.ollSelected.add(c.id));$$('[data-oll-select]').forEach(box=>box.checked=true);updateOLLCount();};
+  $$('#ollClear').onclick=()=>{pf.ollSelected.clear();$$('[data-oll-select]').forEach(box=>box.checked=false);updateOLLCount();};
   function updateOLLCount(){
-    const pool=ollPracticePool();$('#ollPoolCount').textContent=pool.length+' cases available';
-    $('#ollPoolDescription').textContent=pf.ollType==='two-look'?'3 edge-orientation cases and 7 corner-orientation cases.':pf.ollType==='all'?'All 57 full OLL cases.':pf.ollType==='group'?'Cases in the '+(pf.ollGroup==='edges'?'edge orientation':(groups.find(g=>g.id===pf.ollGroup)?.label||'selected'))+' group.':'Your custom OLL case selection.';
-    $('#startOLL').disabled=!pool.length;
-    $('#startOLL').textContent='Start interactive OLL practice';
+    const pool=ollPracticePool();$$('#ollPoolCount').textContent=pool.length+' cases available';
+    $$('#ollPoolDescription').textContent=pf.ollType==='two-look'?'3 edge-orientation cases and 7 corner-orientation cases.':pf.ollType==='all'?'All 57 full OLL cases.':pf.ollType==='group'?'Cases in the '+(pf.ollGroup==='edges'?'edge orientation':(groups.find(g=>g.id===pf.ollGroup)?.label||'selected'))+' group.':'Your custom OLL case selection.';
+    $$('#startOLL').disabled=!pool.length;
+    $$('#startOLL').textContent='Start interactive OLL practice';
   }
-  $('#startOLL').onclick=()=>startOLLPractice();
+  $$('#startOLL').onclick=()=>startOLLPractice();
   updateOLLCount();
 }
 function pllPracticePool() {
@@ -1090,7 +1091,7 @@ function runPLLPractice(q) {
   const trainerCase={...c,stage:'pll',slot:null,side:'right',difficulty:'Intermediate',level:5,tag:'pll',core:false,
     alg:c.moves.slice(),algs:[{name:'Reference',moves:c.moves.slice(),ref:true}]};
   app.innerHTML='<a class="back" href="#/practice?stage=pll&set='+encodeURIComponent(pf.pllType)+'">‹ PLL Practice</a><div id="tr"></div>';
-  mountTrainer($('#tr'),{c:trainerCase,tab:'practice',mode:'practice',stage:'pll',
+  mountTrainer($$('#tr'),{c:trainerCase,tab:'practice',mode:'practice',stage:'pll',
     reason:'Keep the yellow top and solved first two layers. Permute the last-layer corners and edges until the entire cube is solved; a final U adjustment is accepted.',
     onNext:()=>startPLLPractice(c.id)});
 }
@@ -1128,11 +1129,11 @@ function pPLLPractice(q) {
   $$('[data-pll-mode]').forEach(b=>b.onclick=()=>{
     pf.pllType=b.dataset.pllMode;
     $$('[data-pll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
-    $('#pllGroupFilter').style.display=pf.pllType==='group'?'grid':'none';
-    $('#pllCustom').style.display=pf.pllType==='selected'?'block':'none';
+    $$('#pllGroupFilter').style.display=pf.pllType==='group'?'grid':'none';
+    $$('#pllCustom').style.display=pf.pllType==='selected'?'block':'none';
     updatePLLCount();
   });
-  $('#pllGroupSelect').onchange=e=>{pf.pllGroup=e.target.value;updatePLLCount();};
+  $$('#pllGroupSelect').onchange=e=>{pf.pllGroup=e.target.value;updatePLLCount();};
   $$('[data-pll-select]').forEach(box=>box.onchange=()=>{if(box.checked)pf.pllSelected.add(box.dataset.pllSelect);else pf.pllSelected.delete(box.dataset.pllSelect);updatePLLCount();});
   $$('[data-pll-select-group]').forEach(button=>button.onclick=()=>{
     const g=groups.find(x=>x.id===button.dataset.pllSelectGroup);
@@ -1140,15 +1141,15 @@ function pPLLPractice(q) {
     $$('[data-pll-select]').forEach(box=>{if(g&&g.items.some(c=>c.id===box.dataset.pllSelect))box.checked=true;});
     updatePLLCount();
   });
-  $('#pllSelectAll').onclick=()=>{cases.forEach(c=>pf.pllSelected.add(c.id));$$('[data-pll-select]').forEach(box=>box.checked=true);updatePLLCount();};
-  $('#pllClear').onclick=()=>{pf.pllSelected.clear();$$('[data-pll-select]').forEach(box=>box.checked=false);updatePLLCount();};
+  $$('#pllSelectAll').onclick=()=>{cases.forEach(c=>pf.pllSelected.add(c.id));$$('[data-pll-select]').forEach(box=>box.checked=true);updatePLLCount();};
+  $$('#pllClear').onclick=()=>{pf.pllSelected.clear();$$('[data-pll-select]').forEach(box=>box.checked=false);updatePLLCount();};
   function updatePLLCount(){
-    const pool=pllPracticePool();$('#pllPoolCount').textContent=pool.length+' cases available';
-    $('#pllPoolDescription').textContent=pf.pllType==='two-look'?'T and Y for corners, followed by Ua, Ub, H and Z for edges.':pf.pllType==='all'?'All 21 verified PLL cases.':pf.pllType==='group'?'Cases in the '+(groups.find(g=>g.id===pf.pllGroup)?.label||'selected')+' group.':'Your custom PLL case selection.';
-    $('#startPLL').disabled=!pool.length;
-    $('#startPLL').textContent='Start interactive PLL practice';
+    const pool=pllPracticePool();$$('#pllPoolCount').textContent=pool.length+' cases available';
+    $$('#pllPoolDescription').textContent=pf.pllType==='two-look'?'T and Y for corners, followed by Ua, Ub, H and Z for edges.':pf.pllType==='all'?'All 21 verified PLL cases.':pf.pllType==='group'?'Cases in the '+(groups.find(g=>g.id===pf.pllGroup)?.label||'selected')+' group.':'Your custom PLL case selection.';
+    $$('#startPLL').disabled=!pool.length;
+    $$('#startPLL').textContent='Start interactive PLL practice';
   }
-  $('#startPLL').onclick=()=>startPLLPractice();
+  $$('#startPLL').onclick=()=>startPLLPractice();
   updatePLLCount();
 }
 function pPractice(parts, q) {
@@ -1169,9 +1170,9 @@ function pPractice(parts, q) {
       '<button type="button" data-pstage="cross" disabled><b>01</b><span>Cross<small>Not available</small></span></button>' +
       '<button type="button" data-pstage="f2l" class="' + (pf.stage === 'f2l' ? 'on' : '') + '" aria-current="' + (pf.stage === 'f2l' ? 'page' : 'false') + '"><b>02</b><span>F2L<small>' + unlocked.length + ' unlocked cases</small></span></button>' +
       '<button type="button" data-pstage="oll" class="' + (pf.stage === 'oll' ? 'on' : '') + '" aria-current="' + (pf.stage === 'oll' ? 'page' : 'false') + '"><b>03</b><span>OLL<small>57 verified cases</small></span></button>' +
-      '<button type="button" data-pstage="pll" disabled><b>04</b><span>PLL<small>Lessons only</small></span></button>' +
+      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button>' +
     '</div><div id="practiceStageBody"></div>';
-  const stageHost = $('#practiceStageBody');
+  const stageHost = $$('#practiceStageBody');
   if (pf.stage !== 'f2l') {
     const names = { cross: 'Cross', oll: 'OLL', pll: 'PLL' };
     stageHost.innerHTML =
@@ -1181,8 +1182,8 @@ function pPractice(parts, q) {
     return;
   }
   $$('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
-  $('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
-  $('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
+  $$('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
+  $$('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
   const modeOptions = [
     ['random', 'Random', 'A random available F2L case.'],
     ['level', 'By level', 'Focus on one learning level.'],
@@ -1242,19 +1243,19 @@ function pPractice(parts, q) {
   };
   const updateSummary = () => {
     const count = poolCases().length;
-    $('#practiceCount').textContent = count + ' case' + (count === 1 ? '' : 's') + ' available';
-    $('#practiceDescription').textContent = descriptions[pf.type];
-    $('#goRand').disabled = count === 0;
-    $('#goRand').textContent = pf.type === 'selected' ? 'Start custom practice' :
+    $$('#practiceCount').textContent = count + ' case' + (count === 1 ? '' : 's') + ' available';
+    $$('#practiceDescription').textContent = descriptions[pf.type];
+    $$('#goRand').disabled = count === 0;
+    $$('#goRand').textContent = pf.type === 'selected' ? 'Start custom practice' :
       pf.type === 'level' ? 'Start Level ' + pf.level + ' practice' :
       pf.type === 'mixed' ? 'Start mixed practice' : 'Start random F2L practice';
   };
   $$('#practiceModes button').forEach(b => b.onclick = () => {
     pf.type = b.dataset.mode;
     $$('#practiceModes button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
-    $('#practiceLevel').style.display = pf.type === 'level' ? 'grid' : 'none';
-    $('#practiceFilters').style.display = pf.type === 'selected' ? 'none' : 'grid';
-    $('#practiceCustom').style.display = pf.type === 'selected' ? 'block' : 'none';
+    $$('#practiceLevel').style.display = pf.type === 'level' ? 'grid' : 'none';
+    $$('#practiceFilters').style.display = pf.type === 'selected' ? 'none' : 'grid';
+    $$('#practiceCustom').style.display = pf.type === 'selected' ? 'block' : 'none';
     updateSummary();
   });
   $$('#practiceCategories button').forEach(b => b.onclick = () => {
@@ -1262,8 +1263,8 @@ function pPractice(parts, q) {
     $$('#practiceCategories button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
     updateSummary();
   });
-  $('#fDiff').onchange = e => { L.settings().difficulty = e.target.value; L.save(); updateSummary(); };
-  $('#fLevel').onchange = e => { pf.level = e.target.value; updateSummary(); };
+  $$('#fDiff').onchange = e => { L.settings().difficulty = e.target.value; L.save(); updateSummary(); };
+  $$('#fLevel').onchange = e => { pf.level = e.target.value; updateSummary(); };
   $$('[data-case-select]').forEach(box => box.onchange = () => {
     if (box.checked) pf.selected.add(box.dataset.caseSelect); else pf.selected.delete(box.dataset.caseSelect);
     updateSummary();
@@ -1274,19 +1275,19 @@ function pPractice(parts, q) {
     $$('[data-case-select]').forEach(box => { if (unlocked.some(c => c.id === box.dataset.caseSelect && c.category === key)) box.checked = true; });
     updateSummary();
   });
-  $('#selectAllCases').onclick = () => {
+  $$('#selectAllCases').onclick = () => {
     unlocked.forEach(c => pf.selected.add(c.id));
     $$('[data-case-select]').forEach(box => box.checked = true);
     updateSummary();
   };
-  $('#clearCases').onclick = () => {
+  $$('#clearCases').onclick = () => {
     pf.selected.clear();
     $$('[data-case-select]').forEach(box => box.checked = false);
     updateSummary();
   };
-  $('#goRand').onclick = startRandom;
-  $('#goSmart').onclick = startSmart;
-  const dueButton = $('#goDue');
+  $$('#goRand').onclick = startRandom;
+  $$('#goSmart').onclick = startSmart;
+  const dueButton = $$('#goDue');
   if (dueButton) dueButton.onclick = () => {
     const due = L.dueCases();
     if (due.length) go('/practice/run?case=' + encodeURIComponent(due[rand(due.length)].id) + '&mode=due');
@@ -1296,7 +1297,7 @@ function pPractice(parts, q) {
 
 function runPractice(q) { const c = L.byId(q.get('case')), mode = q.get('mode') || 'random'; if (!c || !c.verified) return go('/practice');
   app.innerHTML = `<a class="back" href="#/practice">\u2039 Practice</a><div id="tr"></div>`;
-  mountTrainer($('#tr'), { c, tab: 'practice', mode: 'practice', reason: mode === 'smart' ? nextReason : mode === 'due' ? 'This case is due for review from your own rating.' : mode === 'retry' ? 'You chose to retry this case from your mistakes.' : '',
+  mountTrainer($$('#tr'), { c, tab: 'practice', mode: 'practice', reason: mode === 'smart' ? nextReason : mode === 'due' ? 'This case is due for review from your own rating.' : mode === 'retry' ? 'You chose to retry this case from your mistakes.' : '',
     onNext: () => mode === 'smart' ? startSmart() : mode === 'retry' ? go('/practice') : mode === 'due' ? (L.dueCases().length ? go(`/practice/run?case=${L.dueCases()[0].id}&mode=due`) : go('/practice')) : startRandom() }); }
 
 // ---------- timed ----------
@@ -1306,7 +1307,7 @@ function startTimed() { const p = timedPool(); if (!p.length) return; const q = 
 function pTimed(parts, q) {
   if (parts[1] === 'run') { const c = L.byId(q.get('case')); if (!c) return go('/timed');
     app.innerHTML = `<a class="back" href="#/timed">\u2039 Timed challenge</a><div id="tr"></div>`;
-    return void mountTrainer($('#tr'), { c, tab: 'practice', mode: 'timed', onNext: startTimed }); }
+    return void mountTrainer($$('#tr'), { c, tab: 'practice', mode: 'timed', onNext: startTimed }); }
   const at = L.db().attempts.filter(a => a.timed), ok = at.filter(a => a.success && a.time != null), times = ok.map(a => a.time), best = times.length ? Math.min(...times) : null;
   const avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length : null, pool = timedPool();
   app.innerHTML = `<h1 class="page-title">Timed Challenge</h1><p class="sub">Take your time first. Timed runs are for cases you already know: the clock starts when the case appears and stops when you submit a correct sequence.</p>
@@ -1316,7 +1317,7 @@ function pTimed(parts, q) {
    <p class="muted small" style="margin-top:10px">${pool.length ? `${pool.length} case${pool.length > 1 ? 's' : ''} available.` : 'No familiar cases yet. Solve a case in Practice first, or include all cases.'}</p></div>
   <div class="panel"><h3>Recent timed attempts</h3>${at.length ? `<div class="tablewrap"><table><tr><th>When</th><th>Case</th><th>Result</th><th>Time</th><th>vs record</th></tr>${at.slice(-8).reverse().map(a => { const cs = L.byId(a.caseId);
      return `<tr><td>${new Date(a.ts).toLocaleString()}</td><td>${esc(cs ? cs.name : a.caseId)}</td><td>${a.success ? 'Solved' : 'Missed'}</td><td>${a.success ? fmt(a.time) : '–'}</td><td>${a.success && best != null ? (a.time === best ? 'Record' : '+' + ((a.time - best) / 1000).toFixed(1) + 's') : '–'}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">No timed attempts yet.</p>'}</div>`;
-  $('#tGo').onclick = startTimed; $('#tAll').onchange = e => { timedAll = e.target.checked; pTimed(parts, q); }; }
+  $$('#tGo').onclick = startTimed; $$('#tAll').onchange = e => { timedAll = e.target.checked; pTimed(parts, q); }; }
 
 // ---------- review ----------
 function reviewList(items) { return items.length ? `<ul class="lessons">${items.map(x => `<li><div class="sw" style="flex-wrap:wrap"><div><b>${esc(x.c.name)}</b><div class="muted small">${x.line}</div></div>
@@ -1335,7 +1336,7 @@ function pMistake(q) { const at = L.db().attempts, i = +q.get('i'), a = at[i], c
     ${got[fw] ? `<div><h5>Yours: ${nice(got[fw])}</h5><p>${esc(mine.what)}</p><p class="mono small"><span class="tc">${esc(mine.corner)}</span><br><span class="te">${esc(mine.edge)}</span></p></div>` : ''}</div>
     <div class="row" style="margin-top:14px"><a class="btn primary" href="#/practice/run?case=${c.id}&mode=retry">Retry from beginning</a><a class="btn" href="#/learn/case/${c.id}">Watch the solution</a></div></div>`;
   const draw = k => { const n = k === 'at' ? fw + 1 : null; const se = E.applySeq(c.start, n ? exp.slice(0, n) : exp), sy = E.applySeq(c.start, n ? got.slice(0, n) : got);
-    mountCube($('#mmE'), c, se, { mini: true, mode: L.settings().view }); mountCube($('#mmY'), c, sy, { mini: true, mode: L.settings().view }); };
+    mountCube($$('#mmE'), c, se, { mini: true, mode: L.settings().view }); mountCube($$('#mmY'), c, sy, { mini: true, mode: L.settings().view }); };
   $$('#mmSeg button').forEach(b => b.onclick = () => { $$('#mmSeg button').forEach(x => x.classList.toggle('on', x === b)); draw(b.dataset.k); }); draw('at'); }
 function pReview(parts, q) { if (parts && parts[1] === 'mistake') return pMistake(q); const r = L.mistakeReport();
   if (!r.any) { app.innerHTML = `<h1 class="page-title">Practice history</h1><div class="panel" style="margin-top:18px"><h3>No attempts yet</h3><p class="muted">Every failed submission is saved here with the first wrong move, so you can see patterns and retry. Try a practice case first.</p><p style="margin-top:12px"><a class="btn primary" href="#/practice">Start practising</a></p></div>`; return; }
@@ -1349,7 +1350,7 @@ function pReview(parts, q) { if (parts && parts[1] === 'mistake') return pMistak
    <div class="sec"><h2>Slowest to solve</h2>${reviewList(r.slow.map(x => ({ c: x.c, line: `${fmt(x.s.avgTime)} average (best ${fmt(x.s.bestTime)})` })))}</div>
    <div class="sec"><h2>Needs hints most</h2>${reviewList(r.hinted.map(x => ({ c: x.c, line: `${x.s.hints} hint${x.s.hints > 1 ? 's' : ''} across ${x.s.attempts} attempts` })))}</div>
    <div class="sec"><h2>Recently failed</h2>${reviewList(r.recent.map(x => ({ c: x.c, i: L.db().attempts.indexOf(x.a), line: `You: <span class="mono">${esc(algText(x.a.submitted))}</span><br>Expected: <span class="mono">${esc(algText(x.a.expected))}</span><br>First wrong: move ${x.a.firstWrong + 1} \u00b7 ${x.a.time != null ? fmt(x.a.time) + ' \u00b7 ' : ''}${x.a.hints || 0} hint${x.a.hints === 1 ? '' : 's'} \u00b7 attempt ${L.attemptsFor(x.c.id).indexOf(x.a) + 1} of ${L.attemptsFor(x.c.id).length}${x.a.eventually ? ' \u00b7 solved later' : ''}` })))}</div>`;
-  const pb = $('#patBtn'); if (pb) pb.onclick = () => { const f = r.patterns[0].pair.split(' / ')[0][0]; const cs = L.verifiedCases().filter(c => c.alg.some(m => m[0] === f)); const c = cs[rand(cs.length)]; go(`/practice/run?case=${c.id}&mode=retry`); }; }
+  const pb = $$('#patBtn'); if (pb) pb.onclick = () => { const f = r.patterns[0].pair.split(' / ')[0][0]; const cs = L.verifiedCases().filter(c => c.alg.some(m => m[0] === f)); const c = cs[rand(cs.length)]; go(`/practice/run?case=${c.id}&mode=retry`); }; }
 
 // ---------- progress ----------
 function chartSVG(h) { if (h.length < 2) return '<p class="muted">Complete a few attempts to see your trend.</p>';
@@ -1391,7 +1392,7 @@ function pSettings() { const st = L.settings(), m = st.mastery;
     <label class="f">Successful attempts<input type="number" min="1" max="20" id="mS" value="${m.successes}"></label><label class="f">...of which without hints<input type="number" min="0" max="20" id="mH" value="${m.noHint}"></label>
     <label class="f">Recent accuracy (%)<input type="number" min="0" max="100" id="mA" value="${m.accuracy}"></label><label class="f">Recent attempts counted<input type="number" min="1" max="20" id="mW" value="${m.window}"></label></div></div>
    <div class="card"><h3>Your data</h3><p class="muted small" style="margin-bottom:10px">Everything is stored in this browser only.</p><div class="row"><button class="btn" id="sExport">Export progress (JSON)</button><button class="btn danger" id="sReset">Reset all progress</button></div></div></div>`;
-  const bind = (id, fn, ev = 'onchange') => { $('#' + id)[ev] = fn; };
+  const bind = (id, fn, ev = 'onchange') => { $$('#' + id)[ev] = fn; };
   bind('sSpeed', e => { st.speed = e.target.value; L.save(); }); bind('sView', e => { st.view = e.target.value; L.save(); }); bind('sDiff', e => { st.difficulty = e.target.value; L.save(); }); bind('sTurn', e => { st.turnMin = +e.target.value; L.save(); });
   bind('sSound', e => { st.sound = e.target.checked; L.save(); if (st.sound) sfx.ok(); }); bind('sTimer', e => { st.timer = e.target.checked; L.save(); }); bind('sHints', e => { st.hints = e.target.checked; L.save(); });
   const num = (id, key, lo, hi) => bind(id, e => { const v = Math.max(lo, Math.min(hi, parseInt(e.target.value, 10) || lo)); e.target.value = v; m[key] = v; L.save(); });
@@ -1399,9 +1400,9 @@ function pSettings() { const st = L.settings(), m = st.mastery;
   bind('sExport', () => { const json = JSON.stringify({ f2l: JSON.parse(L.exportJSON()), oll: JSON.parse(OLL_DATA.exportJSON()), pll: JSON.parse(PLL_DATA.exportJSON()) }, null, 2); let dl = false;
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = 'cfop-trainer-progress.json'; document.body.appendChild(a); a.click(); a.remove(); dl = true; } catch (e) { /* blocked */ }
     const md = modal(`<h3>Export progress</h3><p class="muted small" style="margin:6px 0 10px">${dl ? 'A download was started. If nothing downloaded, ' : ''}copy this text and save it as a .json file.</p><textarea id="exp" readonly style="width:100%;height:200px;background:#0d1115;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:var(--mono);font-size:12px">${esc(json)}</textarea><div class="row" style="margin-top:12px"><button class="btn primary" id="cp">Select all</button><button class="btn" id="cl">Close</button></div>`);
-    $('#cp', md).onclick = () => { const t = $('#exp', md); t.focus(); t.select(); try { document.execCommand('copy'); toast('Copied'); } catch (e) { /* manual copy */ } }; $('#cl', md).onclick = () => md.remove(); }, 'onclick');
+    $$('#cp', md).onclick = () => { const t = $$('#exp', md); t.focus(); t.select(); try { document.execCommand('copy'); toast('Copied'); } catch (e) { /* manual copy */ } }; $$('#cl', md).onclick = () => md.remove(); }, 'onclick');
   bind('sReset', () => { const md = modal(`<h3>Reset all progress?</h3><p class="muted" style="margin:8px 0 14px">This permanently deletes every attempt, mistake, mastery record and setting in this browser.</p><div class="row"><button class="btn danger" id="yes">Yes, delete everything</button><button class="btn" id="no">Keep my progress</button></div>`);
-    $('#no', md).onclick = () => md.remove(); $('#yes', md).onclick = () => { L.resetAll(); OLL_DATA.reset(); PLL_DATA.reset(); md.remove(); toast('Progress reset.'); pSettings(); }; }, 'onclick'); }
+    $$('#no', md).onclick = () => md.remove(); $$('#yes', md).onclick = () => { L.resetAll(); OLL_DATA.reset(); PLL_DATA.reset(); md.remove(); toast('Progress reset.'); pSettings(); }; }, 'onclick'); }
 
 // ---------- boot ----------
 function boot() { buildHeader(); const bad = L.CASES.filter(c => !c.verified); if (bad.length) console.warn('Unverified cases excluded from practice:', bad.map(c => c.id)); route(); }
