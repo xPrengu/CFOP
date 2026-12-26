@@ -13,6 +13,9 @@ const fmt = L.fmtTime;
 const rand = n => Math.floor(Math.random() * n);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let cleanups = [];
+let f2lOverviewScrollY = 0;
+let lastRoute = null;
+if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
 const onLeave = fn => cleanups.push(fn);
 let nextReason = '';
 const MASTERY_CLASS = { 'Not Started': '', Learning: 'warn', Practicing: 'acc', Mastered: 'ok' };
@@ -139,10 +142,15 @@ function buildHeader() { $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/$
   $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); }
 function parseHash() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [path, q] = h.split('?'); return { parts: path.split('/'), q: new URLSearchParams(q || '') }; }
 function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
-  const { parts, q } = parseHash(), top = parts[0]; app.dataset.page=top; document.body.dataset.page=top; $('#nav').classList.remove('open');
+  const previous = lastRoute;
+  const { parts, q } = parseHash(), top = parts[0];
+  if (previous && previous.parts[0] === 'learn' && previous.parts[1] !== 'case' && (previous.q.get('stage') || 'f2l') === 'f2l') f2lOverviewScrollY = window.scrollY;
+  const restoreF2LScroll = !!(previous && previous.parts[0] === 'learn' && previous.parts[1] === 'case' && top === 'learn' && parts[1] !== 'case' && (q.get('stage') || 'f2l') === 'f2l');
+  lastRoute = { parts: parts.slice(), q: new URLSearchParams(q) };
+  app.dataset.page=top; document.body.dataset.page=top; $('#nav').classList.remove('open');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
   window.scrollTo(0, 0);
-  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); }
+  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); if (restoreF2LScroll) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, f2lOverviewScrollY))); }
   catch (err) { console.error(err); app.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><p style="margin-top:12px"><a class="btn" href="#/home">Back to home</a></p></div>`; } }
 window.addEventListener('hashchange', route);
 const go = h => { location.hash = h; };
@@ -405,8 +413,68 @@ function mountPageCubePreview(host,config) {
   return {view,section};
 }
 
+
+const F2L_SEQUENCE_STORAGE_KEY = 'cfop.f2l.guided-sequence.v1';
+function readF2LSequenceStore() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(F2L_SEQUENCE_STORAGE_KEY) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (error) { return {}; }
+}
+function writeF2LSequenceStore(data) {
+  try { localStorage.setItem(F2L_SEQUENCE_STORAGE_KEY, JSON.stringify(data)); } catch (error) { console.warn('Unable to save F2L learning position:', error); }
+}
+function f2lOrderCases(order) {
+  return ['A','B','C'].includes(order) ? L.verifiedCases().filter(c => c.category === order) : [];
+}
+function f2lOrderState(order, casesIn) {
+  const cases = casesIn || f2lOrderCases(order), data = readF2LSequenceStore(), saved = data[order] || {};
+  const validIds = new Set(cases.map(c => c.id));
+  const completed = [...new Set((Array.isArray(saved.completed) ? saved.completed : []).filter(id => validIds.has(id)))];
+  const total = cases.length;
+  const rawIndex = Number.isInteger(saved.index) ? saved.index : 0;
+  const index = total ? Math.max(0, Math.min(total, rawIndex)) : 0;
+  return { order, cases, total, index, completed, started: !!saved.started || completed.length > 0 || index > 0, remaining: Math.max(0, total - completed.length), percent: total ? Math.round(completed.length / total * 100) : 0 };
+}
+function saveF2LOrderState(order, patch) {
+  const data = readF2LSequenceStore(), prior = data[order] && typeof data[order] === 'object' ? data[order] : {};
+  data[order] = { ...prior, ...patch, updatedAt: Date.now() };
+  writeF2LSequenceStore(data);
+  return f2lOrderState(order);
+}
+function openF2LOrder(order, resume) {
+  const cases = f2lOrderCases(order);
+  if (!cases.length) return;
+  const state = f2lOrderState(order, cases);
+  let index = resume ? state.index : 0;
+  if (index >= cases.length) index = 0;
+  if (!resume) saveF2LOrderState(order, { index: 0, completed: [], started: false });
+  else saveF2LOrderState(order, { index, started: state.started });
+  go('/learn/case/' + cases[index].id + '?order=' + order + '&index=' + index);
+}
+function moveF2LOrder(order, currentIndex, direction) {
+  const cases = f2lOrderCases(order);
+  if (!cases.length) return go('/learn?stage=f2l&restore=1');
+  const index = Math.max(0, Math.min(cases.length - 1, currentIndex));
+  const state = f2lOrderState(order, cases);
+  const completed = new Set(state.completed);
+  if (direction > 0) {
+    completed.add(cases[index].id);
+    const nextIndex = index + 1;
+    saveF2LOrderState(order, { index: nextIndex, completed: [...completed] });
+    if (nextIndex >= cases.length) {
+      toast(order === 'C' ? 'All three guided F2L orders are complete. You can review any order.' : 'Order ' + order + ' complete. Continue to Order ' + (order === 'A' ? 'B' : 'C') + '.');
+      return go('/learn?stage=f2l&restore=1&orderComplete=' + order);
+    }
+    return go('/learn/case/' + cases[nextIndex].id + '?order=' + order + '&index=' + nextIndex);
+  }
+  const previousIndex = Math.max(0, index - 1);
+  saveF2LOrderState(order, { index: previousIndex });
+  go('/learn/case/' + cases[previousIndex].id + '?order=' + order + '&index=' + previousIndex);
+}
+
 function pLearn(parts, q) {
-  if (parts[1] === 'case') return pCase(parts[2]);
+  if (parts[1] === 'case') return pCase(parts[2], q);
   if (parts[1] === 'oll') return pOLLCase(parts[2]);
   if (parts[1] === 'pll') return pPLLCase(parts[2]);
   const stageValue = (q.get('stage') || 'f2l').toLowerCase();
@@ -470,14 +538,18 @@ function pLearn(parts, q) {
       const all=L.verifiedCases().filter(c=>c.category===key);
       const standard=all.filter(c=>c.core);
       const mastered=standard.filter(c=>L.masteryStatus(c.id)==='Mastered').length;
-      return [key,{all:all.length,standard:standard.length,mastered}];
+      return [key,{all:all.length,standard:standard.length,mastered,sequence:f2lOrderState(key,all)}];
     }));
     const steps=[
       {key:'A',title:'Find and prepare',subtitle:'Identify the matching corner and edge',body:'Locate a corner and the edge that share the two side colours of the target slot. Bring both pieces into the top layer while keeping the Cross and any solved pairs intact.',checks:['Identify the target slot from its two side centres.','Find the corner and matching edge by colour, not by where they happen to sit.','Check each piece’s orientation before pairing.']},
       {key:'B',title:'Set up the pair',subtitle:'Connect the pieces in the correct orientation',body:'Position the corner and edge above their target slot. Join them into a pair without twisting the corner or blocking the slot.',checks:['Use U turns to line the pieces up.','Join the pieces so their shared colours match.','If they are separated or misoriented, set them up before inserting.']},
       {key:'C',title:'Insert the pair',subtitle:'Place the connected pair into its slot',body:'Open the target slot, move the pair into position, then close the slot. Protect the Cross and all pairs you have already solved.',checks:['Confirm the pair is above the matching front/right or front/left slot.','Open the slot before moving the pair down.','Check that the pair is solved and the earlier work is preserved.']}
     ];
-    const methodCards=steps.map((step,i)=>'<section class="oll-lesson-block f2l-method-card"><div class="oll-block-head"><div><div class="kicker">STEP 0'+(i+1)+' · GROUP '+step.key+'</div><h3>'+step.title+'</h3><p class="muted small">'+step.subtitle+'</p></div><span class="chip">'+counts[step.key].all+' cases</span></div><p>'+step.body+'</p><ul class="f2l-step-checks">'+step.checks.map(x=>'<li>'+x+'</li>').join('')+'</ul><div class="f2l-method-progress"><b>'+counts[step.key].mastered+'/'+counts[step.key].standard+'</b><span>standard cases mastered</span><i><em style="width:'+(counts[step.key].standard?counts[step.key].mastered/counts[step.key].standard*100:0)+'%"></em></i></div></section>').join('');
+    const methodCards=steps.map((step,i)=>{
+       const seq=counts[step.key].sequence, completed=seq.completed.length;
+       const buttonLabel=seq.index>=seq.total?'Review Order '+step.key:seq.started?'Continue · Algorithm '+(seq.index+1):'Start Order '+step.key;
+       return '<section class="oll-lesson-block f2l-method-card"><div class="oll-block-head"><div><div class="kicker">STEP 0'+(i+1)+' · GROUP '+step.key+'</div><h3>'+step.title+'</h3><p class="muted small">'+step.subtitle+'</p></div><span class="chip">'+seq.total+' algorithms</span></div><p>'+step.body+'</p><ul class="f2l-step-checks">'+step.checks.map(x=>'<li>'+x+'</li>').join('')+'</ul><div class="f2l-method-progress"><b>'+counts[step.key].mastered+'/'+counts[step.key].standard+'</b><span>standard cases mastered</span><i><em style="width:'+(counts[step.key].standard?counts[step.key].mastered/counts[step.key].standard*100:0)+'%"></em></i></div><div class="f2l-order-progress"><div><b>Guided learning</b><span>'+completed+' / '+seq.total+' completed · '+seq.remaining+' to go</span></div><i><em style="width:'+seq.percent+'%"></em></i></div><div class="f2l-order-actions"><button class="btn primary sm" type="button" data-f2l-order-start="'+step.key+'" data-resume="1">'+buttonLabel+'</button>'+(seq.started?'<button class="btn sm" type="button" data-f2l-order-start="'+step.key+'" data-resume="0">Start over</button>':'')+'</div></section>';
+     }).join('');
     const groupTips={
       A:'Focus on where the two pieces are and how they are oriented. Do not rush to insert them before you have identified the correct pair.',
       B:'The shared colours must match when the pieces touch. A connected pair is not necessarily ready to insert until it is above the correct slot.',
@@ -487,7 +559,7 @@ function pLearn(parts, q) {
       '<div><div class="kicker">STAGE 02 · FIRST TWO LAYERS</div><h2>F2L: pair, align, and insert</h2><p class="muted">Solve the four corner-edge pairs one at a time. Keep the Cross on the bottom, build each pair above its matching slot, then insert it without disturbing solved work.</p></div>'+
       '<div class="learn-progress"><b>'+coreMastered+'/'+coreTotal+'</b><span>standard F2L cases mastered</span><div class="bar"><i style="width:'+(coreTotal?coreMastered/coreTotal*100:0)+'%"></i></div><small class="muted">'+verifiedTotal+' verified cases in the F2L library</small></div>'+
     '</section>'+
-    '<div class="lesson-callout f2l-start-callout"><div><b>Recommended learning order: A → B → C</b><p>Start by finding the matching pieces, learn how to connect them, then practise inserting the completed pair. The same groups are used in the Library and Practice screens.</p></div><div class="row"><a class="btn primary sm" href="#/practice?stage=f2l">Start F2L practice</a><a class="btn sm" href="#/learn?stage=f2l&tab=moves">Move guide</a></div></div>'+
+    '<div class="lesson-callout f2l-start-callout"><div><b>Recommended learning order: A → B → C</b><p>Begin with Order A, then continue through B and C. Each order opens its first algorithm, gives you a Next algorithm button, and remembers your position when you return.</p></div><div class="row"><button class="btn primary sm" type="button" data-f2l-order-start="A" data-resume="1">'+(counts.A.sequence.index>=counts.A.sequence.total?'Review Order A':counts.A.sequence.started?'Continue Order A · #'+(counts.A.sequence.index+1):'Start Order A')+'</button><a class="btn sm" href="#/learn?stage=f2l&tab=moves">Move guide</a></div></div>'+
     '<div class="f2l-method-grid">'+methodCards+'</div>'+
     '<div class="tabs f2l-learn-tabs" style="margin-top:20px"><button class="'+(tab==='cases'?'on':'')+'" data-t="cases">Case lessons</button><button class="'+(tab==='moves'?'on':'')+'" data-t="moves">Move guide</button></div>'+
     (tab==='moves'?'<div id="learnMoveBody"></div>':
@@ -503,6 +575,7 @@ function pLearn(parts, q) {
     );
     const f2lPreviewCase=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0];
     if(f2lPreviewCase)mountPageCubePreview(host,{stage:'f2l',caseData:f2lPreviewCase,state:f2lPreviewCase.start,moves:f2lPreviewCase.alg,badge:'F2L · '+f2lPreviewCase.slot,eyebrow:'STAGE 02 · FIRST TWO LAYERS',title:'See a corner-edge pair come together',description:'The highlighted corner and edge belong together. Watch the verified example connect the pair and insert it into the correct slot.',note:'Representative verified F2L case · '+f2lPreviewCase.name});
+    $$('[data-f2l-order-start]',host).forEach(button=>button.onclick=()=>openF2LOrder(button.dataset.f2lOrderStart,button.dataset.resume==='1'));
     $$('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
     if(tab==='moves'){moveGuide($('#learnMoveBody',host));return;}
     let openGroups=new Set(['A']);
@@ -625,9 +698,36 @@ function moveGuide(host) {
   $('#mgReset').onclick = () => { if (!busy) view.setState(E.solved()); }; }
 
 // ---------- trainer (watch + practice for one case) ----------
-function pCase(id) { const c = L.byId(id); if (!c) return go('/learn'); L.markSeen(id);
-  app.innerHTML = `<a class="back" href="#/learn">\u2039 Learn</a><div id="tr"></div>`;
-  mountTrainer($('#tr'), { c, tab: 'watch', mode: 'learn' }); }
+function pCase(id,q) {
+  const c=L.byId(id); if(!c)return go('/learn?stage=f2l');
+  L.markSeen(id);
+  const requestedOrder=(q&&q.get('order')||'').toUpperCase();
+  const order=['A','B','C'].includes(requestedOrder)&&c.category===requestedOrder?requestedOrder:null;
+  const cases=order?f2lOrderCases(order):[];
+  const index=order?cases.findIndex(item=>item.id===c.id):-1;
+  const sequence=order&&index>=0?{order,cases,index,total:cases.length}:null;
+  if(sequence)saveF2LOrderState(order,{index,started:true});
+  const state=sequence?f2lOrderState(order,cases):null;
+  const backLabel=sequence?'Back to Order '+order:'Back to F2L Learn';
+  const tracker=sequence?'<section class="f2l-sequence-banner">'+
+    '<div class="f2l-sequence-top"><span>GUIDED F2L · ORDER '+order+'</span><span>ALGORITHM '+(index+1)+' / '+sequence.total+'</span></div>'+
+    '<div class="f2l-sequence-title"><b>'+esc(c.name)+'</b><span>'+(sequence.total-index-1)+' more algorithm'+(sequence.total-index-1===1?'':'s')+' after this one</span></div>'+
+    '<div class="f2l-sequence-track"><i style="width:'+state.percent+'%"></i></div>'+
+    '<div class="f2l-sequence-meta"><span>'+state.completed.length+' / '+sequence.total+' guided lessons completed</span><span>'+Math.max(0,sequence.total-state.completed.length)+' to go</span></div>'+
+    '<div class="f2l-sequence-quick-actions"><button class="btn primary sm" id="f2lSequenceQuickNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
+    '</section>':'';
+  const footer=sequence?'<section class="f2l-sequence-footer">'+
+    '<div class="f2l-sequence-footer-copy"><span>ORDER '+order+' · ALGORITHM '+(index+1)+' OF '+sequence.total+'</span><b>'+(index===sequence.total-1?'Final algorithm in this order':'Continue through Order '+order)+'</b></div>'+
+    '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
+    '</section>':'';
+  app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+backLabel+'</a>'+tracker+'<div id="tr"></div>'+footer;
+  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn'});
+  if(sequence){
+    $('#f2lSequencePrevious').onclick=()=>moveF2LOrder(order,index,-1);
+    $('#f2lSequenceNext').onclick=()=>moveF2LOrder(order,index,1);
+    $('#f2lSequenceQuickNext').onclick=()=>moveF2LOrder(order,index,1);
+  }
+}
 
 
 function mountOLLCaseTrainer(host,c,opts={}) {
@@ -855,7 +955,7 @@ function mountTrainer(host, o) {
     return `<div class="panel tight"><div class="stephead"><b>${T.shown < 0 ? 'READY' : 'STEP ' + (T.shown + 1) + ' / ' + len}</b><span class="muted small">${len} moves</span></div>
       <div class="segbar" role="group" aria-label="Steps">${a.map((m, i) => `<button data-i="${i}" aria-label="Show step ${i + 1}" class="${i <= T.shown ? 'on' : ''} ${i === T.shown ? 'cur' : ''}"></button>`).join('')}</div>
       <div class="player"><button class="btn sm" id="wP" ${done === 0 ? 'disabled' : ''}>Back</button><button class="btn sm primary grow" id="wPlay">${T.playing ? 'Pause' : done >= len ? 'Replay' : 'Play'}</button>
-       <button class="btn sm" id="wN" ${done >= len ? 'disabled' : ''}>Next</button><button class="btn sm" id="wR">Restart</button>
+       <button class="btn sm" id="wN" aria-label="Next move" ${done >= len ? 'disabled' : ''}>Next move</button><button class="btn sm" id="wR">Restart</button>
        <select id="wS" aria-label="Animation speed">${['slow', 'normal', 'fast'].map(s => `<option value="${s}" ${L.settings().speed === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
       <div class="explain" id="ex">${explainHTML()}</div>
       <details class="fold" style="margin-top:10px" ${matchMedia('(min-width:981px)').matches ? 'open' : ''}><summary>Before \u2192 after</summary><div class="ba"><div><small>BEFORE</small><div id="baB"></div></div><div class="go">\u2192</div><div><small>AFTER</small><div id="baA"></div></div></div></details>
