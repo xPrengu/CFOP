@@ -239,35 +239,73 @@ function pLearn(parts, q) {
   $$('[data-stage]').forEach(b => b.onclick = () => go('/learn?stage=' + b.dataset.stage));
   const host = $('#learnStage');
 
+
   function renderF2L() {
-    host.innerHTML = `<section class="learn-stage-head">
-      <div><div class="kicker">STAGE 02 · FIRST TWO LAYERS</div><h2>Build F2L one pair at a time</h2>
-      <p class="muted">Match a corner with its edge, form a pair, then insert it into the correct slot. Work through the groups from A to C.</p></div>
-      <div class="learn-progress"><b>${coreMastered}/${coreTotal}</b><span>standard cases mastered</span><div class="bar"><i style="width:${coreTotal ? coreMastered / coreTotal * 100 : 0}%"></i></div></div>
-     </section>
-     <div class="tabs" style="margin-top:16px"><button class="${tab === 'cases' ? 'on' : ''}" data-t="cases">Case lessons</button><button class="${tab === 'moves' ? 'on' : ''}" data-t="moves">Move guide</button></div>
-     ${tab === 'cases' ? `<div class="filters"><input id="lfQ" type="search" placeholder="Search name, case ID, or algorithm" value="${esc(LF.q)}" aria-label="Search cases">
-      <select id="lfD" aria-label="Difficulty">${opt('', 'Any difficulty', LF.diff)}${['Beginner', 'Intermediate', 'Advanced'].map(d => opt(d, d, LF.diff)).join('')}</select>
-      <select id="lfM" aria-label="Mastery">${opt('', 'Any mastery', LF.mastery)}${['Not Started', 'Learning', 'Practicing', 'Mastered'].map(d => opt(d, d, LF.mastery)).join('')}</select>
-      <select id="lfL" aria-label="Level">${opt('', 'Any level', LF.level)}${[1, 2, 3, 4].map(n => opt(String(n), 'Level ' + n + ': ' + L.LEVELS[n - 1].name, LF.level)).join('')}</select>
-      <select id="lfS" aria-label="Target slot">${opt('', 'Any slot', LF.slot)}${slots.map(k => opt(k, SLOT_NAMES[k] + ' slot', LF.slot)).join('')}</select>
-      <select id="lfO" aria-label="Sort">${opt('default', 'Sort: stage order', LF.sort)}${opt('weak', 'Sort: weakest first', LF.sort)}${opt('recent', 'Sort: recently practised', LF.sort)}${opt('moves', 'Sort: fewest moves', LF.sort)}</select></div>
-      <div class="row learn-controls"><span class="muted small">${verifiedTotal} verified F2L cases in the database · grouped by learning stage</span>
-       <span class="row"><button class="btn sm" id="learnExpand">Expand all</button><button class="btn sm" id="learnCollapse">Collapse all</button></span></div>
-      <div id="learnBody"></div>` : `<div id="learnMoveBody"></div>`}`;
-
-    $$('.tabs button', host).forEach(b => b.onclick = () => go('/learn?stage=f2l' + (b.dataset.t === 'moves' ? '&tab=moves' : '')));
-    if (tab === 'moves') return moveGuide($('#learnMoveBody', host));
-
-    const redraw = () => { const body = $('#learnBody', host); body.innerHTML = libBody(); hydrateCaseCubePreviews(body); };
-    $('#lfQ', host).oninput = e => { LF.q = e.target.value; redraw(); };
-    $('#lfD', host).onchange = e => { LF.diff = e.target.value; redraw(); };
-    $('#lfM', host).onchange = e => { LF.mastery = e.target.value; redraw(); };
-    $('#lfL', host).onchange = e => { LF.level = e.target.value; redraw(); };
-    $('#lfS', host).onchange = e => { LF.slot = e.target.value; redraw(); };
-    $('#lfO', host).onchange = e => { LF.sort = e.target.value; redraw(); };
-    $('#learnExpand', host).onclick = () => $$('.cat', $('#learnBody', host)).forEach(d => d.open = true);
-    $('#learnCollapse', host).onclick = () => $$('.cat', $('#learnBody', host)).forEach(d => d.open = false);
+    const groupKeys=['A','B','C'];
+    const counts=Object.fromEntries(groupKeys.map(key=>{
+      const all=L.verifiedCases().filter(c=>c.category===key);
+      const standard=all.filter(c=>c.core);
+      const mastered=standard.filter(c=>L.masteryStatus(c.id)==='Mastered').length;
+      return [key,{all:all.length,standard:standard.length,mastered}];
+    }));
+    const steps=[
+      {key:'A',title:'Find and prepare',subtitle:'Identify the matching corner and edge',body:'Locate a corner and the edge that share its three colours. Bring both pieces into the top layer while keeping the Cross and any solved pairs intact.',checks:['Identify the target slot from its two side centres.','Find the corner and matching edge by colour, not by where they happen to sit.','Check each piece’s orientation before pairing.']},
+      {key:'B',title:'Set up the pair',subtitle:'Connect the pieces in the correct orientation',body:'Position the corner and edge above their target slot. Join them into a pair without twisting the corner or blocking the slot.',checks:['Use U turns to line the pieces up.','Join the pieces so their shared colours match.','If they are separated or misoriented, set them up before inserting.']},
+      {key:'C',title:'Insert the pair',subtitle:'Place the connected pair into its slot',body:'Open the target slot, move the pair into position, then close the slot. Protect the Cross and all pairs you have already solved.',checks:['Confirm the pair is above the matching front/right or front/left slot.','Open the slot before moving the pair down.','Check that the pair is solved and the earlier work is preserved.']}
+    ];
+    const methodCards=steps.map((step,i)=>'<section class="oll-lesson-block f2l-method-card"><div class="oll-block-head"><div><div class="kicker">STEP 0'+(i+1)+' · GROUP '+step.key+'</div><h3>'+step.title+'</h3><p class="muted small">'+step.subtitle+'</p></div><span class="chip">'+counts[step.key].all+' cases</span></div><p>'+step.body+'</p><ul class="f2l-step-checks">'+step.checks.map(x=>'<li>'+x+'</li>').join('')+'</ul><div class="f2l-method-progress"><b>'+counts[step.key].mastered+'/'+counts[step.key].standard+'</b><span>standard cases mastered</span><i><em style="width:'+(counts[step.key].standard?counts[step.key].mastered/counts[step.key].standard*100:0)+'%"></em></i></div></section>').join('');
+    const groupTips={
+      A:'Focus on where the two pieces are and how they are oriented. Do not rush to insert them before you have identified the correct pair.',
+      B:'The shared colours must match when the pieces touch. A connected pair is not necessarily ready to insert until it is above the correct slot.',
+      C:'The slot must match both side-centre colours. Open it, insert the pair, and check that the Cross and previously solved pairs remain solved.'
+    };
+    host.innerHTML='<section class="learn-stage-head">'+
+      '<div><div class="kicker">STAGE 02 · FIRST TWO LAYERS</div><h2>F2L: pair, align, and insert</h2><p class="muted">Solve the four corner-edge pairs one at a time. Keep the Cross on the bottom, build each pair above its matching slot, then insert it without disturbing solved work.</p></div>'+
+      '<div class="learn-progress"><b>'+coreMastered+'/'+coreTotal+'</b><span>standard F2L cases mastered</span><div class="bar"><i style="width:'+(coreTotal?coreMastered/coreTotal*100:0)+'%"></i></div><small class="muted">'+verifiedTotal+' verified cases in the F2L library</small></div>'+
+    '</section>'+
+    '<div class="lesson-callout f2l-start-callout"><div><b>Recommended learning order: A → B → C</b><p>Start by finding the matching pieces, learn how to connect them, then practise inserting the completed pair. The same groups are used in the Library and Practice screens.</p></div><div class="row"><a class="btn primary sm" href="#/practice?stage=f2l">Start F2L practice</a><a class="btn sm" href="#/learn?stage=f2l&tab=moves">Move guide</a></div></div>'+
+    '<div class="f2l-method-grid">'+methodCards+'</div>'+
+    '<div class="tabs f2l-learn-tabs" style="margin-top:20px"><button class="'+(tab==='cases'?'on':'')+'" data-t="cases">Case lessons</button><button class="'+(tab==='moves'?'on':'')+'" data-t="moves">Move guide</button></div>'+
+    (tab==='moves'?'<div id="learnMoveBody"></div>':
+      '<section class="oll-full-library f2l-case-library"><div class="oll-block-head"><div><div class="kicker">F2L CASE LIBRARY</div><h2>Explore the A/B/C case groups</h2><p class="muted small">Search by case name or algorithm, filter by difficulty and mastery, then open a case to study its cube state and guided solution.</p></div><span class="practice-total">'+verifiedTotal+' verified</span></div>'+
+      '<div class="library-toolbar filters f2l-learn-filters"><input id="lfQ" type="search" placeholder="Search name, case ID, or algorithm" value="'+esc(LF.q)+'" aria-label="Search cases">'+
+      '<select id="lfD" aria-label="Difficulty">'+opt('','Any difficulty',LF.diff)+['Beginner','Intermediate','Advanced'].map(d=>opt(d,d,LF.diff)).join('')+'</select>'+
+      '<select id="lfM" aria-label="Mastery">'+opt('','Any mastery',LF.mastery)+['Not Started','Learning','Practicing','Mastered'].map(d=>opt(d,d,LF.mastery)).join('')+'</select>'+
+      '<select id="lfL" aria-label="Level">'+opt('','Any level',LF.level)+[1,2,3,4].map(n=>opt(String(n),'Level '+n+': '+L.LEVELS[n-1].name,LF.level)).join('')+'</select>'+
+      '<select id="lfS" aria-label="Target slot">'+opt('','Any slot',LF.slot)+slots.map(k=>opt(k,SLOT_NAMES[k]+' slot',LF.slot)).join('')+'</select>'+
+      '<select id="lfO" aria-label="Sort">'+opt('default','Sort: stage order',LF.sort)+opt('weak','Sort: weakest first',LF.sort)+opt('recent','Sort: recently practised',LF.sort)+opt('moves','Sort: fewest moves',LF.sort)+'</select></div>'+
+      '<div class="row learn-controls"><span class="muted small" id="f2lFilterCount">'+verifiedTotal+' verified F2L cases</span><span class="row"><button class="btn sm" id="learnExpand">Expand all</button><button class="btn sm" id="learnCollapse">Collapse all</button></span></div>'+
+      '<div id="learnBody" class="f2l-case-groups"></div></section>'
+    );
+    $$('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
+    if(tab==='moves'){moveGuide($('#learnMoveBody',host));return;}
+    let openGroups=new Set(['A']);
+    const redraw=()=>{
+      const filtered=libFilter();
+      const active=!!(LF.q||LF.diff||LF.mastery||LF.slot||LF.level);
+      const html=groupKeys.map(key=>{
+        const list=filtered.filter(c=>c.category===key);
+        if(!list.length&&active)return '';
+        const open=active||openGroups.has(key);
+        const c=counts[key];
+        return '<details class="oll-shape-group f2l-learn-group" data-f2l-group="'+key+'" '+(open?'open':'')+'><summary><span class="f2l-group-key">'+key+'</span><span><b>'+key+' · '+esc(L.CATEGORIES[key])+'</b><small>'+groupTips[key]+'</small></span><em>'+list.length+' cases</em></summary><div class="cases">'+(list.map(caseCard).join('')||'<p class="muted small">No cases in this group match the current filters.</p>')+'</div></details>';
+      }).join('');
+      $('#learnBody',host).innerHTML=html||'<p class="muted">No cases match these filters.</p>';
+      const count=filtered.length;
+      $('#f2lFilterCount',host).textContent=count+' of '+verifiedTotal+' verified F2L cases';
+      $$('[data-f2l-group]',host).forEach(details=>details.addEventListener('toggle',()=>{
+        if(details.open)openGroups.add(details.dataset.f2lGroup);else openGroups.delete(details.dataset.f2lGroup);
+      }));
+      hydrateCaseCubePreviews($('#learnBody',host));
+    };
+    $('#lfQ',host).oninput=e=>{LF.q=e.target.value;redraw();};
+    $('#lfD',host).onchange=e=>{LF.diff=e.target.value;redraw();};
+    $('#lfM',host).onchange=e=>{LF.mastery=e.target.value;redraw();};
+    $('#lfL',host).onchange=e=>{LF.level=e.target.value;redraw();};
+    $('#lfS',host).onchange=e=>{LF.slot=e.target.value;redraw();};
+    $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
+    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
+    $('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
     redraw();
   }
 
