@@ -870,7 +870,11 @@ function mountTrainer(host, o) {
     $('#tMore').onclick = () => { T.menu = !T.menu; renderMenu(); renderTools(); }; }
   const rate = r => { const card = L.rateCard(c.id, r, rateCtx()); toast(r === 'mastered' ? 'Mastered. Back in ' + L.intervalLabel(card.due - Date.now()) : 'Noted. This one comes back in ' + L.intervalLabel(card.due - Date.now())); if (o.onNext) o.onNext(); else restart(); };
   function renderOv() { const r = T.result, parts = [];
-    if (isOLL && r && r.ok) {
+    if (isPLL && r && r.ok) {
+      const st=PLL_DATA.stats(c.id);
+      parts.push(`<div class="ov win"><div class="wt"><b>✓ PLL complete — cube solved!</b><span>${r.ev.moves} turns · ${T.hintsUsed} hints · ${st.noHintSuccesses} unassisted solves · ${st.mastery}</span></div><div class="r3"><button class="btn sm ghost" id="rAgain2">Retry case</button><button class="btn sm primary" id="rNext">${o.onNext?'Next case':'Done'}</button></div></div>`);
+    }
+    else if (isOLL && r && r.ok) {
       const st=OLL_DATA.stats(c.id);
       parts.push(`<div class="ov win"><div class="wt"><b>✓ ${c.type==='two-look-edge'?'Yellow cross oriented!':'OLL complete!'}</b><span>${r.ev.moves} turns · ${T.hintsUsed} hints · ${st.noHintSuccesses} unassisted solves · ${st.mastery}</span></div><div class="r3"><button class="btn sm ghost" id="rAgain2">Retry case</button><button class="btn sm primary" id="rNext">${o.onNext?'Next case':'Done'}</button></div></div>`);
     }
