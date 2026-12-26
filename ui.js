@@ -13,6 +13,8 @@ const fmt = L.fmtTime;
 const rand = n => Math.floor(Math.random() * n);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let cleanups = [];
+let f2lOverviewScrollY = 0;
+let lastRoute = null;
 const onLeave = fn => cleanups.push(fn);
 let nextReason = '';
 const MASTERY_CLASS = { 'Not Started': '', Learning: 'warn', Practicing: 'acc', Mastered: 'ok' };
@@ -139,10 +141,15 @@ function buildHeader() { $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/$
   $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); }
 function parseHash() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [path, q] = h.split('?'); return { parts: path.split('/'), q: new URLSearchParams(q || '') }; }
 function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
-  const { parts, q } = parseHash(), top = parts[0]; app.dataset.page=top; document.body.dataset.page=top; $('#nav').classList.remove('open');
-  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
+  const previous = lastRoute;
+  const { parts, q } = parseHash(), top = parts[0];
+  if (previous && previous.parts[0] === 'learn' && previous.parts[1] !== 'case' && (previous.q.get('stage') || 'f2l') === 'f2l') f2lOverviewScrollY = window.scrollY;
+  const restoreF2LScroll = !!(previous && previous.parts[0] === 'learn' && previous.parts[1] === 'case' && top === 'learn' && parts[1] !== 'case' && (q.get('stage') || 'f2l') === 'f2l');
+  lastRoute = { parts: parts.slice(), q: new URLSearchParams(q) };
+  app.dataset.page=top; document.body.dataset.page=top; $('#nav').classList.remove('open');
+  $('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
   window.scrollTo(0, 0);
-  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); }
+  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); if (restoreF2LScroll) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, f2lOverviewScrollY))); }
   catch (err) { console.error(err); app.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><p style="margin-top:12px"><a class="btn" href="#/home">Back to home</a></p></div>`; } }
 window.addEventListener('hashchange', route);
 const go = h => { location.hash = h; };
@@ -405,8 +412,68 @@ function mountPageCubePreview(host,config) {
   return {view,section};
 }
 
+
+const F2L_SEQUENCE_STORAGE_KEY = 'cfop.f2l.guided-sequence.v1';
+function readF2LSequenceStore() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(F2L_SEQUENCE_STORAGE_KEY) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (error) { return {}; }
+}
+function writeF2LSequenceStore(data) {
+  try { localStorage.setItem(F2L_SEQUENCE_STORAGE_KEY, JSON.stringify(data)); } catch (error) { console.warn('Unable to save F2L learning position:', error); }
+}
+function f2lOrderCases(order) {
+  return ['A','B','C'].includes(order) ? L.verifiedCases().filter(c => c.category === order) : [];
+}
+function f2lOrderState(order, casesIn) {
+  const cases = casesIn || f2lOrderCases(order), data = readF2LSequenceStore(), saved = data[order] || {};
+  const validIds = new Set(cases.map(c => c.id));
+  const completed = [...new Set((Array.isArray(saved.completed) ? saved.completed : []).filter(id => validIds.has(id)))];
+  const total = cases.length;
+  const rawIndex = Number.isInteger(saved.index) ? saved.index : 0;
+  const index = total ? Math.max(0, Math.min(total, rawIndex)) : 0;
+  return { order, cases, total, index, completed, remaining: Math.max(0, total - completed.length), percent: total ? Math.round(completed.length / total * 100) : 0 };
+}
+function saveF2LOrderState(order, patch) {
+  const data = readF2LSequenceStore(), prior = data[order] && typeof data[order] === 'object' ? data[order] : {};
+  data[order] = { ...prior, ...patch, updatedAt: Date.now() };
+  writeF2LSequenceStore(data);
+  return f2lOrderState(order);
+}
+function openF2LOrder(order, resume) {
+  const cases = f2lOrderCases(order);
+  if (!cases.length) return;
+  const state = f2lOrderState(order, cases);
+  let index = resume ? state.index : 0;
+  if (index >= cases.length) index = 0;
+  if (!resume) saveF2LOrderState(order, { index: 0, completed: [] });
+  else saveF2LOrderState(order, { index });
+  go('/learn/case/' + cases[index].id + '?order=' + order + '&index=' + index);
+}
+function moveF2LOrder(order, currentIndex, direction) {
+  const cases = f2lOrderCases(order);
+  if (!cases.length) return go('/learn?stage=f2l&restore=1');
+  const index = Math.max(0, Math.min(cases.length - 1, currentIndex));
+  const state = f2lOrderState(order, cases);
+  const completed = new Set(state.completed);
+  if (direction > 0) {
+    completed.add(cases[index].id);
+    const nextIndex = index + 1;
+    saveF2LOrderState(order, { index: nextIndex, completed: [...completed] });
+    if (nextIndex >= cases.length) {
+      toast('Order ' + order + ' complete. Continue to Order ' + (order === 'A' ? 'B' : order === 'B' ? 'C' : 'review the full F2L sequence') + '.');
+      return go('/learn?stage=f2l&restore=1&orderComplete=' + order);
+    }
+    return go('/learn/case/' + cases[nextIndex].id + '?order=' + order + '&index=' + nextIndex);
+  }
+  const previousIndex = Math.max(0, index - 1);
+  saveF2LOrderState(order, { index: previousIndex });
+  go('/learn/case/' + cases[previousIndex].id + '?order=' + order + '&index=' + previousIndex);
+}
+
 function pLearn(parts, q) {
-  if (parts[1] === 'case') return pCase(parts[2]);
+  if (parts[1] === 'case') return pCase(parts[2], q);
   if (parts[1] === 'oll') return pOLLCase(parts[2]);
   if (parts[1] === 'pll') return pPLLCase(parts[2]);
   const stageValue = (q.get('stage') || 'f2l').toLowerCase();
