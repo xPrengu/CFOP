@@ -561,10 +561,10 @@ function mountTrainer(host, o) {
   view.camCb = () => { if (T._camApply || T.tab !== 'practice' || view.frontMode) return; const same = view.ry === view.home && view.rx === -28 && view.zoom === 1; savePref('cam', same ? null : { ry: +view.ry.toFixed(1), rx: +view.rx.toFixed(1), zoom: +view.zoom.toFixed(2) }); };
   view.turnCb = m => { if (T.half) { T.half = false; view.halfNext = false; } addTurn(m); };
   const FNAME = { F: 'front', B: 'back', L: 'left', R: 'right', U: 'upper', D: 'down' };
-  function selectFace(letter) { T.locked = true; T.front = true; T.ref = letter; T.half = false; T.pick = false; syncLock(); renderOv(); toast('Locked to the ' + FNAME[letter] + ' face. Drag its left or right column, or its top or bottom row.'); }
-  view.tapCb = letter => { if (T.gesture || T.tab !== 'practice' || view.camAnim) return; const was = T.front && T.locked && T.ref === letter;
-    if (was) T.front = false; else { T.locked = true; T.front = true; T.ref = letter; }
-    T.half = false; syncLock(); toast(was ? 'Orientation lock off' : 'Locked to the ' + FNAME[letter] + ' face. Drag its left or right column, or its top or bottom row.'); };
+  function selectFace(letter) { T.front = true; T.ref = letter; T.half = false; T.pick = false; syncLock(); renderOv(); toast('F Lock is on for the ' + FNAME[letter] + ' face. Drag its left or right column, or its top or bottom row to turn it.'); }
+  view.tapCb = letter => { if (T.gesture || T.tab !== 'practice' || view.camAnim) return; const was = T.front && T.ref === letter;
+    if (was) T.front = false; else { T.front = true; T.ref = letter; }
+    T.half = false; syncLock(); toast(was ? 'F Lock off' : 'F Lock on: ' + FNAME[letter] + ' face selected.'); };
   view.gestureCb = on => { T.gesture = on; syncLock(); };
   view.msgCb = t => { const m = $('#lockMsg'); if (m) { m.textContent = t; clearTimeout(T._mm); T._mm = setTimeout(syncLock, 2600); } };
   const LOCK_SVG = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${on ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.5-1.5'}"/></svg>`;
@@ -572,18 +572,18 @@ function mountTrainer(host, o) {
     T._camApply = true; view.home = left ? 38 : -38; view.setOrient(left ? 'left' : 'right'); view.setState(view.state); view.resetView();
     const sc = key === 'p' ? prefs().cam : null; if (sc) { view.ry = sc.ry; view.rx = sc.rx; view.zoom = sc.zoom; view.apply(); } T._camApply = false; }
   function syncLock() { camFor(); const prac = T.tab === 'practice', done = !!(T.result && T.result.ok), locked = prac && T.locked && !done, sc = view.scene;
-    view.turnOn = prac && !done; view.locked = locked; view.frontMode = locked && !!T.front; view.refFace = T.ref;
+    view.turnOn = prac && !done; view.locked = locked; view.frontMode = prac && !done && !!T.front; view.refFace = T.ref;
     if (view.frontMode) { if (T._ori !== T.ref) { T._ori = T.ref; if (!view.faceVisible(T.ref)) { T._camApply = true; view.orientTo(T.ref).then(() => { T._camApply = false; }); } } } else T._ori = null; view.halfNext = view.frontMode && !!T.half; sc.classList.toggle('fl', view.frontMode); for (const L of 'UDFBLR') view.scene.classList.toggle('rf'+L, !!view.frontMode && view.refFace === L); sc.dataset.ref = 'LOCKED \u00b7 ' + (FNAME[T.ref] || 'front').toUpperCase(); sc.classList.toggle('tm', locked); sc.classList.toggle('cam', !locked);
     if (prac && prefs().front !== !!T.front) savePref('front', !!T.front); if (prac && prefs().ref !== T.ref) savePref('ref', T.ref);
     if (prac) return renderTools();
     const row = $('#lockRow'); if (!row) return; if (!prac) { row.innerHTML = ''; return; }
     row.innerHTML = `<button class="lockbtn ${T.locked ? 'on' : 'off'}" id="lockBtn" aria-pressed="${T.locked}" ${T.gesture ? 'disabled' : ''}>${LOCK_SVG(T.locked)}<span>${T.locked ? 'View Locked' : 'View Unlocked'}</span></button>
       <button class="btn" id="resetView">Reset view</button><button class="btn" id="guideBtn">Help</button>
-      <button class="btn ${T.front ? 'on' : ''}" id="frontBtn" aria-pressed="${!!T.front}" ${T.gesture || !T.locked ? 'disabled' : ''}>${T.front ? 'Unlock front' : 'Front Lock'}</button>${T.front ? `<button class="btn ${T.half ? 'on' : ''}" id="halfBtn" aria-pressed="${!!T.half}">${T.half ? 'Half-turn: next drag' : '180\u00b0 turn'}</button>` : ''}
+      <button class="btn ${T.front ? 'on' : ''}" id="frontBtn" aria-pressed="${!!T.front}" ${T.gesture ? 'disabled' : ''}>${T.front ? 'F Lock On' : 'F Lock Off'}</button>${T.front ? `<button class="btn ${T.half ? 'on' : ''}" id="halfBtn" aria-pressed="${!!T.half}">${T.half ? 'Half-turn: next drag' : '180\u00b0 turn'}</button>` : ''}
       <div class="faceq" aria-label="Look at another side"><span>Look at</span>${['L', 'B', 'D'].map(f => `<button class="btn" data-look="${f}" ${T.gesture ? 'disabled' : ''}>${f}</button>`).join('')}</div>
       <div class="lockmsg ${T.locked ? '' : 'off'}" id="lockMsg">${T.locked ? 'View locked \u2014 drag a face to turn.' : 'View unlocked \u2014 drag to rotate view.'}</div>`;
     $('#lockBtn').onclick = () => { if (T.gesture) return; T.locked = !T.locked; if (!T.locked) T.half = false; syncLock(); };
-    $('#frontBtn').onclick = () => { if (T.gesture) return; if (T.front) { T.front = false; T.half = false; } else T.front = true; syncLock(); };
+    $('#frontBtn').onclick = () => { if (T.gesture) return; T.front = !T.front; if (!T.front) { T.half = false; T.pick = false; } syncLock(); renderOv(); };
     const hb = $('#halfBtn'); if (hb) hb.onclick = () => { T.half = !T.half; syncLock(); };
     $('#resetView').onclick = () => { if (!T.gesture) view.resetView(); };
     $$('[data-look]', row).forEach(b => b.onclick = () => { if (!T.gesture) view.lookAt(b.dataset.look); });
@@ -871,11 +871,11 @@ function mountTrainer(host, o) {
     $('#fsTools').innerHTML = b('tUndo', IC.undo, 'Undo', false, !k || done) + b('tRedo', IC.redo, 'Redo', false, !(T.redo && T.redo.length) || done) + b('tRevert', IC.rev, 'Revert', false, done)
       + (L.settings().hints ? b('tHint', IC.hint, 'Hint' + (T.hintsUsed ? ' ' + T.hintsUsed : ''), false, done) : '')
       + b('tLock', LOCK_SVG(T.locked).replace(/^<svg[^>]*>|<\/svg>$/g, ''), T.locked ? 'Locked' : 'Unlocked', T.locked, T.gesture)
-      + b('tFront', IC.front, T.front && T.locked ? 'Unlock' : 'Orient', !!T.front && T.locked, T.gesture) + b('tMore', IC.more, 'More', !!T.menu, false);
+      + b('tFront', IC.front, T.front ? 'F Lock On' : 'F Lock', !!T.front, T.gesture) + b('tMore', IC.more, 'More', !!T.menu, false);
     $('#tUndo').onclick = undoTurn; $('#tRedo').onclick = redoTurn; $('#tRevert').onclick = restartCase;
     const th = $('#tHint'); if (th) th.onclick = hint;
     $('#tLock').onclick = () => { if (T.gesture) return; T.locked = !T.locked; if (!T.locked) T.half = false; syncLock(); };
-    $('#tFront').onclick = () => { if (T.gesture) return; if (T.front && T.locked) { T.front = false; T.half = false; T.locked = false; T.pick = false; syncLock(); renderOv(); } else { T.pick = !T.pick; renderOv(); } };
+    $('#tFront').onclick = () => { if (T.gesture) return; if (T.front) { T.front = false; T.half = false; T.pick = false; syncLock(); renderOv(); } else { T.pick = !T.pick; renderOv(); } };
     $('#tMore').onclick = () => { T.menu = !T.menu; renderMenu(); renderTools(); }; }
   const rate = r => { const card = L.rateCard(c.id, r, rateCtx()); toast(r === 'mastered' ? 'Mastered. Back in ' + L.intervalLabel(card.due - Date.now()) : 'Noted. This one comes back in ' + L.intervalLabel(card.due - Date.now())); if (o.onNext) o.onNext(); else restart(); };
   function renderOv() { const r = T.result, parts = [];
