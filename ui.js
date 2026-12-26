@@ -1219,102 +1219,207 @@ function runCrossPractice(q) {
   const edgeIds=new Set(E.CROSS.flatMap(pos=>E.cubieSlots(pos)));
   const targets=['DF','DB','DR','DL'];
   const targetNames=['White + Green','White + Blue','White + Red','White + Orange'];
+  app.classList.add('fs');
+  document.body.classList.add('fsp');
   app.innerHTML=
-    '<a class="back" href="#/practice?stage=cross">‹ Cross Practice</a>'+
-    '<div class="practice-heading"><div><div class="kicker">STAGE 01 · CROSS CHALLENGE</div><h1 class="page-title">Solve the white cross</h1><p class="sub">Solve all four white edges on D and match every side colour to its centre. Any valid move sequence is accepted.</p></div><a class="btn sm" href="#/learn?stage=cross">Review lesson</a></div>'+
-    '<div class="cross-run-layout">'+
-      '<section class="panel cross-cube-panel"><div class="cross-cube-top"><div><b>Interactive cube</b><small>Drag a visible face to turn it. Use the move controls for precise turns.</small></div><div class="row"><button class="btn sm" id="crossViewLock" type="button">View locked</button><button class="btn sm" id="crossViewReset" type="button">Reset view</button></div></div>'+
-      '<div id="crossCubeHost" class="cross-cube-host"></div>'+
-      '<div class="cross-live-stats"><div><b id="crossSolvedCount">0/4</b><small>cross edges solved</small></div><div><b id="crossMoveCount">0</b><small>moves used</small></div><div><b id="crossTimer">00:00.0</b><small>elapsed</small></div></div>'+
-      '<div class="cross-pad-heading"><b>Move controls</b><small>Tap a move to turn that face.</small></div><div class="cross-move-pad" id="crossMovePad">'+
-      ['U','D','R','L','F','B'].map(face=>'<div class="cross-face-control"><b>'+face+'</b><div>'+[face,face+"'",face+'2'].map(move=>'<button class="btn sm" type="button" data-cross-move="'+move+'">'+esc(nice(move))+'</button>').join('')+'</div></div>').join('')+
-      '</div><div class="row cross-run-actions"><button class="btn sm" id="crossUndo" type="button">Undo</button><button class="btn sm" id="crossRestart" type="button">Restart scramble</button><button class="btn sm" id="crossEnd" type="button">End attempt</button><button class="btn sm primary" id="crossNew" type="button">New scramble</button></div>'+
-      '<p class="muted small" id="crossGestureMessage">Face turns are enabled. Unlock the view to rotate the camera with a drag.</p></section>'+
-      '<aside class="panel cross-check-panel"><div class="kicker">LIVE CROSS CHECK</div><h2 id="crossCheckTitle">0 of 4 edges solved</h2><p class="muted small">Each edge must be in the correct slot and oriented correctly.</p><div id="crossEdgeChecklist" class="cross-edge-checklist"></div>'+
-      '<div class="cross-hint-box"><b>Need a hint?</b><p id="crossHintText" class="muted small">Hints identify a target edge and its destination without giving you a move sequence.</p><button class="btn sm" type="button" id="crossHint">Show a hint</button></div>'+
-      '<div id="crossFeedback" class="cross-feedback" aria-live="polite">Find the white edges and plan their destinations.</div>'+
-      '<div class="cross-complete-actions" id="crossCompleteActions" hidden><b>Cross complete.</b><p class="muted small">The four white edges are in their correct slots and match the side centres.</p><button class="btn primary" type="button" id="crossNext">Try another scramble</button><a class="btn" href="#/practice?stage=f2l">Continue to F2L</a></div></aside>'+
+    '<div id="fsTop" class="cross-fs-top"></div>'+
+    '<div class="trainer cross-fs-trainer">'+
+      '<div class="cubepanel"><div class="cwrap"><div id="cubeHost"></div>'+
+        '<div class="lg"><span><i class="b"></i>WHITE CROSS EDGES</span><span><i class="c"></i>OTHER PIECES</span></div>'+
+      '</div></div>'+
+      '<div id="fsTools"></div><div id="fsOv"></div><div id="fsMenu" hidden></div>'+
+      '<section id="crossFsDock" class="cross-fs-dock"></section>'+
+      '<section id="crossFsResult" class="cross-fs-result" hidden></section>'+
     '</div>';
-  const view=mountCube($('#crossCubeHost'),{stage:'cross',slot:null,side:'right'},start,{mode:'full'});
-  view.setYaw(-38,62);
+  const view=mountCube($('#cubeHost'),{stage:'cross',slot:null,side:'right'},start,{mode:'full'});
   view.setDecor({mode:'full',cornerIds:new Set(),edgeIds,slotSlots:new Set(),slot:false,labels:false});
-  view.turnOn=true;view.locked=true;view.frontMode=false;view.refFace='F';
-  let history=[start.slice()],moves=0,hinted=false,completed=false,busy=false,ended=false,startedAt=Date.now();
+  view.setYaw(-38,62);
+  view.turnOn=true;view.locked=true;view.frontMode=false;view.refFace='D';
+  let history=[start.slice()],redoStack=[],moves=0,hinted=false,completed=false,ended=false,busy=false,dead=false;
+  let startedAt=Date.now(),frontOn=false,refFace='D',menuOpen=false;
   const timeText=ms=>{const t=Math.max(0,ms),m=Math.floor(t/60000),s=Math.floor(t%60000/1000),d=Math.floor(t%1000/100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+d;};
-  const timer=setInterval(()=>{const el=$('#crossTimer');if(el&&!completed&&!ended)el.textContent=timeText(Date.now()-startedAt);},100);
-  onLeave(()=>clearInterval(timer));
-  function feedback(message,kind) {
-    const el=$('#crossFeedback');if(!el)return;
-    el.textContent=message;el.className='cross-feedback'+(kind?' '+kind:'');
+  const elapsed=()=>Date.now()-startedAt;
+  const svg=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
+  const icons={
+    undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    redo:'<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    reset:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+    hint:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+    lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    front:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 16V8h6M9 12h4"/>',
+    more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
+  };
+  const button=(id,path,label,on=false,disabled=false)=>'<button class="tb '+(on?'on':'')+'" id="'+id+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+!!on+'" '+(disabled?'disabled':'')+'>'+svg(path)+'<span>'+label+'</span></button>';
+  function renderTop() {
+    const result=CROSS_TRAINER.inspect(view.state);
+    $('#fsTop').innerHTML=
+      '<div class="cross-fs-head">'+
+        '<button class="fsback" id="crossFsBack" aria-label="Back to Cross practice">‹</button>'+
+        '<div class="cross-fs-title"><b>CROSS CHALLENGE</b><small>Build the white cross · match all four side colours</small></div>'+
+        '<div class="cross-fs-metrics"><div><b id="crossFsSolved">'+result.solved+'/4</b><small>EDGES</small></div><div><b id="crossFsMoves">'+moves+'</b><small>MOVES</small></div><div><b id="crossFsTime">'+timeText(elapsed())+'</b><small>TIME</small></div></div>'+
+      '</div>';
+    $('#crossFsBack').onclick=()=>go('/practice?stage=cross');
   }
-  function controlsOff() {
-    $$('[data-cross-move]').forEach(b=>b.disabled=true);
-    ['crossUndo','crossRestart','crossEnd','crossHint'].forEach(id=>{const el=$('#'+id);if(el)el.disabled=true;});
+  function renderTools() {
+    const done=completed||ended;
+    $('#fsTools').innerHTML=
+      button('tUndo',icons.undo,'Undo',false,history.length<2||done)+
+      button('tRedo',icons.redo,'Redo',false,!redoStack.length||done)+
+      button('tRevert',icons.reset,'Reset',false,done)+
+      button('tHint',icons.hint,'Hint',false,done)+
+      button('tLock',icons.lock,view.locked?'Locked':'Unlocked',view.locked,done)+
+      button('tFront',icons.front,frontOn?'F Lock On':'F Lock',frontOn,done)+
+      button('tMore',icons.more,'More',menuOpen,false);
+    $('#tUndo').onclick=undo;
+    $('#tRedo').onclick=redo;
+    $('#tRevert').onclick=reset;
+    $('#tHint').onclick=showHint;
+    $('#tLock').onclick=()=>{if(done)return;view.locked=!view.locked;syncView();};
+    $('#tFront').onclick=()=>{if(done)return;frontOn=!frontOn;syncView();};
+    $('#tMore').onclick=()=>{menuOpen=!menuOpen;renderMenu();renderTools();};
   }
-  function finish(success) {
-    if(completed||ended)return;
-    if(success)completed=true;else ended=true;
-    const elapsedMs=Date.now()-startedAt;
-    CROSS_TRAINER.recordAttempt({success,elapsedMs,moves,hinted,scrambleLength:scramble.length});
-    view.turnOn=false;
-    $('#crossTimer').textContent=timeText(elapsedMs);
-    if(success) {
-      $('#crossCompleteActions').hidden=false;
-      $('#crossCheckTitle').textContent='4 of 4 edges solved';
-      feedback('Correct. All four cross edges are solved and aligned with their centres.','success');
-      toast('Cross solved · '+timeText(elapsedMs));
-    } else {
-      feedback('Attempt ended. Your solve was not counted as successful. Start a new scramble to try again.','error');
-    }
-    controlsOff();
+  function syncView() {
+    view.turnOn=!completed&&!ended;
+    view.frontMode=frontOn&&!completed&&!ended;
+    view.refFace=refFace;
+    view.halfNext=false;
+    const scene=$('.scene',app);
+    if(scene){scene.classList.toggle('fl',view.frontMode);scene.dataset.ref='F LOCK · '+refFace;}
+    renderTools();
+  }
+  function renderDock() {
+    const result=CROSS_TRAINER.inspect(view.state);
+    $('#crossFsDock').innerHTML=
+      '<div class="cross-fs-dock-head"><b>WHITE CROSS</b><span>'+result.solved+'/4 solved</span></div>'+
+      result.edges.map((edge,i)=>
+        '<div class="cross-fs-edge '+(edge.solved?'done':'')+'"><span>'+(edge.solved?'✓':'·')+'</span><b>'+targets[i]+'</b><small>'+targetNames[i]+'</small><em>'+(edge.solved?'Solved':edge.current===targets[i]?'Placed · flip':'At '+edge.current)+'</em></div>'
+      ).join('')+
+      (hinted?'<div class="cross-fs-hint"><b>Hint</b><span>'+esc(CROSS_TRAINER.hint(view.state))+'</span></div>':'');
+    $('#crossFsSolved').textContent=result.solved+'/4';
+    $('#crossFsMoves').textContent=String(moves);
+    if(result.complete)finish(true);
+  }
+  function renderMenu() {
+    const menu=$('#fsMenu');
+    if(!menuOpen){menu.hidden=true;menu.innerHTML='';return;}
+    menu.hidden=false;
+    menu.innerHTML=
+      '<div class="mh"><b>Practice controls</b><button class="x" id="crossMenuClose" aria-label="Close">×</button></div>'+
+      '<div class="mrow"><span class="ml">Face turns</span></div>'+
+      '<div class="cross-fs-pad">'+['U','D','R','L','F','B'].map(face=>
+        '<div class="cross-fs-pad-group"><b>'+face+'</b>'+[face,face+"'",face+'2'].map(move=>
+          '<button class="btn sm" type="button" data-cross-move="'+move+'" '+((completed||ended||busy)?'disabled':'')+'>'+esc(nice(move))+'</button>'
+        ).join('')+'</div>'
+      ).join('')+'</div>'+
+      '<div class="mrow"><span class="ml">F Lock face</span></div>'+
+      '<div class="cross-fs-face-pick">'+[...'UDFBLR'].map(face=>
+        '<button class="chip6 '+(frontOn&&refFace===face?'cur':'')+'" type="button" data-cross-face="'+face+'"><b>'+face+'</b></button>'
+      ).join('')+'</div>'+
+      '<div class="mrow"><button class="btn sm" id="crossLookD">Show bottom face</button><button class="btn sm" id="crossLookF">Show front face</button></div>'+
+      '<div class="mrow"><button class="btn sm" id="crossEnd" '+((completed||ended)?'disabled':'')+'>End attempt</button><button class="btn sm" id="crossNew">New scramble</button></div>'+
+      '<p class="muted small" style="margin:8px 0 0">Drag the cube to turn a face while View Lock is on. Unlock View to rotate the camera. F Lock restricts face-drag turns to your selected face.</p>';
+    $('#crossMenuClose').onclick=()=>{menuOpen=false;renderMenu();renderTools();};
+    $$('[data-cross-move]',menu).forEach(b=>b.onclick=()=>doMove(b.dataset.crossMove));
+    $$('[data-cross-face]',menu).forEach(b=>b.onclick=()=>selectFace(b.dataset.crossFace));
+    $('#crossLookD').onclick=()=>view.setYaw(-38,62);
+    $('#crossLookF').onclick=()=>view.setYaw(-38,-28);
+    $('#crossEnd').onclick=()=>finish(false);
+    $('#crossNew').onclick=startCrossChallenge;
   }
   function paint() {
     const result=CROSS_TRAINER.inspect(view.state);
-    $('#crossSolvedCount').textContent=result.solved+'/4';
-    $('#crossMoveCount').textContent=String(moves);
-    $('#crossCheckTitle').textContent=result.solved+' of 4 edges solved';
-    $('#crossEdgeChecklist').innerHTML=result.edges.map((edge,i)=>
-      '<div class="cross-edge-row '+(edge.solved?'done':'')+'"><span class="cross-edge-check">'+(edge.solved?'✓':'·')+'</span><span><b>'+targets[i]+'</b><small>'+targetNames[i]+'</small></span><em>'+(edge.solved?'Solved':edge.current===targets[i]?'Placed · flip needed':'At '+edge.current)+'</em></div>'
-    ).join('');
+    $('#crossFsSolved').textContent=result.solved+'/4';
+    $('#crossFsMoves').textContent=String(moves);
+    $('#crossFsTime').textContent=timeText(elapsed());
+    renderDock();
+    renderTools();
+    if(menuOpen)renderMenu();
     if(result.complete)finish(true);
   }
-  view.turnCb=()=>{history.push(view.state.slice());moves++;paint();};
-  view.msgCb=message=>{const el=$('#crossGestureMessage');if(el)el.textContent=message;};
-  async function move(m) {
-    if(busy||completed||ended)return;
-    busy=true;$$('[data-cross-move]').forEach(b=>b.disabled=true);
+  function finish(success) {
+    if(completed||ended)return;
+    completed=!!success;ended=true;
+    CROSS_TRAINER.recordAttempt({success,elapsedMs:elapsed(),moves,hinted,scrambleLength:scramble.length});
+    view.turnOn=false;
+    clearInterval(timer);
+    $('#crossFsTime').textContent=timeText(elapsed());
+    $('#crossFsResult').hidden=false;
+    $('#crossFsResult').innerHTML=
+      '<b>'+(success?'Cross complete!':'Attempt ended')+'</b>'+
+      '<p>'+(success?'All four white edges are solved and matched to their side centres.':'This attempt was not counted as a successful Cross solve.')+'</p>'+
+      '<div class="cross-fs-result-stats"><span>'+moves+' moves</span><span>'+timeText(elapsed())+'</span></div>'+
+      '<button class="btn primary" id="crossTryAgain">Try another scramble</button>'+
+      '<a class="btn" href="#/practice?stage=f2l">Continue to F2L</a>'+
+      '<button class="btn" id="crossBackPractice">Back to Cross practice</button>';
+    $('#crossTryAgain').onclick=startCrossChallenge;
+    $('#crossBackPractice').onclick=()=>go('/practice?stage=cross');
+    menuOpen=false;renderMenu();renderTools();
+  }
+  function pushState() {
+    history.push(view.state.slice());
+    redoStack=[];
+    moves=history.length-1;
+  }
+  function undo() {
+    if(ended||busy||history.length<2)return;
+    redoStack.push(history.pop());
+    moves=history.length-1;
+    view.setState(history[history.length-1]);
+    paint();
+  }
+  function redo() {
+    if(ended||busy||!redoStack.length)return;
+    history.push(redoStack.pop());
+    moves=history.length-1;
+    view.setState(history[history.length-1]);
+    paint();
+  }
+  function reset() {
+    if(ended||busy)return;
+    history=[start.slice()];redoStack=[];moves=0;hinted=false;startedAt=Date.now();
+    view.setState(start);syncView();paint();
+  }
+  function showHint() {
+    if(ended)return;
+    hinted=true;paint();
+    toast(CROSS_TRAINER.hint(view.state));
+  }
+  async function doMove(move) {
+    if(ended||busy)return;
+    busy=true;renderTools();if(menuOpen)renderMenu();
     try {
-      await view.move(m,speedMs());
-      history.push(view.state.slice());moves++;paint();
+      await view.move(move,speedMs());
+      if(dead)return;
+      pushState();paint();
     } finally {
-      busy=false;if(!completed&&!ended)$$('[data-cross-move]').forEach(b=>b.disabled=false);
+      busy=false;if(!dead&&!ended){renderTools();if(menuOpen)renderMenu();}
     }
   }
-  $$('[data-cross-move]').forEach(b=>b.onclick=()=>move(b.dataset.crossMove));
-  $('#crossUndo').onclick=()=>{
-    if(completed||ended||busy||history.length<2)return;
-    history.pop();view.setState(history[history.length-1]);moves=Math.max(0,moves-1);paint();
+  function selectFace(face) {
+    refFace=face;frontOn=true;syncView();menuOpen=false;renderMenu();
+    if(!view.faceVisible(face))view.orientTo(face);
+  }
+  view.turnCb=()=>{if(dead||ended)return;pushState();paint();};
+  view.tapCb=face=>{if(dead||ended)return;if(frontOn&&refFace===face)frontOn=false;else{refFace=face;frontOn=true;}syncView();};
+  view.gestureCb=()=>{};
+  view.msgCb=message=>toast(message);
+  $('#fsMenu').hidden=true;
+  renderTop();renderTools();renderMenu();paint();
+  const timer=setInterval(()=>{
+    if(dead||ended){clearInterval(timer);return;}
+    const el=$('#crossFsTime');if(el)el.textContent=timeText(elapsed());
+  },100);
+  const fit=()=>{
+    const cubeHost=$('#cubeHost');if(!cubeHost||!view.root.isConnected)return;
+    const rect=cubeHost.getBoundingClientRect();if(!rect.width||!rect.height)return;
+    view.root.style.setProperty('--s',Math.max(26,Math.min(rect.width/4.9,rect.height/6.6)).toFixed(1)+'px');
   };
-  $('#crossRestart').onclick=()=>{
-    if(busy||completed||ended)return;
-    hinted=false;moves=0;history=[start.slice()];startedAt=Date.now();
-    view.setState(start);view.turnOn=true;
-    $('#crossHintText').textContent='Hints identify a target edge and its destination without giving you a move sequence.';
-    feedback('Scramble reset. Find the white edges and plan their destinations.');paint();
-  };
-  $('#crossEnd').onclick=()=>{if(!completed&&!ended)finish(false);};
-  $('#crossNew').onclick=startCrossChallenge;
-  $('#crossNext').onclick=startCrossChallenge;
-  $('#crossHint').onclick=()=>{
-    if(completed||ended)return;
-    hinted=true;$('#crossHintText').textContent=CROSS_TRAINER.hint(view.state);
-  };
-  $('#crossViewLock').onclick=e=>{
-    view.locked=!view.locked;e.currentTarget.textContent=view.locked?'View locked':'View unlocked';
-    $('#crossGestureMessage').textContent=view.locked?'Drag a face to turn it.':'Drag empty space to rotate the camera; use the move buttons for turns.';
-  };
-  $('#crossViewReset').onclick=()=>view.setYaw(-38,62);
-  paint();
+  const resizeObserver=new ResizeObserver(fit);resizeObserver.observe(app);window.addEventListener('resize',fit);
+  onLeave(()=>{
+    dead=true;clearInterval(timer);resizeObserver.disconnect();window.removeEventListener('resize',fit);
+    app.classList.remove('fs');document.body.classList.remove('fsp');
+  });
+  requestAnimationFrame(fit);
 }
 
 function pPractice(parts, q) {
