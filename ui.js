@@ -1054,7 +1054,7 @@ function pOLLPractice(q) {
   app.innerHTML=
     '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING · STAGE 03</div><h1 class="page-title">OLL Practice</h1><p class="sub">Solve the displayed cube by turning its faces. The trainer checks the actual cube state, not the move sequence you enter.</p></div><a class="btn sm" href="#/learn?stage=oll">Go to OLL Learn</a></div>'+
     '<div class="practice-stage-nav" aria-label="CFOP practice stages">'+
-      '<button type="button" data-pstage="cross" disabled><b>01</b><span>Cross<small>Not available</small></span></button>'+
+      '<button type="button" data-pstage="cross"><b>01</b><span>Cross<small>White cross</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll" class="on" aria-current="page"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
       '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
@@ -1064,8 +1064,9 @@ function pOLLPractice(q) {
     '<div class="practice-custom" id="ollCustom" style="display:'+(pf.ollType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom OLL case list</b><small>Select any combination of first-look edge cases and full OLL patterns.</small></div><div class="row"><button class="btn sm" id="ollSelectAll" type="button">Select all</button><button class="btn sm" id="ollClear" type="button">Clear</button></div></div><div class="practice-folders">'+edgeFolder+folders+'</div></div>'+
     '<div class="practice-summary"><div><b id="ollPoolCount">'+ollPracticePool().length+' cases available</b><small id="ollPoolDescription"></small></div><button class="btn primary" id="startOLL" type="button">Start interactive OLL practice</button></div></section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=oll"><b>Learn OLL</b><small>Study the 2-Look path, case patterns and algorithms before practice.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse the OLL cases and Focus Cube previews.</small></a></div>';
-  $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
-  $$('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
+  $('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
+  $('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
+  $('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
     pf.ollType=b.dataset.ollMode;
     $$('[data-oll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -1144,7 +1145,7 @@ function pPLLPractice(q) {
   app.innerHTML=
     '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING · STAGE 04</div><h1 class="page-title">PLL Practice</h1><p class="sub">Solve the displayed cube by turning its faces. The trainer checks the complete cube state and accepts a final U adjustment.</p></div><a class="btn sm" href="#/learn?stage=pll">Go to PLL Learn</a></div>'+
     '<div class="practice-stage-nav" aria-label="CFOP practice stages">'+
-      '<button type="button" data-pstage="cross" disabled><b>01</b><span>Cross<small>Not available</small></span></button>'+
+      '<button type="button" data-pstage="cross"><b>01</b><span>Cross<small>White cross</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
       '<button type="button" data-pstage="pll" class="on" aria-current="page"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
@@ -1154,8 +1155,9 @@ function pPLLPractice(q) {
     '<div class="practice-custom" id="pllCustom" style="display:'+(pf.pllType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom PLL case list</b><small>Select any combination from the five permutation folders.</small></div><div class="row"><button class="btn sm" id="pllSelectAll" type="button">Select all</button><button class="btn sm" id="pllClear" type="button">Clear</button></div></div><div class="practice-folders">'+folders+'</div></div>'+
     '<div class="practice-summary"><div><b id="pllPoolCount">'+pllPracticePool().length+' cases available</b><small id="pllPoolDescription"></small></div><button class="btn primary" id="startPLL" type="button">Start interactive PLL practice</button></div></section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=pll"><b>Learn PLL</b><small>Study corner and edge permutation, then explore all 21 cases.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse PLL side patterns and Focus Cube previews.</small></a></div>';
-  $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
-  $$('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
+  $('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
+  $('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
+  $('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
   $$('[data-pll-mode]').forEach(b=>b.onclick=()=>{
     pf.pllType=b.dataset.pllMode;
     $$('[data-pll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -1182,7 +1184,139 @@ function pPLLPractice(q) {
   $('#startPLL').onclick=()=>startPLLPractice();
   updatePLLCount();
 }
+function pCrossPractice() {
+  const stats=CROSS_TRAINER.summary();
+  app.innerHTML=
+    '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING · STAGE 01</div><h1 class="page-title">Cross Practice</h1><p class="sub">Build the white cross on the bottom. Solve all four white edges and match the side stickers to their centres. No fixed algorithm is expected.</p></div><a class="btn sm" href="#/learn?stage=cross">Learn Cross</a></div>'+
+    '<div class="practice-stage-nav" aria-label="CFOP practice stages">'+
+      '<button type="button" data-pstage="cross" class="on" aria-current="page"><b>01</b><span>Cross<small>White cross</small></span></button>'+
+      '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
+      '<button type="button" data-pstage="oll"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
+      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
+    '<section class="practice-config panel cross-config">'+
+      '<div class="practice-section-heading"><div><div class="kicker">STATE-BASED PRACTICE</div><h2>Choose a Cross challenge</h2><p class="muted small">Each challenge begins with a fresh scramble. The trainer checks the real cube state, so any correct solution works.</p></div><span class="practice-total">4-edge goal</span></div>'+
+      '<div class="cross-stats"><div><b>'+stats.successes+'/'+stats.attempts+'</b><small>successful solves</small></div><div><b>'+pct(stats.accuracy)+'</b><small>solve rate</small></div><div><b>'+fmt(stats.bestTime)+'</b><small>best time</small></div><div><b>'+(stats.averageMoves?stats.averageMoves.toFixed(1):'—')+'</b><small>average moves</small></div></div>'+
+      '<div class="cross-practice-explainer"><b>What counts as solved?</b><p class="muted small">All four white edge pieces must occupy the correct bottom slots, with white facing down and the other sticker aligned to the matching side centre. The corners and remaining layers may stay scrambled.</p></div>'+
+      '<div class="practice-summary"><div><b>Ready for a new scramble?</b><small>20 random face turns · no prescribed solution</small></div><button class="btn primary" id="startCross" type="button">Start Cross challenge</button></div>'+
+    '</section>'+
+    '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=cross"><b>Review Cross lessons</b><small>Learn how to identify, position and insert each white edge.</small></a><a class="practice-shortcut" href="#/practice?stage=f2l"><b>Continue to F2L</b><small>Keep the solved Cross on the bottom while building pairs.</small></a></div>';
+  $$('[data-pstage]').forEach(b=>b.onclick=()=>go('/practice?stage='+b.dataset.pstage));
+  $('#startCross').onclick=startCrossChallenge;
+}
+function startCrossChallenge() {
+  const challenge=CROSS_TRAINER.makeChallenge(20);
+  go('/practice/cross?sc='+encodeURIComponent(challenge.scramble.join(' ')));
+}
+function runCrossPractice(q) {
+  let scramble=null;
+  try { if(q&&q.get('sc'))scramble=E.parse(q.get('sc')); }
+  catch(e) { return go('/practice?stage=cross'); }
+  if(!scramble||scramble.length<12||scramble.some(m=>!('UDRLFB'.includes(m[0]))||m.length>2)) {
+    scramble=CROSS_TRAINER.makeChallenge(20).scramble;
+  }
+  const start=E.applySeq(E.solved(),scramble);
+  const edgeIds=new Set(E.CROSS.flatMap(pos=>E.cubieSlots(pos)));
+  const targets=['DF','DB','DR','DL'];
+  const targetNames=['White + Green','White + Blue','White + Red','White + Orange'];
+  app.innerHTML=
+    '<a class="back" href="#/practice?stage=cross">‹ Cross Practice</a>'+
+    '<div class="practice-heading"><div><div class="kicker">STAGE 01 · CROSS CHALLENGE</div><h1 class="page-title">Solve the white cross</h1><p class="sub">Solve all four white edges on D and match every side colour to its centre. Any valid move sequence is accepted.</p></div><a class="btn sm" href="#/learn?stage=cross">Review lesson</a></div>'+
+    '<div class="cross-run-layout">'+
+      '<section class="panel cross-cube-panel"><div class="cross-cube-top"><div><b>Interactive cube</b><small>Drag a visible face to turn it. Use the move controls for precise turns.</small></div><div class="row"><button class="btn sm" id="crossViewLock" type="button">View locked</button><button class="btn sm" id="crossViewReset" type="button">Reset view</button></div></div>'+
+      '<div id="crossCubeHost" class="cross-cube-host"></div>'+
+      '<div class="cross-live-stats"><div><b id="crossSolvedCount">0/4</b><small>cross edges solved</small></div><div><b id="crossMoveCount">0</b><small>moves used</small></div><div><b id="crossTimer">00:00.0</b><small>elapsed</small></div></div>'+
+      '<div class="cross-pad-heading"><b>Move controls</b><small>Tap a move to turn that face.</small></div><div class="cross-move-pad" id="crossMovePad">'+
+      ['U','D','R','L','F','B'].map(face=>'<div class="cross-face-control"><b>'+face+'</b><div>'+[face,face+"'",face+'2'].map(move=>'<button class="btn sm" type="button" data-cross-move="'+move+'">'+esc(nice(move))+'</button>').join('')+'</div></div>').join('')+
+      '</div><div class="row cross-run-actions"><button class="btn sm" id="crossUndo" type="button">Undo</button><button class="btn sm" id="crossRestart" type="button">Restart scramble</button><button class="btn sm" id="crossEnd" type="button">End attempt</button><button class="btn sm primary" id="crossNew" type="button">New scramble</button></div>'+
+      '<p class="muted small" id="crossGestureMessage">Face turns are enabled. Unlock the view to rotate the camera with a drag.</p></section>'+
+      '<aside class="panel cross-check-panel"><div class="kicker">LIVE CROSS CHECK</div><h2 id="crossCheckTitle">0 of 4 edges solved</h2><p class="muted small">Each edge must be in the correct slot and oriented correctly.</p><div id="crossEdgeChecklist" class="cross-edge-checklist"></div>'+
+      '<div class="cross-hint-box"><b>Need a hint?</b><p id="crossHintText" class="muted small">Hints identify a target edge and its destination without giving you a move sequence.</p><button class="btn sm" type="button" id="crossHint">Show a hint</button></div>'+
+      '<div id="crossFeedback" class="cross-feedback" aria-live="polite">Find the white edges and plan their destinations.</div>'+
+      '<div class="cross-complete-actions" id="crossCompleteActions" hidden><b>Cross complete.</b><p class="muted small">The four white edges are in their correct slots and match the side centres.</p><button class="btn primary" type="button" id="crossNext">Try another scramble</button><a class="btn" href="#/practice?stage=f2l">Continue to F2L</a></div></aside>'+
+    '</div>';
+  const view=mountCube($('#crossCubeHost'),{stage:'cross',slot:null,side:'right'},start,{mode:'full'});
+  view.setDecor({mode:'full',cornerIds:new Set(),edgeIds,slotSlots:new Set(),slot:false,labels:false});
+  view.turnOn=true;view.locked=true;view.frontMode=false;view.refFace='F';
+  let history=[start.slice()],moves=0,hinted=false,completed=false,busy=false,ended=false,startedAt=Date.now();
+  const timeText=ms=>{const t=Math.max(0,ms),m=Math.floor(t/60000),s=Math.floor(t%60000/1000),d=Math.floor(t%1000/100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+d;};
+  const timer=setInterval(()=>{const el=$('#crossTimer');if(el&&!completed&&!ended)el.textContent=timeText(Date.now()-startedAt);},100);
+  onLeave(()=>clearInterval(timer));
+  function feedback(message,kind) {
+    const el=$('#crossFeedback');if(!el)return;
+    el.textContent=message;el.className='cross-feedback'+(kind?' '+kind:'');
+  }
+  function controlsOff() {
+    $$('[data-cross-move]').forEach(b=>b.disabled=true);
+    ['crossUndo','crossRestart','crossEnd','crossHint'].forEach(id=>{const el=$('#'+id);if(el)el.disabled=true;});
+  }
+  function finish(success) {
+    if(completed||ended)return;
+    if(success)completed=true;else ended=true;
+    const elapsedMs=Date.now()-startedAt;
+    CROSS_TRAINER.recordAttempt({success,elapsedMs,moves,hinted,scrambleLength:scramble.length});
+    view.turnOn=false;
+    $('#crossTimer').textContent=timeText(elapsedMs);
+    if(success) {
+      $('#crossCompleteActions').hidden=false;
+      $('#crossCheckTitle').textContent='4 of 4 edges solved';
+      feedback('Correct. All four cross edges are solved and aligned with their centres.','success');
+      toast('Cross solved · '+timeText(elapsedMs));
+    } else {
+      feedback('Attempt ended. Your solve was not counted as successful. Start a new scramble to try again.','error');
+    }
+    controlsOff();
+  }
+  function paint() {
+    const result=CROSS_TRAINER.inspect(view.state);
+    $('#crossSolvedCount').textContent=result.solved+'/4';
+    $('#crossMoveCount').textContent=String(moves);
+    $('#crossCheckTitle').textContent=result.solved+' of 4 edges solved';
+    $('#crossEdgeChecklist').innerHTML=result.edges.map((edge,i)=>
+      '<div class="cross-edge-row '+(edge.solved?'done':'')+'"><span class="cross-edge-check">'+(edge.solved?'✓':'·')+'</span><span><b>'+targets[i]+'</b><small>'+targetNames[i]+'</small></span><em>'+(edge.solved?'Solved':'At '+edge.current)+'</em></div>'
+    ).join('');
+    if(result.complete)finish(true);
+  }
+  view.turnCb=()=>{history.push(view.state.slice());moves++;paint();};
+  view.msgCb=message=>{const el=$('#crossGestureMessage');if(el)el.textContent=message;};
+  async function move(m) {
+    if(busy||completed||ended)return;
+    busy=true;$$('[data-cross-move]').forEach(b=>b.disabled=true);
+    try {
+      await view.move(m,speedMs());
+      history.push(view.state.slice());moves++;paint();
+    } finally {
+      busy=false;if(!completed&&!ended)$$('[data-cross-move]').forEach(b=>b.disabled=false);
+    }
+  }
+  $$('[data-cross-move]').forEach(b=>b.onclick=()=>move(b.dataset.crossMove));
+  $('#crossUndo').onclick=()=>{
+    if(completed||ended||busy||history.length<2)return;
+    history.pop();view.setState(history[history.length-1]);moves=Math.max(0,moves-1);paint();
+  };
+  $('#crossRestart').onclick=()=>{
+    if(busy||completed||ended)return;
+    hinted=false;moves=0;history=[start.slice()];startedAt=Date.now();
+    view.setState(start);view.turnOn=true;
+    $('#crossHintText').textContent='Hints identify a target edge and its destination without giving you a move sequence.';
+    feedback('Scramble reset. Find the white edges and plan their destinations.');paint();
+  };
+  $('#crossEnd').onclick=()=>{if(!completed&&!ended)finish(false);};
+  $('#crossNew').onclick=startCrossChallenge;
+  $('#crossNext').onclick=startCrossChallenge;
+  $('#crossHint').onclick=()=>{
+    if(completed||ended)return;
+    hinted=true;$('#crossHintText').textContent=CROSS_TRAINER.hint(view.state);
+  };
+  $('#crossViewLock').onclick=e=>{
+    view.locked=!view.locked;e.currentTarget.textContent=view.locked?'View locked':'View unlocked';
+    $('#crossGestureMessage').textContent=view.locked?'Drag a face to turn it.':'Drag empty space to rotate the camera; use the move buttons for turns.';
+  };
+  $('#crossViewReset').onclick=()=>view.resetView();
+  paint();
+}
+
 function pPractice(parts, q) {
+  if (parts[1] === 'cross') return runCrossPractice(q);
   if (parts[1] === 'run') return runPractice(q);
   if (parts[1] === 'oll') return runOLLPractice(q);
   if (parts[1] === 'pll') return runPLLPractice(q);
@@ -1190,6 +1324,7 @@ function pPractice(parts, q) {
   pf.stage = ['cross', 'f2l', 'oll', 'pll'].includes(requestedStage) ? requestedStage : 'f2l';
   const unlocked = L.unlockedCases();
   const dueCount = L.dueCases().length;
+  if (pf.stage === 'cross') return pCrossPractice();
   if (pf.stage === 'oll') return pOLLPractice(q);
   if (pf.stage === 'pll') return pPLLPractice(q);
   app.innerHTML =
@@ -1197,7 +1332,7 @@ function pPractice(parts, q) {
     '<p class="sub">Choose a CFOP stage, then practise the same case groups and algorithms you study in Learn.</p></div>' +
     '<a class="btn sm" href="#/learn">Go to Learn</a></div>' +
     '<div class="practice-stage-nav" aria-label="CFOP practice stages">' +
-      '<button type="button" data-pstage="cross" disabled><b>01</b><span>Cross<small>Not available</small></span></button>' +
+      '<button type="button" data-pstage="cross"><b>01</b><span>Cross<small>White cross</small></span></button>' +
       '<button type="button" data-pstage="f2l" class="' + (pf.stage === 'f2l' ? 'on' : '') + '" aria-current="' + (pf.stage === 'f2l' ? 'page' : 'false') + '"><b>02</b><span>F2L<small>' + unlocked.length + ' unlocked cases</small></span></button>' +
       '<button type="button" data-pstage="oll" class="' + (pf.stage === 'oll' ? 'on' : '') + '" aria-current="' + (pf.stage === 'oll' ? 'page' : 'false') + '"><b>03</b><span>OLL<small>57 verified cases</small></span></button>' +
       '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button>' +
@@ -1211,7 +1346,8 @@ function pPractice(parts, q) {
       '<a class="btn primary" href="#/learn?stage=' + pf.stage + '">Open ' + names[pf.stage] + ' lessons</a></section>';
     return;
   }
-  $$('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
+  $('[data-pstage="cross"]').forEach(b => b.onclick = () => go('/practice?stage=cross'));
+  $('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
   $$('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
   $$('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
   const modeOptions = [
