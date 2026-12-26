@@ -697,9 +697,34 @@ function moveGuide(host) {
   $('#mgReset').onclick = () => { if (!busy) view.setState(E.solved()); }; }
 
 // ---------- trainer (watch + practice for one case) ----------
-function pCase(id) { const c = L.byId(id); if (!c) return go('/learn'); L.markSeen(id);
-  app.innerHTML = `<a class="back" href="#/learn">\u2039 Learn</a><div id="tr"></div>`;
-  mountTrainer($('#tr'), { c, tab: 'watch', mode: 'learn' }); }
+function pCase(id,q) {
+  const c=L.byId(id); if(!c)return go('/learn?stage=f2l');
+  L.markSeen(id);
+  const requestedOrder=(q&&q.get('order')||'').toUpperCase();
+  const order=['A','B','C'].includes(requestedOrder)&&c.category===requestedOrder?requestedOrder:null;
+  const cases=order?f2lOrderCases(order):[];
+  const index=order?cases.findIndex(item=>item.id===c.id):-1;
+  const sequence=order&&index>=0?{order,cases,index,total:cases.length}:null;
+  if(sequence)saveF2LOrderState(order,{index});
+  const state=sequence?f2lOrderState(order,cases):null;
+  const backLabel=sequence?'Back to Order '+order:'Back to F2L Learn';
+  const tracker=sequence?'<section class="f2l-sequence-banner">'+
+    '<div class="f2l-sequence-top"><span>GUIDED F2L · ORDER '+order+'</span><span>ALGORITHM '+(index+1)+' / '+sequence.total+'</span></div>'+
+    '<div class="f2l-sequence-title"><b>'+esc(c.name)+'</b><span>'+(sequence.total-index-1)+' more algorithm'+(sequence.total-index-1===1?'':'s')+' after this one</span></div>'+
+    '<div class="f2l-sequence-track"><i style="width:'+state.percent+'%"></i></div>'+
+    '<div class="f2l-sequence-meta"><span>'+state.completed.length+' / '+sequence.total+' guided lessons completed</span><span>'+Math.max(0,sequence.total-state.completed.length)+' to go</span></div>'+
+    '</section>':'';
+  const footer=sequence?'<section class="f2l-sequence-footer">'+
+    '<div class="f2l-sequence-footer-copy"><span>ORDER '+order+' · ALGORITHM '+(index+1)+' OF '+sequence.total+'</span><b>'+(index===sequence.total-1?'Final algorithm in this order':'Continue through Order '+order)+'</b></div>'+
+    '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
+    '</section>':'';
+  app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+backLabel+'</a>'+tracker+'<div id="tr"></div>'+footer;
+  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn'});
+  if(sequence){
+    $('#f2lSequencePrevious').onclick=()=>moveF2LOrder(order,index,-1);
+    $('#f2lSequenceNext').onclick=()=>moveF2LOrder(order,index,1);
+  }
+}
 
 
 function mountOLLCaseTrainer(host,c,opts={}) {
