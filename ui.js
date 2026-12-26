@@ -30,7 +30,7 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 // ---------- cube helper ----------
 function mountCube(host, c, st, o = {}) {
   host.innerHTML = `<div class="scene ${o.small ? 'small' : ''} ${o.mini ? 'mini' : ''} ${o.oll ? 'oll-scene' : ''}"><div class="cube"></div></div>`;
-  const scene = $$('.scene', host), root = $$('.cube', host);
+  const scene = $('.scene', host), root = $('.cube', host);
   const view = new CubeView(root, { yaw: c.side === 'left' ? 38 : -38, drag: (o.mini || o.noDrag) ? null : scene });
   const d = c.slot ? E.SLOT_DEFS[c.slot] : null;
   const cornerIds = d ? new Set(E.cubieSlots(d.corner)) : (c.stage === 'oll' || c.stage === 'pll') ? new Set(OLL_DATA.topCornerIds) : new Set();
@@ -595,7 +595,7 @@ function mountTrainer(host, o) {
   $$('#tS').onchange = e => view.setDecor({ slot: e.target.checked }); $$('#tL').onchange = e => view.setDecor({ labels: e.target.checked });
   $$('#rv').onclick = () => view.resetView();
   // picture-in-picture: when the cube scrolls out of view on a phone, it shrinks into a corner
-  { const cw = $$('.cwrap', host), ph = document.createElement('div'), mq = matchMedia('(max-width:980px)'); let pip = false, hidden = false;
+  { const cw = $('.cwrap', host), ph = document.createElement('div'), mq = matchMedia('(max-width:980px)'); let pip = false, hidden = false;
     cw.parentNode.insertBefore(ph, cw);
     const io = new IntersectionObserver(([e]) => { if (!mq.matches) { if (pip) setPip(false); return; }
       if (!pip && !e.isIntersecting && e.boundingClientRect.bottom < innerHeight / 2) setPip(true);
@@ -683,7 +683,7 @@ function mountTrainer(host, o) {
     const info=L.stepInfo(c,a,j,T.algIdx===0);
     return `${T.shown<0?'<div class="upnext">Starting position. Up next:</div>':''}<div class="row" style="align-items:baseline;gap:10px;margin-bottom:6px"><span class="big">${nice(a[j])}</span><b>Move ${j+1} of ${a.length}</b></div><div class="abc"><div><h5>What happens</h5><p>${esc(info.what)}</p></div><div><h5>Where the pieces go</h5><p class="mono"><span class="tc">${esc(info.corner)}</span><br><span class="te">${esc(info.edge)}</span></p></div><div><h5>Why it matters</h5><p>${esc(info.why)}</p></div></div>`;
   }
-  function mountMini(sel, st) { const h = $$(sel); if (h) mountCube(h, c, st, { mini: true, mode: T.viewMode, from: view }); }
+  function mountMini(sel, st) { const h = $(sel); if (h) mountCube(h, c, st, { mini: true, mode: T.viewMode, from: view }); }
   function bindWatch(side) { const a = alg(), jump = i => { if (T.busy) return; T.playing = false; T.step = i + 1; T.shown = i; setCube(view, stateAfter(c, a, i + 1)); view.flash(a[i]); renderSide(); };
     $$('.steps button, .segbar button', side).forEach(b => b.onclick = () => jump(+b.dataset.i));
     $$('#wR').onclick = () => { if (T.busy) return; resetWatch(); renderSide(); };
@@ -899,7 +899,7 @@ function mountTrainer(host, o) {
       if (hs) parts.push(`<div class="ov hintc"><div><b>Hint ${T.hintLog.length}</b> \u00b7 move ${hs.pos + 1}${hs.move ? ` <span class="big">${nice(hs.move)}</span>` : ''}<br>${esc(hs.text)}</div><button class="x" id="hintX" aria-label="Dismiss hint">\u2715</button></div>`);
       if (T.note) parts.push(`<div class="ov row1"><span>${esc(T.note)}</span><button class="x" id="noteX" aria-label="Dismiss">\u2715</button></div>`); }
     $$('#fsOv').innerHTML = parts.join('');
-    const g = id => $$(id, $$('#fsOv')), on = (id, fn) => { const e = g(id); if (e) e.onclick = fn; };
+    const g = id => $(id, $('#fsOv')), on = (id, fn) => { const e = g(id); if (e) e.onclick = fn; };
     $$('.chip6', $$('#fsOv')).forEach(b => b.onclick = () => selectFace(b.dataset.f));
     on('#rAgain', () => rate('again')); on('#rGood', () => rate('mastered')); on('#rWatch', () => { switchTab('watch'); play(); }); on('#rAgain2', () => restart()); on('#rNext', () => { if (o.onNext) o.onNext(); else history.back(); });
     on('#guideOk', () => { L.settings().guideSeen = true; L.save(); T.showGuide = false; renderSide(); });
@@ -917,7 +917,7 @@ function mountTrainer(host, o) {
       ${algSelect()}
       <details id="padD" ${T.padOpen ? 'open' : ''} style="margin-top:8px"><summary>Alternative input: notation buttons</summary>${padHTML(done)}</details>
       <div class="mrow" style="margin-top:8px"><button class="btn sm" id="mHelp">Gesture help</button>${L.settings().hints && !done && !T.revealed ? '<button class="btn sm" id="mReveal">Reveal solution</button>' : ''}${o.onNext && !done ? '<button class="btn sm" id="mSkip">Skip case</button>' : ''}</div>${notationHTML(false)}`;
-    const q = (id, fn) => { const e = $$(id, m); if (e) e.onclick = fn; };
+    const q = (id, fn) => { const e = $(id, m); if (e) e.onclick = fn; };
     q('#mX', () => { T.menu = false; renderMenu(); renderTools(); });
     $$('#vm2 button', m).forEach(b => b.onclick = () => { setMode(b.dataset.v); renderMenu(); });
     $$('[data-o]', m).forEach(i => i.onchange = () => { T.opt[i.dataset.o] = i.checked; savePref('opt', { ...T.opt }); view.setDecor({ [i.dataset.o]: i.checked }); });
@@ -1392,7 +1392,7 @@ function pSettings() { const st = L.settings(), m = st.mastery;
     <label class="f">Successful attempts<input type="number" min="1" max="20" id="mS" value="${m.successes}"></label><label class="f">...of which without hints<input type="number" min="0" max="20" id="mH" value="${m.noHint}"></label>
     <label class="f">Recent accuracy (%)<input type="number" min="0" max="100" id="mA" value="${m.accuracy}"></label><label class="f">Recent attempts counted<input type="number" min="1" max="20" id="mW" value="${m.window}"></label></div></div>
    <div class="card"><h3>Your data</h3><p class="muted small" style="margin-bottom:10px">Everything is stored in this browser only.</p><div class="row"><button class="btn" id="sExport">Export progress (JSON)</button><button class="btn danger" id="sReset">Reset all progress</button></div></div></div>`;
-  const bind = (id, fn, ev = 'onchange') => { $$('#' + id)[ev] = fn; };
+  const bind = (id, fn, ev = 'onchange') => { $('#' + id)[ev] = fn; };
   bind('sSpeed', e => { st.speed = e.target.value; L.save(); }); bind('sView', e => { st.view = e.target.value; L.save(); }); bind('sDiff', e => { st.difficulty = e.target.value; L.save(); }); bind('sTurn', e => { st.turnMin = +e.target.value; L.save(); });
   bind('sSound', e => { st.sound = e.target.checked; L.save(); if (st.sound) sfx.ok(); }); bind('sTimer', e => { st.timer = e.target.checked; L.save(); }); bind('sHints', e => { st.hints = e.target.checked; L.save(); });
   const num = (id, key, lo, hi) => bind(id, e => { const v = Math.max(lo, Math.min(hi, parseInt(e.target.value, 10) || lo)); e.target.value = v; m[key] = v; L.save(); });
