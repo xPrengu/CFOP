@@ -536,13 +536,13 @@ function prefs() { const s = L.settings(); if (s.view !== 'focus' && s.view !== 
 function savePref(k, val) { prefs()[k] = val; L.save(); }
 
 function mountTrainer(host, o) {
-  const c = o.c, mode = o.mode, isOLL = o.stage === 'oll', n0 = () => alg().length;
+  const c = o.c, mode = o.mode, isOLL = o.stage === 'oll', isPLL = o.stage === 'pll', isLastLayer = isOLL || isPLL, n0 = () => alg().length;
   const T = { algIdx: 0, entered: [], hintLog: [], hintsUsed: 0, revealed: false, result: null, step: 0, shown: -1, playing: false, busy: false, tab: o.tab, dead: false,
     session: String(Date.now()) + Math.random().toString(36).slice(2, 6), t0: performance.now(), timerStart: mode === 'timed' ? performance.now() : null, finalTime: null,
     compare: false, preview: true, locked: true, gesture: false, showGuide: false, undoRestart: null, note: '', showRef: false, viewMode: prefs().view, front: prefs().front, ref: prefs().ref };
   const alg = () => c.algs[T.algIdx].moves;
   const hidden = () => mode !== 'learn' && !T.revealed && !(T.result && T.result.ok);
-  host.innerHTML = `<div id="fsTop"></div><div id="trHead"></div><div class="trainer"><div class="cubepanel"><div class="cwrap"><div id="cubeHost"></div><div class="lg"><span><i class="a"></i>CORNER</span><span><i class="b"></i>EDGE</span><span><i class="c"></i>${isOLL ? "TOP LAYER" : "TARGET SLOT"}</span></div><div class="cube-caption" id="cap"></div><button class="pipbtn" id="pipGo" aria-label="Back to the cube"></button><button class="pipx" id="pipX" aria-label="Hide mini cube">\u2715</button></div><div class="lockrow" id="lockRow"></div><div class="cpbar">
+  host.innerHTML = `<div id="fsTop"></div><div id="trHead"></div><div class="trainer"><div class="cubepanel"><div class="cwrap"><div id="cubeHost"></div><div class="lg"><span><i class="a"></i>CORNER</span><span><i class="b"></i>EDGE</span><span><i class="c"></i>${isLastLayer ? (isPLL ? "LAST LAYER" : "TOP LAYER") : "TARGET SLOT"}</span></div><div class="cube-caption" id="cap"></div><button class="pipbtn" id="pipGo" aria-label="Back to the cube"></button><button class="pipx" id="pipX" aria-label="Hide mini cube">\u2715</button></div><div class="lockrow" id="lockRow"></div><div class="cpbar">
     <div class="seg" id="vm"><button data-v="focus">Focus</button><button data-v="full">Full cube</button></div>
     <details class="viewopt" ${matchMedia('(min-width:981px)').matches ? 'open' : ''}><summary>View options</summary><div class="toggles"><label class="tog"><input type="checkbox" id="tC" checked>Corner</label><label class="tog"><input type="checkbox" id="tE" checked>Edge</label><label class="tog"><input type="checkbox" id="tS" checked>Slot</label><label class="tog"><input type="checkbox" id="tL">Labels</label><button class="btn sm" id="rv">Reset view</button></div></details></div></div>
     <div id="side"></div><div id="fsTools"></div><div id="fsOv"></div><div id="fsMenu" hidden></div></div>`;
@@ -615,9 +615,9 @@ function mountTrainer(host, o) {
 
   // ----- header -----
   function head() {
-    if (isOLL) {
-      const st = OLL_DATA.stats(c.id);
-      $('#trHead').innerHTML = `<div class="row thead" style="justify-content:space-between;align-items:flex-start"><div><div class="kicker">OLL INTERACTIVE PRACTICE</div><h1 class="page-title">${esc(c.name)}</h1><div class="row"><span class="chip acc">${esc(c.groupLabel)}</span><span class="chip ok">Verified cube state</span><span class="chip">${st.mastery}</span></div></div></div>`;
+    if (isLastLayer) {
+      const tracker = isPLL ? PLL_DATA : OLL_DATA, st = tracker.stats(c.id);
+      $('#trHead').innerHTML = `<div class="row thead" style="justify-content:space-between;align-items:flex-start"><div><div class="kicker">${isPLL?'PLL':'OLL'} INTERACTIVE ${mode==='learn'?'LESSON':'PRACTICE'}</div><h1 class="page-title">${esc(c.name)}</h1><div class="row"><span class="chip acc">${esc(c.groupLabel)}</span><span class="chip ok">Verified cube state</span><span class="chip">${st.mastery}</span></div></div></div>`;
       return;
     }
     const st = L.caseStats(c.id);
@@ -633,7 +633,7 @@ function mountTrainer(host, o) {
   const stepMs = () => Math.min(speedMs(), 320);
   const syncCube = () => enqueue(() => setCube(view, E.applySeq(c.start, T.entered)));
   function caption(html) { $('#cap').innerHTML = html; }
-  function situationLines() { const lines = isOLL ? ['Keep the Cross and all four F2L pairs solved.','Turn the top layer until the yellow stickers required for this OLL step face upward.',c.type === 'two-look-edge' ? 'For this first 2-Look step, the goal is a yellow cross.' : 'For this OLL case, all nine top-face stickers must be yellow.'] : L.describeSituation(c); return lines.map(t => `<li>${esc(t)}</li>`).join(''); }
+  function situationLines() { const lines = isOLL ? ['Keep the Cross and all four F2L pairs solved.','Turn the top layer until the yellow stickers required for this OLL step face upward.',c.type === 'two-look-edge' ? 'For this first 2-Look step, the goal is a yellow cross.' : 'For this OLL case, all nine top-face stickers must be yellow.'] : isPLL ? ['Keep the yellow top face oriented and the Cross/F2L pairs solved.','Move the four top-layer corners and four top-layer edges into their matching side-centre positions.','A final U, U\u2032 or U2 adjustment is accepted when the cube is otherwise solved.'] : L.describeSituation(c); return lines.map(t => `<li>${esc(t)}</li>`).join(''); }
 
   // ----- tabs -----
   function tabsHTML() { const hasWatch = mode === 'learn' || T.revealed || (T.result && T.result.ok);
@@ -665,14 +665,15 @@ function mountTrainer(host, o) {
       <details class="fold" style="margin-top:10px" ${matchMedia('(min-width:981px)').matches ? 'open' : ''}><summary>Before \u2192 after</summary><div class="ba"><div><small>BEFORE</small><div id="baB"></div></div><div class="go">\u2192</div><div><small>AFTER</small><div id="baA"></div></div></div></details>
       ${mode === 'learn' ? `<button class="btn primary wide" id="toPractice" style="margin-top:10px">Try this case yourself</button>` : ''}</div>
      <div class="panel tight"><div class="row" style="justify-content:space-between"><div class="alg">${esc(algText(a))}</div><span class="muted small">${len} moves</span></div>${algSelect()}
-      <ol class="steps">${a.map((m, i) => `<li><button data-i="${i}" class="${i === T.shown ? 'now' : i < T.shown ? 'done' : ''}"><span class="mv">${nice(m)}</span><span class="t">${esc(L.explainMove(c, a, i, T.algIdx === 0).why)}</span></button></li>`).join('')}</ol></div>
+      <ol class="steps">${a.map((m, i) => `<li><button data-i="${i}" class="${i === T.shown ? 'now' : i < T.shown ? 'done' : ''}"><span class="mv">${nice(m)}</span><span class="t">${isLastLayer ? 'Track the top-layer pieces as this move cycles or swaps them. Keep the yellow top face oriented.' : esc(L.explainMove(c, a, i, T.algIdx === 0).why)}</span></button></li>`).join('')}</ol></div>
      ${notationHTML(false)}
      <details class="panel tight fold"><summary>The situation</summary>${c.note && !hidden() ? `<p class="muted small" style="margin-top:8px">${esc(c.note)}</p>` : ''}<ul class="facts">${situationLines()}</ul></details>`; }
-  function explainHTML() { const a = alg(), j = Math.max(T.shown, 0), info = L.stepInfo(c, a, j, T.algIdx === 0);
-    return `${T.shown < 0 ? '<div class="upnext">Starting position. Up next:</div>' : ''}<div class="row" style="align-items:baseline;gap:10px;margin-bottom:6px"><span class="big">${nice(a[j])}</span><b>Move ${j + 1} of ${a.length}</b></div>
-     <div class="abc"><div><h5>What happens</h5><p>${esc(info.what)}</p></div>
-      <div><h5>Where the pieces go</h5><p class="mono"><span class="tc">${esc(info.corner)}</span><br><span class="te">${esc(info.edge)}</span></p></div>
-      <div><h5>Why it matters</h5><p>${esc(info.why)}</p></div></div>`; }
+  function explainHTML() {
+    const a=alg(),j=Math.max(T.shown,0);
+    if(isLastLayer)return `${T.shown<0?'<div class="upnext">Starting position. Up next:</div>':''}<div class="row" style="align-items:baseline;gap:10px;margin-bottom:6px"><span class="big">${nice(a[j])}</span><b>Move ${j+1} of ${a.length}</b></div><div class="abc"><div><h5>What to watch</h5><p>Track the top-layer pieces as this move changes their positions.</p></div><div><h5>Keep oriented</h5><p class="mono">Yellow top face</p></div><div><h5>Goal</h5><p>${isPLL?'Match all four side faces to their centres.':'Orient the required yellow stickers upward.'}</p></div></div>`;
+    const info=L.stepInfo(c,a,j,T.algIdx===0);
+    return `${T.shown<0?'<div class="upnext">Starting position. Up next:</div>':''}<div class="row" style="align-items:baseline;gap:10px;margin-bottom:6px"><span class="big">${nice(a[j])}</span><b>Move ${j+1} of ${a.length}</b></div><div class="abc"><div><h5>What happens</h5><p>${esc(info.what)}</p></div><div><h5>Where the pieces go</h5><p class="mono"><span class="tc">${esc(info.corner)}</span><br><span class="te">${esc(info.edge)}</span></p></div><div><h5>Why it matters</h5><p>${esc(info.why)}</p></div></div>`;
+  }
   function mountMini(sel, st) { const h = $(sel); if (h) mountCube(h, c, st, { mini: true, mode: T.viewMode, from: view }); }
   function bindWatch(side) { const a = alg(), jump = i => { if (T.busy) return; T.playing = false; T.step = i + 1; T.shown = i; setCube(view, stateAfter(c, a, i + 1)); view.flash(a[i]); renderSide(); };
     $$('.steps button, .segbar button', side).forEach(b => b.onclick = () => jump(+b.dataset.i));
