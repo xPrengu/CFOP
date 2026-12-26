@@ -310,6 +310,7 @@ function pLearn(parts, q) {
     '<section class="cross-concepts"><div><b>White cross solved</b><p class="muted small">All four cross edges are in their correct slots and side colours match their centres.</p></div><div><b>Not solved yet</b><p class="muted small">A white edge is flipped, in the wrong slot, or its side sticker does not match the adjacent centre.</p></div><div><b>Ready for F2L</b><p class="muted small">Keep the completed Cross on the bottom while pairing and inserting the four corner-edge pairs.</p></div></section>'+
     '<div class="row" style="justify-content:flex-end;margin-top:16px"><a class="btn primary" href="#/learn?stage=f2l">Continue to F2L →</a></div>';
     const cube=mountCube($('#crossLearnCube',host),{stage:'cross',slot:null,side:'right'},E.solved(),{mode:'full',noDrag:true});
+    cube.setYaw(-38,62);
     cube.setDecor({mode:'full',cornerIds:new Set(),edgeIds:new Set(E.CROSS.flatMap(pos=>E.cubieSlots(pos))),slotSlots:new Set(),slot:false,labels:false});
   }
 
@@ -1235,6 +1236,7 @@ function runCrossPractice(q) {
       '<div class="cross-complete-actions" id="crossCompleteActions" hidden><b>Cross complete.</b><p class="muted small">The four white edges are in their correct slots and match the side centres.</p><button class="btn primary" type="button" id="crossNext">Try another scramble</button><a class="btn" href="#/practice?stage=f2l">Continue to F2L</a></div></aside>'+
     '</div>';
   const view=mountCube($('#crossCubeHost'),{stage:'cross',slot:null,side:'right'},start,{mode:'full'});
+  view.setYaw(-38,62);
   view.setDecor({mode:'full',cornerIds:new Set(),edgeIds,slotSlots:new Set(),slot:false,labels:false});
   view.turnOn=true;view.locked=true;view.frontMode=false;view.refFace='F';
   let history=[start.slice()],moves=0,hinted=false,completed=false,busy=false,ended=false,startedAt=Date.now();
@@ -1272,7 +1274,7 @@ function runCrossPractice(q) {
     $('#crossMoveCount').textContent=String(moves);
     $('#crossCheckTitle').textContent=result.solved+' of 4 edges solved';
     $('#crossEdgeChecklist').innerHTML=result.edges.map((edge,i)=>
-      '<div class="cross-edge-row '+(edge.solved?'done':'')+'"><span class="cross-edge-check">'+(edge.solved?'✓':'·')+'</span><span><b>'+targets[i]+'</b><small>'+targetNames[i]+'</small></span><em>'+(edge.solved?'Solved':'At '+edge.current)+'</em></div>'
+      '<div class="cross-edge-row '+(edge.solved?'done':'')+'"><span class="cross-edge-check">'+(edge.solved?'✓':'·')+'</span><span><b>'+targets[i]+'</b><small>'+targetNames[i]+'</small></span><em>'+(edge.solved?'Solved':edge.current===targets[i]?'Placed · flip needed':'At '+edge.current)+'</em></div>'
     ).join('');
     if(result.complete)finish(true);
   }
