@@ -43,6 +43,7 @@ const PLL_DATA = (() => {
     }
     return false;
   }
+  const isGoal = state => isSolvedAfterAUF(state);
   function makeCase([name,group,algorithm]) {
     let tokens,moves,start,final,normalized,error=null;
     try {
@@ -94,7 +95,7 @@ const PLL_DATA = (() => {
   }
   function reset(){memory={v:1,attempts:[],seen:{}};save();}
   function exportJSON(){return JSON.stringify(load(),null,2);}
-  return {cases,allVerified,byId,groups,twoLookCases,parseAlgorithm,topSidePattern,topFaceOriented,isSolvedAfterAUF,makeCase,stats,summary,markSeen,recordAttempt,reset,exportJSON,
+  return {cases,allVerified,byId,groups,twoLookCases,parseAlgorithm,topSidePattern,topFaceOriented,isSolvedAfterAUF,isGoal,makeCase,stats,summary,markSeen,recordAttempt,reset,exportJSON,
     source:'J Perm 3x3 PLL reference'};
 })();
 if(typeof module!=='undefined')module.exports=PLL_DATA;
