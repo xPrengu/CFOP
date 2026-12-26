@@ -1364,3 +1364,21 @@ body[data-page="review"] #app>.panel .btn{white-space:nowrap}
 .f2l-sequence-quick-actions{display:flex;justify-content:flex-end;margin-top:2px}
 .f2l-sequence-quick-actions .btn{min-width:148px}
 @media(max-width:520px){.f2l-sequence-quick-actions .btn{width:100%}}
+
+
+/* Guided sequence controls inside the full-screen F2L practice trainer. */
+.fs-sequence-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px 3px;border-top:1px solid rgba(148,163,184,.13)}
+.fs-sequence-copy{display:grid;gap:3px;min-width:0}
+.fs-sequence-copy>b{font:800 10px var(--mono);letter-spacing:.07em;color:var(--accent)}
+.fs-sequence-copy>small{font-size:9px;color:var(--muted)}
+.fs-sequence-actions{display:flex;gap:6px;align-items:center;flex:none}
+.fs-sequence-actions .btn{min-height:30px;padding:5px 9px;font-size:10px;white-space:nowrap}
+.fs-sequence-actions .btn:disabled{opacity:.35}
+@media(max-width:520px){
+ .fs-sequence-nav{align-items:stretch;gap:6px;padding-top:7px}
+ .fs-sequence-copy{grid-template-columns:1fr auto;align-items:center;gap:4px}
+ .fs-sequence-copy>b{font-size:9px}
+ .fs-sequence-copy>small{font-size:8px;text-align:right}
+ .fs-sequence-actions{width:100%;display:grid;grid-template-columns:1fr 1.25fr}
+ .fs-sequence-actions .btn{min-height:32px;padding:6px 7px;font-size:10px}
+}
