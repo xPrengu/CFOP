@@ -58,6 +58,7 @@ function hydrateCaseCubePreviews(root) {
   }, { rootMargin: '220px 0px' });
   nodes.forEach(node => { if (node.dataset.mounted !== '1') caseCubeObserver.observe(node); });
 }
+let ollCubeObserver = null;
 function hydrateOLLCasePreviews(root) {
   const nodes = $$('[data-oll-cube]', root || document);
   const mountOne = node => {
@@ -69,10 +70,10 @@ function hydrateOLLCasePreviews(root) {
     node.classList.add('cube-ready');
   };
   if (typeof IntersectionObserver === 'undefined') { nodes.forEach(mountOne); return; }
-  if (!caseCubeObserver) caseCubeObserver = new IntersectionObserver(entries => {
-    entries.forEach(entry => { if (entry.isIntersecting) { caseCubeObserver.unobserve(entry.target); mountOne(entry.target); } });
+  if (!ollCubeObserver) ollCubeObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => { if (entry.isIntersecting) { ollCubeObserver.unobserve(entry.target); mountOne(entry.target); } });
   }, { rootMargin: '220px 0px' });
-  nodes.forEach(node => { if (node.dataset.mounted !== '1') caseCubeObserver.observe(node); });
+  nodes.forEach(node => { if (node.dataset.mounted !== '1') ollCubeObserver.observe(node); });
 }
 function ollPatternHTML(c) {
   return '<span class="oll-pattern" aria-label="Top face recognition pattern">' +
@@ -171,6 +172,7 @@ function pLevels() { const s = L.summary(), cur = L.currentLevel();
   app.innerHTML = `<h1 class="page-title">Levels</h1><p class="sub">Five focused steps from basic inserts to advanced F2L. All five levels are available; use their case groups to guide your practice. A case is mastered after ${L.settings().mastery.noHint} solves without hints.</p>
   <div class="stat-row"><div class="stat"><b>Level ${cur}</b><span>Current level</span></div><div class="stat"><b>${s.coreMastered}/${s.coreTotal}</b><span>Standard cases mastered</span></div><div class="stat"><b>${Math.round(s.completion * 100)}%</b><span>Library complete</span></div></div>
   <section class="panel oll-progress-panel" style="margin:18px 0"><div class="practice-section-heading"><div><div class="kicker">STAGE 03 · OLL</div><h2>Last-layer orientation</h2><p class="muted small">Progress is saved separately from F2L and shared by Learn, Library and Practice.</p></div><div class="row"><a class="btn sm" href="#/learn?stage=oll">Learn OLL</a><a class="btn sm primary" href="#/practice?stage=oll">Practise OLL</a></div></div><div class="stat-row" style="margin-top:12px"><div class="stat"><b>${oll.mastered}/57</b><span>Full OLL mastered</span></div><div class="stat"><b>${oll.tried}/57</b><span>Full OLL tried</span></div><div class="stat"><b>${oll.twoLookMastered}/10</b><span>2-Look OLL mastered</span></div><div class="stat"><b>${pct(oll.accuracy)}</b><span>OLL success rate</span></div></div><div class="oll-progress-groups">${OLL_DATA.groups().map(g=>{const mastered=g.items.filter(c=>OLL_DATA.stats(c.id).mastery==='Mastered').length;return '<div><span>'+esc(g.label)+'</span><b>'+mastered+'/'+g.items.length+'</b><i><em style="width:'+(mastered/Math.max(1,g.items.length)*100)+'%"></em></i></div>';}).join('')}</div></section>
+  <section class="panel oll-progress-panel" style="margin:18px 0"><div class="practice-section-heading"><div><div class="kicker">STAGE 03 · OLL</div><h2>Last-layer orientation</h2><p class="muted small">OLL mastery is tracked separately, using the same cases in Learn, Library and Practice.</p></div><div class="row"><a class="btn sm" href="#/learn?stage=oll">Learn OLL</a><a class="btn sm primary" href="#/practice?stage=oll">Practise OLL</a></div></div><div class="stat-row" style="margin-top:12px"><div class="stat"><b>${oll.mastered}/57</b><span>Full OLL mastered</span></div><div class="stat"><b>${oll.tried}/57</b><span>Full OLL tried</span></div><div class="stat"><b>${oll.twoLookMastered}/10</b><span>2-Look OLL mastered</span></div><div class="stat"><b>${pct(oll.accuracy)}</b><span>OLL success rate</span></div></div><div class="oll-progress-groups">${OLL_DATA.groups().map(g=>{const mastered=g.items.filter(c=>OLL_DATA.stats(c.id).mastery==='Mastered').length;return '<div><span>'+esc(g.label)+'</span><b>'+mastered+'/'+g.items.length+'</b><i><em style="width:'+(mastered/Math.max(1,g.items.length)*100)+'%"></em></i></div>';}).join('')}</div></section>
   <div class="bar"><i style="width:${Math.round(s.completion * 100)}%"></i></div>
   <div class="levels">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), open = L.levelUnlocked(lv.n), extras = L.levelExtras(lv.n), prev = lv.n > 1 ? L.levelProgress(lv.n - 1) : null;
     const cs = L.levelCases(lv.n);
@@ -405,7 +407,7 @@ function mountOLLCaseTrainer(host,c,opts={}) {
     };
   }
   if(isPractice&&task==='recognition'){
-    const pool=opts.pool||OLL_DATA.cases,alternatives=pool.filter(x=>x.id!==c.id);
+    const pool=opts.pool||OLL_DATA.cases,alternatives=[...new Map(pool.concat(OLL_DATA.cases).filter(x=>x.id!==c.id).map(x=>[x.id,x])).values()];
     while(choices.length<3&&alternatives.length){const index=Math.floor(Math.random()*alternatives.length);choices.push(alternatives.splice(index,1)[0]);}
     choices.push(c);choices.sort(()=>Math.random()-.5);
     $('#ollRecognitionOptions',host).innerHTML=choices.map(x=>'<button class="oll-choice" type="button" data-oll-choice="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+esc(x.groupLabel)+'</small></button>').join('');
