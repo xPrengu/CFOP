@@ -33,7 +33,7 @@ const OLL_DATA = (() => {
   const TOP_EDGE_IDS = new Set(Engine.SLOTS.filter(s=>s.pos[1]===1 && (Math.abs(s.pos[0])+Math.abs(s.pos[2])===1))
     .flatMap(s=>Engine.cubieSlots(s.pos)));
   function parseAlgorithm(text) {
-    const tokens=String(text||'').trim().split(/\\s+/).filter(Boolean).map(t=>t.replace(/2'/g,'2'));
+    const tokens=String(text||'').trim().split(/\s+/).filter(Boolean).map(t=>t.replace(/2'/g,'2'));
     if (!tokens.length) throw new Error('Enter an algorithm first.');
     return tokens.flatMap(token=>{
       if (Engine.MOVE_LIST.includes(token)) return [token];
@@ -52,7 +52,7 @@ const OLL_DATA = (() => {
     let tokens,moves,start,final,normalized;
     let error=null;
     try {
-      tokens=String(algorithm).trim().split(/\\s+/).filter(Boolean).map(t=>t.replace(/2'/g,'2'));
+      tokens=String(algorithm).trim().split(/\s+/).filter(Boolean).map(t=>t.replace(/2'/g,'2'));
       moves=parseAlgorithm(algorithm);
       start=Engine.applySeq(Engine.solved(),Engine.invert(moves));
       final=Engine.applySeq(start,moves);
