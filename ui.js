@@ -1313,7 +1313,7 @@ function runCrossPractice(q) {
     view.locked=!view.locked;e.currentTarget.textContent=view.locked?'View locked':'View unlocked';
     $('#crossGestureMessage').textContent=view.locked?'Drag a face to turn it.':'Drag empty space to rotate the camera; use the move buttons for turns.';
   };
-  $('#crossViewReset').onclick=()=>view.resetView();
+  $('#crossViewReset').onclick=()=>view.setYaw(-38,62);
   paint();
 }
 
