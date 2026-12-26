@@ -15,6 +15,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let cleanups = [];
 let f2lOverviewScrollY = 0;
 let lastRoute = null;
+if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
 const onLeave = fn => cleanups.push(fn);
 let nextReason = '';
 const MASTERY_CLASS = { 'Not Started': '', Learning: 'warn', Practicing: 'acc', Mastered: 'ok' };
@@ -462,7 +463,7 @@ function moveF2LOrder(order, currentIndex, direction) {
     const nextIndex = index + 1;
     saveF2LOrderState(order, { index: nextIndex, completed: [...completed] });
     if (nextIndex >= cases.length) {
-      toast('Order ' + order + ' complete. Continue to Order ' + (order === 'A' ? 'B' : order === 'B' ? 'C' : 'review the full F2L sequence') + '.');
+      toast(order === 'C' ? 'All three guided F2L orders are complete. You can review any order.' : 'Order ' + order + ' complete. Continue to Order ' + (order === 'A' ? 'B' : 'C') + '.');
       return go('/learn?stage=f2l&restore=1&orderComplete=' + order);
     }
     return go('/learn/case/' + cases[nextIndex].id + '?order=' + order + '&index=' + nextIndex);
