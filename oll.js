@@ -48,6 +48,16 @@ const OLL_DATA = (() => {
   function topOriented(state) {
     return TOP_FACE.every(x=>Engine.colorOfId(state[x.index])===0);
   }
+  const TOP_EDGE_FACE = TOP_FACE.filter(x=>x.slot.pos[1]===1 &&
+    (Math.abs(x.slot.pos[0])+Math.abs(x.slot.pos[2])===1));
+  function edgesOriented(state) {
+    return TOP_EDGE_FACE.every(x=>Engine.colorOfId(state[x.index])===0);
+  }
+  function isGoal(state, c) {
+    const normalized=Engine.normalize(state);
+    if(!normalized || !Engine.isGoal(state)) return false;
+    return c && c.type==='two-look-edge' ? edgesOriented(normalized.state) : topOriented(normalized.state);
+  }
   function makeCase({id,name,number,group,algorithm,twoLookStep=null,type='full'}) {
     let tokens,moves,start,final,normalized;
     let error=null;
@@ -126,6 +136,6 @@ const OLL_DATA = (() => {
   function reset(){memory={v:1,attempts:[],seen:{}};save();}
   function exportJSON(){return JSON.stringify(load(),null,2);}
   return {cases,edgeCases,allVerified,byId,groups,twoLookCases,parseAlgorithm,topPattern,topOriented,topCornerIds:TOP_CORNER_IDS,topEdgeIds:TOP_EDGE_IDS,
-    stats,summary,markSeen,recordAttempt,reset,exportJSON,source:'J Perm — All 57 OLL reference algorithms'};
+    stats,summary,markSeen,recordAttempt,reset,exportJSON,edgesOriented,isGoal,source:'J Perm — All 57 OLL reference algorithms'};
 })();
 if (typeof module !== 'undefined') module.exports = OLL_DATA;
