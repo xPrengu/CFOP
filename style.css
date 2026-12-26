@@ -417,3 +417,40 @@ body.fsp .hdr{display:none}
 .lvcases{display:grid;gap:6px;margin-top:8px}.lvc{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:#0d1115;color:var(--text);text-decoration:none;font-size:14px;min-height:40px}
 .lvmini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
 .lm{display:grid;gap:4px;padding:10px;border-radius:12px;background:#0d1115;color:var(--text);text-decoration:none}.lm.locked{opacity:.6}.lm b{font:800 15px var(--mono);color:var(--accent)}.lm span{font-size:13px}.lm small{color:var(--muted)}
+
+/* CFOP Learn hub */
+.kicker{font:700 11px var(--mono);letter-spacing:.12em;color:var(--accent);margin-bottom:8px}
+.learn-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.stage-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0 24px}
+.stage-switch button{display:flex;align-items:center;gap:12px;min-width:0;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;color:var(--text)}
+.stage-switch button.on{border-color:var(--accent);background:#10262c;box-shadow:inset 0 0 0 1px var(--accent-d)}
+.stage-switch button>b{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:10px;background:var(--panel2);font:800 13px var(--mono);color:var(--accent)}
+.stage-switch button>span{display:grid;gap:2px;font-weight:800}
+.stage-switch small{font-size:12px;font-weight:500;color:var(--muted)}
+.stage-switch em{margin-left:auto;font:700 12px var(--mono);color:var(--muted);font-style:normal;white-space:nowrap}
+.learn-stage-head{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.learn-stage-head h2{font-size:clamp(22px,3vw,30px);margin-bottom:8px}
+.learn-stage-head>div:first-child{max-width:650px}
+.learn-progress{width:min(100%,220px);min-width:170px}
+.learn-progress>b{display:block;font:800 26px var(--mono)}
+.learn-progress>span{display:block;color:var(--muted);font-size:12px;margin-bottom:9px}
+.learn-controls{justify-content:space-between;margin:12px 0}
+.lesson-callout,.data-status{margin:16px 0;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.lesson-callout{border-left:3px solid var(--accent)}
+.lesson-callout p,.data-status p{color:var(--muted);margin-top:5px}
+.lesson-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.lesson-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.lesson-card>summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:16px}
+.lesson-card>summary::-webkit-details-marker{display:none}
+.lesson-card>summary:after{content:'+';margin-left:auto;color:var(--accent);font:700 22px var(--mono)}
+.lesson-card[open]>summary:after{content:'−'}
+.lesson-number{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:10px;background:var(--panel2);color:var(--accent);font:800 13px var(--mono)}
+.lesson-card summary span:nth-child(2){display:grid;gap:3px}
+.lesson-card summary small{color:var(--muted);font-size:12px}
+.lesson-content{border-top:1px solid var(--line);padding:14px 18px 18px;color:#cbd5df}
+.lesson-content p+p,.lesson-content ol+p{margin-top:10px}
+.lesson-content ol{margin:0;padding-left:22px}
+.lesson-content li+li{margin-top:8px}
+.data-status{border-style:dashed}
+.data-status>b{color:var(--warn)}
+@media(max-width:700px){.stage-switch{grid-template-columns:1fr;gap:8px;margin:16px 0}.stage-switch button{padding:11px 12px}.stage-switch button>b{width:32px;height:32px;flex-basis:32px}.lesson-grid{grid-template-columns:1fr}.learn-progress{width:100%}.learn-stage-head{padding:15px}.learn-head .btn{width:100%}.learn-controls{align-items:flex-start}.learn-controls>.row{width:100%}.learn-controls>.row .btn{flex:1}}
