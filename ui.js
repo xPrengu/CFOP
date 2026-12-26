@@ -1236,7 +1236,7 @@ function runCrossPractice(q) {
   view.setYaw(-38,62);
   view.turnOn=true;view.locked=true;view.frontMode=false;view.refFace='D';
   let history=[start.slice()],redoStack=[],moves=0,hinted=false,completed=false,ended=false,busy=false,dead=false;
-  let startedAt=Date.now(),frontOn=false,refFace='D',menuOpen=false;
+  let startedAt=Date.now(),frontOn=false,refFace='D',menuOpen=false,timer=null;
   const timeText=ms=>{const t=Math.max(0,ms),m=Math.floor(t/60000),s=Math.floor(t%60000/1000),d=Math.floor(t%1000/100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+d;};
   const elapsed=()=>Date.now()-startedAt;
   const svg=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
@@ -1405,7 +1405,7 @@ function runCrossPractice(q) {
   view.msgCb=message=>toast(message);
   $('#fsMenu').hidden=true;
   renderTop();renderTools();renderMenu();paint();
-  const timer=setInterval(()=>{
+  timer=setInterval(()=>{
     if(dead||ended){clearInterval(timer);return;}
     const el=$('#crossFsTime');if(el)el.textContent=timeText(elapsed());
   },100);
