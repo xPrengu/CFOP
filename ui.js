@@ -433,7 +433,7 @@ function f2lOrderState(order, casesIn) {
   const total = cases.length;
   const rawIndex = Number.isInteger(saved.index) ? saved.index : 0;
   const index = total ? Math.max(0, Math.min(total, rawIndex)) : 0;
-  return { order, cases, total, index, completed, remaining: Math.max(0, total - completed.length), percent: total ? Math.round(completed.length / total * 100) : 0 };
+  return { order, cases, total, index, completed, started: !!saved.started || completed.length > 0 || index > 0, remaining: Math.max(0, total - completed.length), percent: total ? Math.round(completed.length / total * 100) : 0 };
 }
 function saveF2LOrderState(order, patch) {
   const data = readF2LSequenceStore(), prior = data[order] && typeof data[order] === 'object' ? data[order] : {};
@@ -447,8 +447,8 @@ function openF2LOrder(order, resume) {
   const state = f2lOrderState(order, cases);
   let index = resume ? state.index : 0;
   if (index >= cases.length) index = 0;
-  if (!resume) saveF2LOrderState(order, { index: 0, completed: [] });
-  else saveF2LOrderState(order, { index });
+  if (!resume) saveF2LOrderState(order, { index: 0, completed: [], started: false });
+  else saveF2LOrderState(order, { index, started: state.started });
   go('/learn/case/' + cases[index].id + '?order=' + order + '&index=' + index);
 }
 function moveF2LOrder(order, currentIndex, direction) {
@@ -546,8 +546,8 @@ function pLearn(parts, q) {
     ];
     const methodCards=steps.map((step,i)=>{
        const seq=counts[step.key].sequence, completed=seq.completed.length;
-       const buttonLabel=seq.index>=seq.total?'Review Order '+step.key:seq.index>0?'Continue · Algorithm '+(seq.index+1):'Start Order '+step.key;
-       return '<section class="oll-lesson-block f2l-method-card"><div class="oll-block-head"><div><div class="kicker">STEP 0'+(i+1)+' · GROUP '+step.key+'</div><h3>'+step.title+'</h3><p class="muted small">'+step.subtitle+'</p></div><span class="chip">'+seq.total+' algorithms</span></div><p>'+step.body+'</p><ul class="f2l-step-checks">'+step.checks.map(x=>'<li>'+x+'</li>').join('')+'</ul><div class="f2l-method-progress"><b>'+counts[step.key].mastered+'/'+counts[step.key].standard+'</b><span>standard cases mastered</span><i><em style="width:'+(counts[step.key].standard?counts[step.key].mastered/counts[step.key].standard*100:0)+'%"></em></i></div><div class="f2l-order-progress"><div><b>Guided learning</b><span>'+completed+' / '+seq.total+' completed · '+seq.remaining+' to go</span></div><i><em style="width:'+seq.percent+'%"></em></i></div><div class="f2l-order-actions"><button class="btn primary sm" type="button" data-f2l-order-start="'+step.key+'" data-resume="1">'+buttonLabel+'</button>'+(seq.index>0||completed>0?'<button class="btn sm" type="button" data-f2l-order-start="'+step.key+'" data-resume="0">Start over</button>':'')+'</div></section>';
+       const buttonLabel=seq.index>=seq.total?'Review Order '+step.key:seq.started?'Continue · Algorithm '+(seq.index+1):'Start Order '+step.key;
+       return '<section class="oll-lesson-block f2l-method-card"><div class="oll-block-head"><div><div class="kicker">STEP 0'+(i+1)+' · GROUP '+step.key+'</div><h3>'+step.title+'</h3><p class="muted small">'+step.subtitle+'</p></div><span class="chip">'+seq.total+' algorithms</span></div><p>'+step.body+'</p><ul class="f2l-step-checks">'+step.checks.map(x=>'<li>'+x+'</li>').join('')+'</ul><div class="f2l-method-progress"><b>'+counts[step.key].mastered+'/'+counts[step.key].standard+'</b><span>standard cases mastered</span><i><em style="width:'+(counts[step.key].standard?counts[step.key].mastered/counts[step.key].standard*100:0)+'%"></em></i></div><div class="f2l-order-progress"><div><b>Guided learning</b><span>'+completed+' / '+seq.total+' completed · '+seq.remaining+' to go</span></div><i><em style="width:'+seq.percent+'%"></em></i></div><div class="f2l-order-actions"><button class="btn primary sm" type="button" data-f2l-order-start="'+step.key+'" data-resume="1">'+buttonLabel+'</button>'+(seq.started?'<button class="btn sm" type="button" data-f2l-order-start="'+step.key+'" data-resume="0">Start over</button>':'')+'</div></section>';
      }).join('');
     const groupTips={
       A:'Focus on where the two pieces are and how they are oriented. Do not rush to insert them before you have identified the correct pair.',
@@ -558,7 +558,7 @@ function pLearn(parts, q) {
       '<div><div class="kicker">STAGE 02 · FIRST TWO LAYERS</div><h2>F2L: pair, align, and insert</h2><p class="muted">Solve the four corner-edge pairs one at a time. Keep the Cross on the bottom, build each pair above its matching slot, then insert it without disturbing solved work.</p></div>'+
       '<div class="learn-progress"><b>'+coreMastered+'/'+coreTotal+'</b><span>standard F2L cases mastered</span><div class="bar"><i style="width:'+(coreTotal?coreMastered/coreTotal*100:0)+'%"></i></div><small class="muted">'+verifiedTotal+' verified cases in the F2L library</small></div>'+
     '</section>'+
-    '<div class="lesson-callout f2l-start-callout"><div><b>Recommended learning order: A → B → C</b><p>Begin with Order A, then continue through B and C. Each order opens its first algorithm, gives you a Next algorithm button, and remembers your position when you return.</p></div><div class="row"><button class="btn primary sm" type="button" data-f2l-order-start="A" data-resume="1">'+(counts.A.sequence.index>=counts.A.sequence.total?'Review Order A':counts.A.sequence.index>0?'Continue Order A · #'+(counts.A.sequence.index+1):'Start Order A')+'</button><a class="btn sm" href="#/learn?stage=f2l&tab=moves">Move guide</a></div></div>'+
+    '<div class="lesson-callout f2l-start-callout"><div><b>Recommended learning order: A → B → C</b><p>Begin with Order A, then continue through B and C. Each order opens its first algorithm, gives you a Next algorithm button, and remembers your position when you return.</p></div><div class="row"><button class="btn primary sm" type="button" data-f2l-order-start="A" data-resume="1">'+(counts.A.sequence.index>=counts.A.sequence.total?'Review Order A':counts.A.sequence.started?'Continue Order A · #'+(counts.A.sequence.index+1):'Start Order A')+'</button><a class="btn sm" href="#/learn?stage=f2l&tab=moves">Move guide</a></div></div>'+
     '<div class="f2l-method-grid">'+methodCards+'</div>'+
     '<div class="tabs f2l-learn-tabs" style="margin-top:20px"><button class="'+(tab==='cases'?'on':'')+'" data-t="cases">Case lessons</button><button class="'+(tab==='moves'?'on':'')+'" data-t="moves">Move guide</button></div>'+
     (tab==='moves'?'<div id="learnMoveBody"></div>':
@@ -705,7 +705,7 @@ function pCase(id,q) {
   const cases=order?f2lOrderCases(order):[];
   const index=order?cases.findIndex(item=>item.id===c.id):-1;
   const sequence=order&&index>=0?{order,cases,index,total:cases.length}:null;
-  if(sequence)saveF2LOrderState(order,{index});
+  if(sequence)saveF2LOrderState(order,{index,started:true});
   const state=sequence?f2lOrderState(order,cases):null;
   const backLabel=sequence?'Back to Order '+order:'Back to F2L Learn';
   const tracker=sequence?'<section class="f2l-sequence-banner">'+
@@ -713,6 +713,7 @@ function pCase(id,q) {
     '<div class="f2l-sequence-title"><b>'+esc(c.name)+'</b><span>'+(sequence.total-index-1)+' more algorithm'+(sequence.total-index-1===1?'':'s')+' after this one</span></div>'+
     '<div class="f2l-sequence-track"><i style="width:'+state.percent+'%"></i></div>'+
     '<div class="f2l-sequence-meta"><span>'+state.completed.length+' / '+sequence.total+' guided lessons completed</span><span>'+Math.max(0,sequence.total-state.completed.length)+' to go</span></div>'+
+    '<div class="f2l-sequence-quick-actions"><button class="btn primary sm" id="f2lSequenceQuickNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
     '</section>':'';
   const footer=sequence?'<section class="f2l-sequence-footer">'+
     '<div class="f2l-sequence-footer-copy"><span>ORDER '+order+' · ALGORITHM '+(index+1)+' OF '+sequence.total+'</span><b>'+(index===sequence.total-1?'Final algorithm in this order':'Continue through Order '+order)+'</b></div>'+
@@ -723,6 +724,7 @@ function pCase(id,q) {
   if(sequence){
     $('#f2lSequencePrevious').onclick=()=>moveF2LOrder(order,index,-1);
     $('#f2lSequenceNext').onclick=()=>moveF2LOrder(order,index,1);
+    $('#f2lSequenceQuickNext').onclick=()=>moveF2LOrder(order,index,1);
   }
 }
 
