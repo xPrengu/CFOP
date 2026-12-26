@@ -29,12 +29,15 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 
 // ---------- cube helper ----------
 function mountCube(host, c, st, o = {}) {
-  host.innerHTML = `<div class="scene ${o.small ? 'small' : ''} ${o.mini ? 'mini' : ''}"><div class="cube"></div></div>`;
+  host.innerHTML = `<div class="scene ${o.small ? 'small' : ''} ${o.mini ? 'mini' : ''} ${o.oll ? 'oll-scene' : ''}"><div class="cube"></div></div>`;
   const scene = $('.scene', host), root = $('.cube', host);
-  const view = new CubeView(root, { yaw: c.side === 'left' ? 38 : -38, drag: o.mini ? null : scene });
-  const d = E.SLOT_DEFS[c.slot];
-  view.setDecor({ mode: o.mode || 'focus', cornerIds: new Set(E.cubieSlots(d.corner)), edgeIds: new Set(E.cubieSlots(d.edge)), slotSlots: new Set(E.targetPositions(st, c.slot)), labels: !!o.labels });
-  view.setOrient(c.side === 'left' ? 'left' : 'right'); view.setState(st); view.caseRef = c; if (o.mini && o.from) view.setYaw(o.from.ry, o.from.rx); return view; }
+  const view = new CubeView(root, { yaw: c.side === 'left' ? 38 : -38, drag: (o.mini || o.noDrag) ? null : scene });
+  const d = c.slot ? E.SLOT_DEFS[c.slot] : null;
+  const cornerIds = d ? new Set(E.cubieSlots(d.corner)) : c.stage === 'oll' ? new Set(OLL_DATA.topCornerIds) : new Set();
+  const edgeIds = d ? new Set(E.cubieSlots(d.edge)) : c.stage === 'oll' ? new Set(OLL_DATA.topEdgeIds) : new Set();
+  const slotSlots = d ? new Set(E.targetPositions(st, c.slot)) : new Set();
+  view.setDecor({ mode: o.mode || 'focus', cornerIds, edgeIds, slotSlots, slot: !!d, labels: !!o.labels });
+  view.setOrient(c.side === 'left' ? 'left' : 'right'); view.setState(st); view.caseRef = d ? c : null; if (o.mini && o.from) view.setYaw(o.from.ry, o.from.rx); return view; }
 const setCube = (view, st) => { view.decor.slotSlots = new Set(E.targetPositions(st, view.caseRef.slot)); view.setState(st); };
 const stateAfter = (c, moves, n) => E.applySeq(c.start, moves.slice(0, n));
 
@@ -54,6 +57,40 @@ function hydrateCaseCubePreviews(root) {
     entries.forEach(entry => { if (entry.isIntersecting) { caseCubeObserver.unobserve(entry.target); mountOne(entry.target); } });
   }, { rootMargin: '220px 0px' });
   nodes.forEach(node => { if (node.dataset.mounted !== '1') caseCubeObserver.observe(node); });
+}
+function hydrateOLLCasePreviews(root) {
+  const nodes = $$('[data-oll-cube]', root || document);
+  const mountOne = node => {
+    if (!node || !node.isConnected || node.dataset.mounted === '1') return;
+    const c = OLL_DATA.byId(node.dataset.ollCube);
+    if (!c || !c.verified) return;
+    node.dataset.mounted = '1';
+    mountCube(node, c, c.start, { mini: true, mode: 'focus', noDrag: true });
+    node.classList.add('cube-ready');
+  };
+  if (typeof IntersectionObserver === 'undefined') { nodes.forEach(mountOne); return; }
+  if (!caseCubeObserver) caseCubeObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => { if (entry.isIntersecting) { caseCubeObserver.unobserve(entry.target); mountOne(entry.target); } });
+  }, { rootMargin: '220px 0px' });
+  nodes.forEach(node => { if (node.dataset.mounted !== '1') caseCubeObserver.observe(node); });
+}
+function ollPatternHTML(c) {
+  return '<span class="oll-pattern" aria-label="Top face recognition pattern">' +
+    c.pattern.split('').map(ch => '<i class="' + (ch === '#' ? 'yellow' : '') + '"></i>').join('') +
+    '</span>';
+}
+function ollCaseCard(c) {
+  const st = OLL_DATA.stats(c.id);
+  return '<a class="casecard casecard-visual oll-library-card" href="#/learn/oll/' + c.id + '">' +
+    '<div class="casecard-head"><strong>' + esc(c.name) + '</strong><span class="chip ' + (st.mastery === 'Mastered' ? 'ok' : st.attempts ? 'acc' : '') + '">' + st.mastery + '</span></div>' +
+    '<div class="casecard-info">' + ollPatternHTML(c) +
+      '<div class="alg">' + esc(algText(c.tokens)) + '</div>' +
+      '<div class="muted small case-meta">' + c.moveCount + ' moves · ' + esc(c.groupLabel) + '</div>' +
+      '<div class="chips">' + (c.twoLookStep ? '<span class="chip ok">2-Look OLL</span>' : '') +
+        '<span class="chip acc">OLL ' + String(c.number).padStart(2,'0') + '</span>' +
+      '</div></div>' +
+    '<div class="casecard-preview"><div class="case-cube-host" data-oll-cube="' + c.id + '" aria-hidden="true"></div></div>' +
+  '</a>';
 }
 // ---------- notation guide ----------
 const notationHTML = open => `<details class="fold nota" ${open ? 'open' : ''}><summary>How to read the moves</summary>
