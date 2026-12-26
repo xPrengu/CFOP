@@ -115,7 +115,8 @@ const OLL_DATA = (() => {
       twoLookTotal:twoLookCases().length,edgeCases:edgeCases.length};
   }
   function reset(){memory={v:1,attempts:[],seen:{}};save();}
+  function exportJSON(){return JSON.stringify(load(),null,2);}
   return {cases,edgeCases,allVerified,byId,groups,twoLookCases,parseAlgorithm,topPattern,topOriented,topCornerIds:TOP_CORNER_IDS,topEdgeIds:TOP_EDGE_IDS,
-    stats,summary,markSeen,recordAttempt,reset,source:'J Perm — All 57 OLL reference algorithms'};
+    stats,summary,markSeen,recordAttempt,reset,exportJSON,source:'J Perm — All 57 OLL reference algorithms'};
 })();
 if (typeof module !== 'undefined') module.exports = OLL_DATA;
