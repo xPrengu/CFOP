@@ -350,6 +350,81 @@ function pCase(id) { const c = L.byId(id); if (!c) return go('/learn'); L.markSe
   app.innerHTML = `<a class="back" href="#/learn">\u2039 Learn</a><div id="tr"></div>`;
   mountTrainer($('#tr'), { c, tab: 'watch', mode: 'learn' }); }
 
+
+function mountOLLCaseTrainer(host,c,opts={}) {
+  const mode=opts.mode||'learn',task=opts.task||'recall',isPractice=mode==='practice',started=performance.now();
+  let revealed=!isPractice,answered=false,busy=false,choices=[],animationToken=0;
+  const stat=OLL_DATA.stats(c.id),groupText=c.groupLabel||'2-Look edge orientation';
+  const algMarkup=()=>'<div class="oll-algorithm">'+esc(algText(c.tokens))+'</div>';
+  host.innerHTML='<div class="oll-trainer">'+
+    '<div class="oll-trainer-head"><div><div class="kicker">'+(isPractice?'OLL PRACTICE':'OLL CASE LESSON')+'</div><h1>'+esc(c.name)+'</h1><p class="muted small">'+esc(groupText)+' · '+c.moveCount+' moves</p></div>'+
+    '<span class="chip '+(stat.mastery==='Mastered'?'ok':stat.attempts?'acc':'')+'">'+stat.mastery+'</span></div>'+
+    '<div class="oll-trainer-grid"><div class="oll-cube-panel"><div id="ollCaseCube"></div><div class="oll-pattern-row"><span class="muted small">Top-face recognition</span>'+ollPatternHTML(c)+'</div></div>'+
+    '<div class="oll-case-panel"><div class="oll-case-meta"><span class="chip acc">'+(c.twoLookStep===1?'2-Look · Edge orientation':c.twoLookStep===2?'2-Look · Corner orientation':'Full OLL')+'</span><span class="muted small">Verified cube state</span></div>'+
+    '<div id="ollAlgorithmArea">'+(isPractice&&!revealed?'<div class="oll-hidden-alg"><b>Algorithm hidden</b><p class="muted small">Recall the move sequence or identify this case from its pattern.</p></div>':algMarkup())+'</div>'+
+    '<div class="oll-demo-controls"><button class="btn primary" type="button" id="ollWatch">Play cube demo</button><button class="btn" type="button" id="ollReset">Reset cube</button>'+(isPractice&&!revealed?'<button class="btn" type="button" id="ollReveal">Reveal algorithm</button>':'')+'</div>'+
+    '<div id="ollFeedback" aria-live="polite"></div>'+
+    (isPractice?(task==='recognition'?'<div class="oll-task"><b>Which OLL case is shown?</b><p class="muted small">Choose the matching case number/name.</p><div class="oll-recognition-options" id="ollRecognitionOptions"></div></div>':'<div class="oll-task"><label for="ollAnswer"><b>Enter the algorithm</b><small>Use standard notation, including wide turns like r and slice turns like M.</small></label><input id="ollAnswer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="R U2 R2 F R F&#39;"><button class="btn primary" id="ollCheck" type="button">Check algorithm</button></div>') :
+    '<div class="oll-learning-note"><b>How to learn this case</b><ol><li>Study the top pattern and side-sticker clues.</li><li>Hold the cube with yellow on top and match the displayed orientation.</li><li>Say the move sequence aloud, then play the demonstration slowly.</li><li>Reset the cube and repeat without looking at the algorithm.</li></ol><a class="btn primary" href="#/practice?stage=oll&amp;set='+(c.twoLookStep?'two-look':'all')+'">Practise OLL</a></div>')+
+    '<div class="oll-next-row">'+(isPractice?'<button class="btn" id="ollNext" type="button">Next case</button>':'<a class="btn" href="#/learn?stage=oll">Back to OLL lessons</a>')+'</div></div></div></div>';
+  const view=mountCube($('#ollCaseCube',host),c,c.start,{mode:'focus',oll:true,noDrag:true});
+  const feedback=$('#ollFeedback',host);
+  const setFeedback=(html,kind)=>{feedback.className='oll-feedback '+(kind||'');feedback.innerHTML=html;};
+  const showAlgorithm=()=>{ $('#ollAlgorithmArea',host).innerHTML=algMarkup();revealed=true;const btn=$('#ollReveal',host);if(btn)btn.remove(); };
+  async function playDemo(){
+    if(busy)return;
+    busy=true;const token=++animationToken;view.setState(c.start);
+    setFeedback('<span class="muted small">Playing the reference algorithm on the cube…</span>');
+    for(const move of c.moves){if(token!==animationToken)break;await view.move(move,Math.max(90,Math.round(speedMs()*.62)));}
+    if(token===animationToken){
+      busy=false;const normalized=E.normalize(view.state);
+      setFeedback(normalized&&OLL_DATA.topOriented(normalized.state)?'<b>Top face oriented.</b> The cube is ready for PLL.':'<span class="muted">Demo finished. Reset the cube to replay.</span>','success');
+    } else busy=false;
+  }
+  function resetCube(){animationToken++;busy=false;view.setState(c.start);setFeedback('');}
+  $('#ollWatch',host).onclick=playDemo;
+  $('#ollReset',host).onclick=resetCube;
+  const reveal=$('#ollReveal',host);
+  if(reveal)reveal.onclick=()=>{showAlgorithm();setFeedback('<b>Algorithm revealed.</b> Try saying the sequence and replaying it.','hint');};
+  function finishAttempt(success,message){
+    if(answered)return;answered=true;
+    OLL_DATA.recordAttempt(c.id,{success:success,hinted:revealed,task:task,elapsedMs:performance.now()-started});
+    const st=OLL_DATA.stats(c.id);
+    setFeedback((success?'<b>Correct.</b> ':'<b>Not solved yet.</b> ')+message+'<div class="muted small" style="margin-top:5px">'+st.successes+' successful · '+st.noHintSuccesses+' without reveal · '+st.mastery+'</div>',success?'success':'error');
+    const check=$('#ollCheck',host);if(check)check.disabled=true;
+    $$('[data-oll-choice]',host).forEach(btn=>btn.disabled=true);
+  }
+  if(isPractice&&task==='recall'){
+    $('#ollCheck',host).onclick=()=>{
+      const text=$('#ollAnswer',host).value.trim();let moves;
+      try{moves=OLL_DATA.parseAlgorithm(text);}catch(e){setFeedback('<b>Notation error.</b> '+esc(e.message),'error');return;}
+      const final=E.applySeq(c.start,moves),normalized=E.normalize(final);
+      const success=!!normalized&&E.isGoal(final)&&OLL_DATA.topOriented(normalized.state);
+      finishAttempt(success,success?'The yellow top face is completely oriented and the first two layers remain solved.':'The cube does not yet have a fully oriented top face with the first two layers preserved.');
+    };
+  }
+  if(isPractice&&task==='recognition'){
+    const pool=opts.pool||OLL_DATA.cases,alternatives=pool.filter(x=>x.id!==c.id);
+    while(choices.length<3&&alternatives.length){const index=Math.floor(Math.random()*alternatives.length);choices.push(alternatives.splice(index,1)[0]);}
+    choices.push(c);choices.sort(()=>Math.random()-.5);
+    $('#ollRecognitionOptions',host).innerHTML=choices.map(x=>'<button class="oll-choice" type="button" data-oll-choice="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+esc(x.groupLabel)+'</small></button>').join('');
+    $$('[data-oll-choice]',host).forEach(btn=>btn.onclick=()=>{
+      const correct=btn.dataset.ollChoice===c.id;
+      finishAttempt(correct,correct?'You matched the top pattern to the correct case.':'The correct case is '+c.name+'. Compare its top-face pattern and side stickers.');
+      if(!revealed)showAlgorithm();
+    });
+  }
+  const next=$('#ollNext',host);
+  if(next)next.onclick=()=>{if(opts.onNext)opts.onNext(c.id);else go('/practice?stage=oll');};
+  onLeave(()=>{animationToken++;busy=false;});
+}
+function pOLLCase(id){
+  const c=OLL_DATA.byId(id);
+  if(!c||!c.verified)return go('/learn?stage=oll');
+  OLL_DATA.markSeen(id);
+  app.innerHTML='<a class="back" href="#/learn?stage=oll">‹ OLL</a><div id="ollLessonTrainer"></div>';
+  mountOLLCaseTrainer($('#ollLessonTrainer'),c,{mode:'learn'});
+}
 const PAD = [['U', 'Up'], ['D', 'Down'], ['R', 'Right'], ['L', 'Left'], ['F', 'Front'], ['B', 'Back']];
 const ROTS = [['x', 'Rotate x'], ['y', 'Rotate y'], ['z', 'Rotate z']];
 const fmtClock = ms => { const s = ms / 1000; return s >= 60 ? Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0') : s.toFixed(1) + 's'; };
