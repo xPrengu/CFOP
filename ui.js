@@ -242,7 +242,7 @@ function pHome(){
     if(active==='cross'){if(view.orientTo)view.orientTo('D');return;}
     if(!info.moves||!info.moves.length)return;
     previewBusy=true;btn.disabled=true;btn.textContent='Playing example…';
-    $('[data-home-stage]').forEach(stageButton=>stageButton.disabled=true);
+    $$('[data-home-stage]').forEach(stageButton=>stageButton.disabled=true);
     view.setState(info.state);
     try{
       for(const move of info.moves){
@@ -252,7 +252,7 @@ function pHome(){
     }catch(err){console.warn('Homepage cube preview stopped:',err);}
     if(token===previewToken&&!homeDisposed){
       previewBusy=false;btn.disabled=false;btn.textContent='Replay solution';
-      $('[data-home-stage]').forEach(stageButton=>stageButton.disabled=false);
+      $$('[data-home-stage]').forEach(stageButton=>stageButton.disabled=false);
     }
   }
   $$('[data-home-stage]').forEach(btn=>btn.onclick=()=>applyStage(btn.dataset.homeStage));
