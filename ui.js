@@ -952,7 +952,7 @@ function mountTrainer(host, o) {
     return `<div class="panel tight"><div class="stephead"><b>${T.shown < 0 ? 'READY' : 'STEP ' + (T.shown + 1) + ' / ' + len}</b><span class="muted small">${len} moves</span></div>
       <div class="segbar" role="group" aria-label="Steps">${a.map((m, i) => `<button data-i="${i}" aria-label="Show step ${i + 1}" class="${i <= T.shown ? 'on' : ''} ${i === T.shown ? 'cur' : ''}"></button>`).join('')}</div>
       <div class="player"><button class="btn sm" id="wP" ${done === 0 ? 'disabled' : ''}>Back</button><button class="btn sm primary grow" id="wPlay">${T.playing ? 'Pause' : done >= len ? 'Replay' : 'Play'}</button>
-       <button class="btn sm" id="wN" ${done >= len ? 'disabled' : ''}>Next</button><button class="btn sm" id="wR">Restart</button>
+       <button class="btn sm" id="wN" aria-label="Next move" ${done >= len ? 'disabled' : ''}>Next move</button><button class="btn sm" id="wR">Restart</button>
        <select id="wS" aria-label="Animation speed">${['slow', 'normal', 'fast'].map(s => `<option value="${s}" ${L.settings().speed === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
       <div class="explain" id="ex">${explainHTML()}</div>
       <details class="fold" style="margin-top:10px" ${matchMedia('(min-width:981px)').matches ? 'open' : ''}><summary>Before \u2192 after</summary><div class="ba"><div><small>BEFORE</small><div id="baB"></div></div><div class="go">\u2192</div><div><small>AFTER</small><div id="baA"></div></div></div></details>
