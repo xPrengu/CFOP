@@ -645,3 +645,12 @@ body.fsp .hdr{display:none}
  .practice-task-options{grid-template-columns:1fr}
  .oll-demo-controls .btn{flex:1 1 100%}
 }
+
+/* OLL progress by recognition group */
+.oll-progress-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.oll-progress-groups>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:9px 10px;border-radius:9px;background:var(--panel2);font-size:12px}
+.oll-progress-groups>div span{color:var(--muted);overflow-wrap:anywhere}
+.oll-progress-groups>div b{font:700 11px var(--mono)}
+.oll-progress-groups>div i{grid-column:1/-1;height:5px;border-radius:99px;background:#28323b;overflow:hidden}
+.oll-progress-groups>div i em{display:block;height:100%;border-radius:99px;background:var(--accent)}
+@media(max-width:560px){.oll-progress-groups{grid-template-columns:1fr}.oll-progress-panel .practice-section-heading>.row{width:100%}.oll-progress-panel .practice-section-heading>.row .btn{flex:1}}
