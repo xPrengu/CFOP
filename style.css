@@ -1360,3 +1360,7 @@ body[data-page="review"] #app>.panel .btn{white-space:nowrap}
  .f2l-start-callout .row{display:grid;grid-template-columns:1fr}
  .f2l-start-callout .row .btn{width:100%}
 }
+
+.f2l-sequence-quick-actions{display:flex;justify-content:flex-end;margin-top:2px}
+.f2l-sequence-quick-actions .btn{min-width:148px}
+@media(max-width:520px){.f2l-sequence-quick-actions .btn{width:100%}}
