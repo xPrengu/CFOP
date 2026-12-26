@@ -129,28 +129,38 @@ function pHome(){
  $('#smartBtn').onclick=startSmart;
 }
 function pLibrary(){
- app.innerHTML=`<div class="library-head"><div><div class="kicker">CFOP REFERENCE</div><h1 class="page-title">Algorithm Library</h1><p class="sub">Browse verified algorithms by CFOP stage and F2L learning group.</p></div><span class="library-total" id="libraryCount"></span></div>
-  <div class="library-toolbar"><input id="librarySearch" type="search" placeholder="Search case or algorithm" aria-label="Search algorithms"><select id="libraryDifficulty" aria-label="Difficulty"><option value="">All difficulties</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
-  <div class="row library-actions"><span class="muted small">Open a stage to explore its folders.</span><span class="row"><button class="btn sm" id="libraryExpand">Expand all</button><button class="btn sm" id="libraryCollapse">Collapse all</button></span></div><div id="libraryFolders"></div>`;
+ app.innerHTML=`<div class="library-head"><div><div class="kicker">CFOP REFERENCE</div><h1 class="page-title">Algorithm Library</h1><p class="sub">One searchable reference for F2L and OLL, with real cube-state previews.</p></div><span class="library-total" id="libraryCount"></span></div>
+  <div class="library-toolbar"><input id="librarySearch" type="search" placeholder="Search case, shape, or algorithm" aria-label="Search algorithms"><select id="libraryDifficulty" aria-label="Difficulty"><option value="">All difficulties</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
+  <div class="row library-actions"><span class="muted small">Open a stage, then a folder to explore its cases.</span><span class="row"><button class="btn sm" id="libraryExpand">Expand all</button><button class="btn sm" id="libraryCollapse">Collapse all</button></span></div><div id="libraryFolders"></div>`;
  const search=$('#librarySearch'),difficulty=$('#libraryDifficulty'),host=$('#libraryFolders');
- let expandedStages=new Set(['f2l']),expandedGroups=new Set();
+ let expandedStages=new Set(['f2l','oll']),expandedF2LGroups=new Set(),expandedOLLGroups=new Set(['oclL']);
  function render(){
   const query=search.value.trim().toLowerCase(),diff=difficulty.value;
   const cases=L.CASES.filter(c=>(!query||[c.name,c.id,algText(c.alg),c.note||'',c.classId||''].join(' ').toLowerCase().includes(query))&&(!diff||c.difficulty===diff));
-  const pieces=['A','B','C'].map(k=>({key:k,list:cases.filter(c=>c.category===k)}));
+  const ollCases=OLL_DATA.cases.filter(c=>!query||[c.name,c.id,c.algorithm,c.groupLabel,String(c.number)].join(' ').toLowerCase().includes(query));
+  const edgeCases=OLL_DATA.edgeCases.filter(c=>!query||[c.name,c.id,c.algorithm,c.groupLabel].join(' ').toLowerCase().includes(query));
   const active=!!(query||diff);
-  const groups=pieces.filter(g=>g.list.length||!active).map(g=>`<details class="lib-group" data-group="${g.key}" ${expandedGroups.has(g.key)?'open':''}><summary><span class="group-mark">${g.key}</span><span class="group-name"><b>${L.CATEGORIES[g.key]}</b><small>${g.key==='A'?'Identify and prepare pieces':g.key==='B'?'Connect the corner and edge':'Insert the completed pair'}</small></span><span class="group-count">${g.list.length}</span></summary><div class="cases">${g.list.map(caseCard).join('')||'<p class="muted small">No cases in this folder match the current filters.</p>'}</div></details>`).join('');
-  host.innerHTML=`<details class="lib-stage" data-stage="f2l" ${expandedStages.has('f2l')?'open':''}><summary><span class="stage-index">01</span><span class="stage-name"><b>F2L</b><small>First two layers · pair and insert all four corner-edge pairs</small></span><span class="stage-count">${cases.length} cases</span></summary><div class="lib-stage-body">${groups||'<p class="muted">No cases match your search.</p>'}</div></details>
-   <div class="lib-stage-locked"><span class="stage-index">02</span><span class="stage-name"><b>OLL</b><small>Orient the last layer</small></span><span class="stage-count">57 algorithms</span><span class="muted small">Not loaded</span></div>
-   <div class="lib-stage-locked"><span class="stage-index">03</span><span class="stage-name"><b>PLL</b><small>Permute the last layer</small></span><span class="stage-count">21 algorithms</span><span class="muted small">Not loaded</span></div>`;
-  $('#libraryCount').textContent=`${cases.length} F2L cases`;
+  const pieces=['A','B','C'].map(k=>({key:k,list:cases.filter(c=>c.category===k)}));
+  const f2lGroups=pieces.filter(g=>g.list.length||!active).map(g=>`<details class="lib-group" data-group="${g.key}" ${expandedF2LGroups.has(g.key)?'open':''}><summary><span class="group-mark">${g.key}</span><span class="group-name"><b>${L.CATEGORIES[g.key]}</b><small>${g.key==='A'?'Identify and prepare pieces':g.key==='B'?'Connect the corner and edge':'Insert the completed pair'}</small></span><span class="group-count">${g.list.length}</span></summary><div class="cases">${g.list.map(caseCard).join('')||'<p class="muted small">No cases in this folder match the current filters.</p>'}</div></details>`).join('');
+  const ocll=ollCases.filter(c=>c.twoLookStep===2);
+  const twoLookMarkup=`<details class="lib-group oll-two-look" data-oll-special="two-look" open><summary><span class="group-mark">2L</span><span class="group-name"><b>Start here · 2-Look OLL</b><small>3 edge-orientation cases + 7 corner-orientation cases</small></span><span class="group-count">10</span></summary><div class="cases oll-card-grid">${edgeCases.map(ollCaseCard).join('')}${ocll.map(ollCaseCard).join('')}</div></details>`;
+  const shapeGroups=OLL_DATA.groups().map(g=>{
+    const list=g.items.filter(c=>ollCases.some(x=>x.id===c.id));
+    if(active&&!list.length)return '';
+    return `<details class="lib-group" data-oll-group="${g.id}" ${expandedOLLGroups.has(g.id)?'open':''}><summary><span class="group-mark">${g.label.slice(0,1)}</span><span class="group-name"><b>${g.label}</b><small>${g.description}</small></span><span class="group-count">${list.length}/${g.items.length}</span></summary><div class="cases oll-card-grid">${list.map(ollCaseCard).join('')||'<p class="muted small">No cases match the current search.</p>'}</div></details>`;
+  }).join('');
+  host.innerHTML=`<details class="lib-stage" data-stage="f2l" ${expandedStages.has('f2l')?'open':''}><summary><span class="stage-index">01</span><span class="stage-name"><b>F2L</b><small>First two layers · pair and insert all four corner-edge pairs</small></span><span class="stage-count">${cases.length} cases</span></summary><div class="lib-stage-body">${f2lGroups||'<p class="muted">No F2L cases match your search.</p>'}</div></details>
+   <details class="lib-stage" data-stage="oll" ${expandedStages.has('oll')?'open':''}><summary><span class="stage-index">02</span><span class="stage-name"><b>OLL</b><small>Orient the last layer · 14 recognition groups</small></span><span class="stage-count">${ollCases.length}/57</span></summary><div class="lib-stage-body">${twoLookMarkup}${shapeGroups}</div></details>
+   <div class="lib-stage-locked"><span class="stage-index">03</span><span class="stage-name"><b>PLL</b><small>Permute the last layer</small></span><span class="stage-count">21 algorithms</span><span class="muted small">Coming next</span></div>`;
+  $('#libraryCount').textContent=`${cases.length} F2L · ${ollCases.length} OLL`;
   $$('details[data-stage]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedStages.add(d.dataset.stage);else expandedStages.delete(d.dataset.stage);}));
-  $$('details[data-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedGroups.add(d.dataset.group);else expandedGroups.delete(d.dataset.group);}));
-  hydrateCaseCubePreviews(host);
+  $$('details[data-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedF2LGroups.add(d.dataset.group);else expandedF2LGroups.delete(d.dataset.group);}));
+  $$('details[data-oll-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedOLLGroups.add(d.dataset.ollGroup);else expandedOLLGroups.delete(d.dataset.ollGroup);}));
+  hydrateCaseCubePreviews(host);hydrateOLLCasePreviews(host);
  }
  search.oninput=render;difficulty.onchange=render;
- $('#libraryExpand').onclick=()=>{$$('details',host).forEach(d=>d.open=true);expandedStages.add('f2l');['A','B','C'].forEach(k=>expandedGroups.add(k));};
- $('#libraryCollapse').onclick=()=>{$$('details',host).forEach(d=>d.open=false);expandedStages.clear();expandedGroups.clear();};
+ $('#libraryExpand').onclick=()=>{$$('details',host).forEach(d=>d.open=true);expandedStages.add('f2l');expandedStages.add('oll');['A','B','C'].forEach(k=>expandedF2LGroups.add(k));OLL_DATA.groups().forEach(g=>expandedOLLGroups.add(g.id));};
+ $('#libraryCollapse').onclick=()=>{$$('details',host).forEach(d=>d.open=false);expandedStages.clear();expandedF2LGroups.clear();expandedOLLGroups.clear();};
  render();
 }
 function startSmart() { const r = L.recommend(); if (!r) return toast('No verified cases available.'); nextReason = r.why; go(`/practice/run?case=${r.c.id}&mode=smart`); }
