@@ -1297,3 +1297,22 @@ body[data-page="review"] .cmpcubes>div{padding:10px;border:1px solid rgba(130,15
  .stage-switch button,.practice-stage-nav button,.practice-mode,.lib-stage>summary,.lvl{transition:none}
  .stage-switch button:hover,.practice-stage-nav button:hover,.practice-mode:hover,.lvl:hover{transform:none}
 }
+
+
+/* Timed challenge and review entry points */
+.timed-intro,.review-intro{padding-bottom:14px}
+.timed-intro .page-title,.review-intro .page-title{margin-bottom:7px}
+.timed-start-panel{background:linear-gradient(135deg,#16242c,#12191f 68%,#10161b);border-color:rgba(34,211,238,.2)}
+.timed-start-panel>.home-mini-kicker{margin-bottom:9px}
+.timed-start-panel>.row{align-items:center;gap:12px}
+.timed-start-panel .tog{margin-left:auto}
+.timed-history-panel,.progress-chart-panel{background:linear-gradient(145deg,#151d25,#11171d)}
+body[data-page="review"] #app>.panel:has(>h3){background:linear-gradient(145deg,#151d25,#11171d)}
+body[data-page="review"] #app>.page-intro{padding-bottom:12px}
+body[data-page="review"] #app>.panel .btn{white-space:nowrap}
+.mistake-intro{padding-bottom:10px}
+.mistake-intro .page-title{margin:4px 0}
+@media(max-width:620px){
+ .timed-start-panel>.row{align-items:stretch;flex-direction:column}
+ .timed-start-panel .tog{margin-left:0;width:100%;justify-content:flex-start}
+}
