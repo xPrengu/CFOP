@@ -514,8 +514,9 @@ function mountTrainer(host, o) {
   renderSide(); return T; }
 
 // ---------- practice ----------
-const pf = { cat: 'all', type: 'random', level: '1' };
+const pf = { cat: 'all', type: 'random', level: '1', selected: new Set() };
 function poolCases() { const st = L.settings(); let p = L.unlockedCases();
+  if (pf.type === 'selected') return p.filter(c => pf.selected.has(c.id));
   if (pf.type === 'level') return p.filter(c => pf.level === '5' ? c.core : String(Math.min(4, c.level)) === pf.level && L.levelUnlocked(+pf.level));
   if (pf.type === 'mixed') return p;
   return p.filter(c => (st.difficulty === 'All' || c.difficulty === st.difficulty) && (pf.cat === 'all' || c.category === pf.cat)); }
@@ -531,17 +532,18 @@ function pPractice(parts, q) {
   if (!unl.includes(+pf.level)) pf.level = '1';
   app.innerHTML = `<h1 class="page-title">Practice</h1>
   <div class="panel" style="margin-top:18px"><div class="form">
-   <div class="f"><span style="font-weight:600">Practice type</span><div class="seg catseg" id="fType">${[['random', 'Random'], ['level', 'Level'], ['mixed', 'Mixed']].map(([k, t]) => `<button data-k="${k}" class="${pf.type === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="muted small" id="typeName"></span></div>
+   <div class="f"><span style="font-weight:600">Practice type</span><div class="seg catseg" id="fType">${[['random', 'Random'], ['level', 'Level'], ['mixed', 'Mixed'], ['selected', 'Selected cases']].map(([k, t]) => `<button data-k="${k}" class="${pf.type === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="muted small" id="typeName"></span></div>
    <label class="f" id="lvRow">Level<select id="fLevel">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${String(n) === pf.level ? 'selected' : ''} ${L.levelUnlocked(n) ? '' : 'disabled'}>Level ${n}: ${L.LEVELS[n - 1].name}${L.levelUnlocked(n) ? '' : ' (locked)'}</option>`).join('')}</select></label>
    <div id="filtRow"><label class="f">Difficulty<select id="fDiff">${['All', 'Beginner', 'Intermediate', 'Advanced'].map(d => `<option value="${d}" ${st.difficulty === d ? 'selected' : ''}>${d === 'All' ? 'All Cases' : d}</option>`).join('')}</select></label>
    <div class="f"><span style="font-weight:600">Category</span><div class="seg catseg" id="fCat">${[['all', 'All'], ['A', 'A'], ['B', 'B'], ['C', 'C']].map(([k, t]) => `<button data-k="${k}" class="${pf.cat === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="muted small" id="catName">${pf.cat === 'all' ? 'All three stages' : L.CATEGORIES[pf.cat]}</span></div></div>
-   <p class="muted" id="fCount">${n} verified case${n === 1 ? '' : 's'} match.</p>
+   <div id="selectionRow" hidden><div class="row"><button class="btn sm" id="selectAllCases">Select all unlocked</button><button class="btn sm" id="clearCases">Clear selection</button></div><div class="cases" id="practiceCases" style="margin-top:12px">${L.unlockedCases().map(c=>`<label class="panel small"><input type="checkbox" data-case="${c.id}" ${pf.selected.has(c.id)?'checked':''}> ${esc(c.name)}</label>`).join('')}</div></div><p class="muted" id="fCount">${n} verified case${n === 1 ? '' : 's'} match.</p>
    <div class="row"><button class="btn primary" id="goRand" ${n ? '' : 'disabled'}>Start random practice</button><button class="btn" id="goSmart">Smart Practice</button>${L.dueCases().length ? `<button class="btn" id="goDue">Review due (${L.dueCases().length})</button>` : ''}<a class="btn" href="#/timed">Timed challenge</a></div></div></div>
   <p class="muted small" style="margin-top:14px">Only verified cases from levels you have unlocked are used here.</p>`;
-  const TYPE_TXT = { random: 'Random cases from every unlocked level.', level: 'Only cases from the level you pick.', mixed: 'Every unlocked level gets an equal turn, so older levels keep coming back.' };
-  const upd = () => { const k = poolCases().length; $('#fCount').textContent = `${k} verified case${k === 1 ? '' : 's'} match.`; $('#goRand').disabled = !k; $('#typeName').textContent = TYPE_TXT[pf.type]; $('#lvRow').style.display = pf.type === 'level' ? '' : 'none'; $('#filtRow').style.display = pf.type === 'random' ? '' : 'none'; };
+  const TYPE_TXT = { random: 'Random cases from every unlocked level.', level: 'Only cases from the level you pick.', mixed: 'Every unlocked level gets an equal turn, so older levels keep coming back.', selected: 'Choose individual unlocked cases to practise.' };
+  const upd = () => { const k = poolCases().length; $('#fCount').textContent = `${k} verified case${k === 1 ? '' : 's'} match.`; $('#goRand').disabled = !k; $('#typeName').textContent = TYPE_TXT[pf.type]; $('#lvRow').style.display = pf.type === 'level' ? '' : 'none'; $('#filtRow').style.display = pf.type === 'random' ? '' : 'none'; $('#selectionRow').hidden = pf.type !== 'selected'; $('#goRand').textContent = pf.type === 'selected' ? 'Start selected practice' : 'Start random practice'; };
   $$('#fType button').forEach(b => b.onclick = () => { pf.type = b.dataset.k; $$('#fType button').forEach(x => x.classList.toggle('on', x === b)); upd(); }); $('#fLevel').onchange = e => { pf.level = e.target.value; upd(); }; upd();
   $('#fDiff').onchange = e => { L.settings().difficulty = e.target.value; L.save(); upd(); }; $$('#fCat button').forEach(b => b.onclick = () => { pf.cat = b.dataset.k; $$('#fCat button').forEach(x => x.classList.toggle('on', x === b)); $('#catName').textContent = pf.cat === 'all' ? 'All three stages' : L.CATEGORIES[pf.cat]; upd(); });
+  $('#practiceCases input').forEach(b=>b.onchange=()=>{if(b.checked)pf.selected.add(b.dataset.case);else pf.selected.delete(b.dataset.case);upd();}); $('#selectAllCases').onclick=()=>{$('#practiceCases input').forEach(b=>{b.checked=true;pf.selected.add(b.dataset.case);});upd();}; $('#clearCases').onclick=()=>{$('#practiceCases input').forEach(b=>{b.checked=false;pf.selected.delete(b.dataset.case);});upd();};
   const dueBtn = $('#goDue'); if (dueBtn) dueBtn.onclick = () => { const d = L.dueCases(); if (d.length) go(`/practice/run?case=${d[rand(d.length)].id}&mode=due`); };
   $('#goRand').onclick = startRandom; $('#goSmart').onclick = startSmart; }
 function runPractice(q) { const c = L.byId(q.get('case')), mode = q.get('mode') || 'random'; if (!c || !c.verified) return go('/practice'); if (!L.caseUnlocked(c)) { lockedToast(c); return go('/levels'); }
