@@ -721,7 +721,7 @@ function pCase(id,q) {
     '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
     '</section>':'';
   app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+backLabel+'</a>'+tracker+'<div id="tr"></div>'+footer;
-  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn'});
+  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn',sequence:sequence?{order,index,total:sequence.total}:null,onNext:sequence?()=>moveF2LOrder(order,index,1):null});
   if(sequence){
     $('#f2lSequencePrevious').onclick=()=>moveF2LOrder(order,index,-1);
     $('#f2lSequenceNext').onclick=()=>moveF2LOrder(order,index,1);
@@ -832,7 +832,7 @@ function prefs() { const s = L.settings(); if (s.view !== 'focus' && s.view !== 
 function savePref(k, val) { prefs()[k] = val; L.save(); }
 
 function mountTrainer(host, o) {
-  const c = o.c, mode = o.mode, isOLL = o.stage === 'oll', isPLL = o.stage === 'pll', isLastLayer = isOLL || isPLL, n0 = () => alg().length;
+  const c = o.c, mode = o.mode, isOLL = o.stage === 'oll', isPLL = o.stage === 'pll', isLastLayer = isOLL || isPLL, sequence = o.sequence || null, n0 = () => alg().length;
   const T = { algIdx: 0, entered: [], hintLog: [], hintsUsed: 0, revealed: false, result: null, step: 0, shown: -1, playing: false, busy: false, tab: o.tab, dead: false,
     session: String(Date.now()) + Math.random().toString(36).slice(2, 6), t0: performance.now(), timerStart: mode === 'timed' ? performance.now() : null, finalTime: null,
     compare: false, preview: true, locked: true, gesture: false, showGuide: false, undoRestart: null, note: '', showRef: false, viewMode: prefs().view, front: prefs().front, ref: prefs().ref };
@@ -1148,9 +1148,12 @@ function mountTrainer(host, o) {
     const ref = a.map((m, i) => { const t = show ? m : hinted[i] || ''; return `<div class="sbox ${t ? 'fill' : ''} ${i === k ? 'next' : ''}"><small>${i + 1}</small>${t ? nice(t) : '\u00b7'}</div>`; }).join('');
     const you = T.entered.map((m, i) => `<div class="sbox fill ${i === k - 1 ? 'cur' : ''} ${i >= a.length ? 'extra' : ''}"><small>${i + 1}</small>${nice(m)}</div>`).join('') + (T.result && T.result.ok ? '' : `<div class="sbox next"><small>${k + 1}</small></div>`);
     const tm = timerBlock();
-    $('#fsTop').innerHTML = `${isLastLayer ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${isPLL ? 'Goal: permute all last-layer corners and edges until the entire cube is solved.' : c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="Back" title="Back">\u2039</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
-      <div class="fsrow"><span class="lab you">YOU</span><div class="fsb" id="youB">${you}</div><span class="cnt ${k > a.length ? 'over' : ''}">${k}/${a.length}</span></div>`;
-    $('#fsBack').onclick = () => history.back();
+    const seqMarkup = sequence ? '<div class="fs-sequence-nav"><div class="fs-sequence-copy"><b>ORDER '+sequence.order+' · ALGORITHM '+(sequence.index+1)+' / '+sequence.total+'</b><small>'+(sequence.total-sequence.index-1)+' more algorithm'+(sequence.total-sequence.index-1===1?'':'s')+' after this</small></div><div class="fs-sequence-actions"><button class="btn sm" type="button" id="fsAlgPrev" '+(sequence.index===0?'disabled':'')+'>Previous</button><button class="btn primary sm" type="button" id="fsAlgNext">'+(sequence.index===sequence.total-1?'Complete order':'Next algorithm')+'</button></div></div>' : '';
+    $('#fsTop').innerHTML = `${isLastLayer ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${isPLL ? 'Goal: permute all last-layer corners and edges until the entire cube is solved.' : c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}" title="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}">‹</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
+      <div class="fsrow"><span class="lab you">YOU</span><div class="fsb" id="youB">${you}</div><span class="cnt ${k > a.length ? 'over' : ''}">${k}/${a.length}</span></div>${seqMarkup}`;
+    $('#fsBack').onclick = () => { if (mode === 'learn' && T.tab === 'practice') switchTab('watch'); else history.back(); };
+    const seqPrev=$('#fsAlgPrev'); if(seqPrev)seqPrev.onclick=()=>moveF2LOrder(sequence.order,sequence.index,-1);
+    const seqNext=$('#fsAlgNext'); if(seqNext)seqNext.onclick=()=>moveF2LOrder(sequence.order,sequence.index,1);
     const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
     const yb = $('#youB'); if (yb) yb.scrollLeft = yb.scrollWidth; }
   function renderTools() { const done = !!(T.result && T.result.ok), k = T.entered.length;
