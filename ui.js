@@ -855,7 +855,7 @@ function mountTrainer(host, o) {
   renderSide(); return T; }
 
 // ---------- practice ----------
-const pf = { stage: 'f2l', cat: 'all', type: 'random', level: '1', selected: new Set(), ollType: 'two-look', ollGroup: 'dot', ollTask: 'recall', ollSelected: new Set(), lastOLL: null };
+const pf = { stage: 'f2l', cat: 'all', type: 'random', level: '1', selected: new Set(), ollType: 'two-look', ollGroup: 'dot', ollSelected: new Set(), lastOLL: null };
 function practiceStageCases() { return pf.stage === 'f2l' ? L.unlockedCases() : []; }
 function poolCases() {
   let p = practiceStageCases();
@@ -884,16 +884,20 @@ function startRandom() {
 function ollPracticePool() {
   if (pf.ollType === 'two-look') return OLL_DATA.twoLookCases();
   if (pf.ollType === 'all') return OLL_DATA.cases.slice();
-  if (pf.ollType === 'group') return (OLL_DATA.groups().find(g=>g.id===pf.ollGroup)?.items||[]);
-  return OLL_DATA.twoLookCases().concat(OLL_DATA.cases).filter((c,i,a)=>a.findIndex(x=>x.id===c.id)===i&&pf.ollSelected.has(c.id));
+  if (pf.ollType === 'group') {
+    if (pf.ollGroup === 'edges') return OLL_DATA.edgeCases.slice();
+    return (OLL_DATA.groups().find(g=>g.id===pf.ollGroup)?.items||[]);
+  }
+  const all=OLL_DATA.edgeCases.concat(OLL_DATA.cases);
+  return all.filter(c=>pf.ollSelected.has(c.id));
 }
 function startOLLPractice(excludeId) {
   let pool=ollPracticePool();
-  if(!pool.length)return toast('Choose at least one verified OLL case.');
+  if(!pool.length)return toast('Choose at least one OLL case to practise.');
   if(pool.length>1&&excludeId)pool=pool.filter(c=>c.id!==excludeId);
   const c=pool[rand(pool.length)];
   pf.lastOLL=c.id;
-  const params=new URLSearchParams({case:c.id,task:pf.ollTask,set:pf.ollType});
+  const params=new URLSearchParams({case:c.id,set:pf.ollType});
   if(pf.ollType==='group')params.set('group',pf.ollGroup);
   if(pf.ollType==='selected')params.set('selected',[...pf.ollSelected].join(','));
   go('/practice/oll?'+params.toString());
@@ -902,60 +906,57 @@ function runOLLPractice(q) {
   const set=q.get('set');
   if(set&&['two-look','all','group','selected'].includes(set))pf.ollType=set;
   const group=q.get('group');
-  if(group&&OLL_DATA.groups().some(g=>g.id===group))pf.ollGroup=group;
+  if(group&&(group==='edges'||OLL_DATA.groups().some(g=>g.id===group)))pf.ollGroup=group;
   if(pf.ollType==='selected'&&q.has('selected'))pf.ollSelected=new Set(q.get('selected').split(',').filter(id=>OLL_DATA.byId(id)?.verified));
-  const task=q.get('task')==='recognition'?'recognition':'recall';
-  pf.ollTask=task;
   const c=OLL_DATA.byId(q.get('case'));
   if(!c||!c.verified)return go('/practice?stage=oll');
   OLL_DATA.markSeen(c.id);
-  const pool=ollPracticePool();
-  app.innerHTML='<a class="back" href="#/practice?stage=oll&set='+encodeURIComponent(pf.ollType)+'">‹ OLL Practice</a><div id="ollPracticeTrainer"></div>';
-  mountOLLCaseTrainer($('#ollPracticeTrainer'),c,{mode:'practice',task,pool,onNext:()=>startOLLPractice(c.id)});
+  const trainerCase={
+    ...c,stage:'oll',slot:null,side:'right',difficulty:'Intermediate',level:5,tag:'oll',core:false,
+    alg:c.moves.slice(),algs:[{name:'Reference',moves:c.moves.slice(),ref:true}]
+  };
+  app.innerHTML='<a class="back" href="#/practice?stage=oll&set='+encodeURIComponent(pf.ollType)+'">‹ OLL Practice</a><div id="tr"></div>';
+  mountTrainer($('#tr'),{
+    c:trainerCase,tab:'practice',mode:'practice',stage:'oll',
+    reason:c.type==='two-look-edge'?'Goal: orient all four top-layer edges while keeping the Cross and F2L solved.':'Goal: orient all nine top-face stickers while keeping the Cross and F2L solved.',
+    onNext:()=>startOLLPractice(c.id)
+  });
 }
 function pOLLPractice(q) {
   const requested=q&&q.get('set');
   if(requested&&['two-look','all','group','selected'].includes(requested))pf.ollType=requested;
   const requestedGroup=q&&q.get('group');
-  if(requestedGroup&&OLL_DATA.groups().some(g=>g.id===requestedGroup))pf.ollGroup=requestedGroup;
+  if(requestedGroup&&(requestedGroup==='edges'||OLL_DATA.groups().some(g=>g.id===requestedGroup)))pf.ollGroup=requestedGroup;
   if(pf.ollType==='selected'&&q&&q.has('selected'))pf.ollSelected=new Set(q.get('selected').split(',').filter(id=>OLL_DATA.byId(id)?.verified));
-  const requestedTask=q&&q.get('task');
-  if(requestedTask==='recall'||requestedTask==='recognition')pf.ollTask=requestedTask;
   const cases=OLL_DATA.cases,edges=OLL_DATA.edgeCases,groups=OLL_DATA.groups();
   if(!['two-look','all','group','selected'].includes(pf.ollType))pf.ollType='two-look';
   const modeOptions=[
     ['two-look','2-Look OLL','10 cases · orient edges, then corners'],
     ['all','Full OLL','All 57 verified algorithms'],
-    ['group','By shape group','Focus on one recognition pattern group'],
-    ['selected','Custom selection','Choose specific cases from the folders']
+    ['group','By shape group','Focus on one OLL pattern group'],
+    ['selected','Custom selection','Choose individual edge and OLL cases']
   ];
-  const edgeFolder='<details class="practice-folder" data-oll-folder="edges"><summary><span class="practice-folder-key">E</span><span class="practice-folder-title"><b>Edge orientation</b><small>3 first-look patterns</small></span><span class="practice-folder-arrow">+</span></summary><div class="practice-folder-content"><div class="practice-case-list">'+edges.map(c=>'<label class="practice-case-option"><input type="checkbox" data-oll-select="'+c.id+'"'+(pf.ollSelected.has(c.id)?' checked':'')+'><span><b>'+esc(c.name)+'</b><small>'+esc(algText(c.tokens))+'</small></span></label>').join('')+'</div></div></details>';
+  const edgeFolder='<details class="practice-folder" data-oll-folder="edges"><summary><span class="practice-folder-key">E</span><span class="practice-folder-title"><b>Edge orientation</b><small>3 first-look cases · make the yellow cross</small></span><span class="practice-folder-arrow">+</span></summary><div class="practice-folder-content"><div class="practice-case-list">'+edges.map(c=>'<label class="practice-case-option"><input type="checkbox" data-oll-select="'+c.id+'"'+(pf.ollSelected.has(c.id)?' checked':'')+'><span><b>'+esc(c.name)+'</b><small>'+esc(algText(c.tokens))+'</small></span></label>').join('')+'</div></div></details>';
   const folders=groups.map(g=>'<details class="practice-folder" data-oll-folder="'+g.id+'"><summary><span class="practice-folder-key">'+g.label.slice(0,1)+'</span><span class="practice-folder-title"><b>'+g.label+'</b><small>'+g.items.length+' cases'+(g.id==='oclL'?' · includes 2-Look corner step':'')+'</small></span><span class="practice-folder-arrow">+</span></summary><div class="practice-folder-content"><div class="practice-folder-actions"><button class="btn sm" type="button" data-oll-select-group="'+g.id+'">Select all in group</button></div><div class="practice-case-list">'+g.items.map(c=>'<label class="practice-case-option"><input type="checkbox" data-oll-select="'+c.id+'"'+(pf.ollSelected.has(c.id)?' checked':'')+'><span><b>'+esc(c.name)+'</b><small>'+esc(algText(c.tokens))+'</small></span></label>').join('')+'</div></div></details>').join('');
   app.innerHTML=
-    '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING · STAGE 03</div><h1 class="page-title">OLL Practice</h1><p class="sub">Practise algorithm recall or case recognition using the same verified states shown in Learn and Library.</p></div><a class="btn sm" href="#/learn?stage=oll">Go to OLL Learn</a></div>'+
+    '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING · STAGE 03</div><h1 class="page-title">OLL Practice</h1><p class="sub">Solve the displayed cube by turning its faces. The trainer checks the actual cube state, not the move sequence you enter.</p></div><a class="btn sm" href="#/learn?stage=oll">Go to OLL Learn</a></div>'+
     '<div class="practice-stage-nav" aria-label="CFOP practice stages">'+
       '<button type="button" data-pstage="cross" disabled><b>01</b><span>Cross<small>Not available</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll" class="on" aria-current="page"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
       '<button type="button" data-pstage="pll" disabled><b>04</b><span>PLL<small>Coming next</small></span></button></div>'+
-    '<section class="practice-config panel"><div class="practice-section-heading"><div><div class="kicker">ORIENTATION OF THE LAST LAYER</div><h2>Choose your OLL practice set</h2><p class="muted small">Start with 2-Look OLL, then expand to the full 57-case set.</p></div><span class="practice-total">57 verified</span></div>'+
+    '<section class="practice-config panel"><div class="practice-section-heading"><div><div class="kicker">ORIENTATION OF THE LAST LAYER</div><h2>Choose your OLL case pool</h2><p class="muted small">Start with 2-Look OLL, then move on to the full 57-case set. Each case opens the same interactive cube trainer used by F2L.</p></div><span class="practice-total">57 verified</span></div>'+
     '<div class="practice-modes" id="ollPracticeModes">'+modeOptions.map(([k,t,d])=>'<button type="button" class="practice-mode '+(pf.ollType===k?'on':'')+'" data-oll-mode="'+k+'" aria-pressed="'+(pf.ollType===k)+'"><b>'+t+'</b><small>'+d+'</small></button>').join('')+'</div>'+
-    '<div class="practice-filters" id="ollGroupFilter" style="display:'+(pf.ollType==='group'?'grid':'none')+'"><label class="practice-control"><b>Shape group</b><select id="ollGroupSelect">'+groups.map(g=>'<option value="'+g.id+'"'+(pf.ollGroup===g.id?' selected':'')+'>'+g.label+' ('+g.items.length+')</option>').join('')+'</select></label></div>'+
-    '<div class="practice-task-select"><b>Practice task</b><div class="practice-task-options"><button type="button" data-oll-task="recall" class="'+(pf.ollTask==='recall'?'on':'')+'"><b>Algorithm recall</b><small>Enter the move sequence and solve the displayed cube.</small></button><button type="button" data-oll-task="recognition" class="'+(pf.ollTask==='recognition'?'on':'')+'"><b>Case recognition</b><small>Identify the OLL number from its top-face pattern.</small></button></div></div>'+
-    '<div class="practice-custom" id="ollCustom" style="display:'+(pf.ollType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom OLL case list</b><small>Choose any combination from the edge and shape folders.</small></div><div class="row"><button class="btn sm" id="ollSelectAll" type="button">Select all</button><button class="btn sm" id="ollClear" type="button">Clear</button></div></div><div class="practice-folders">'+edgeFolder+folders+'</div></div>'+
-    '<div class="practice-summary"><div><b id="ollPoolCount">'+ollPracticePool().length+' cases available</b><small id="ollPoolDescription"></small></div><button class="btn primary" id="startOLL" type="button">Start OLL practice</button></div></section>'+
-    '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=oll"><b>Learn OLL</b><small>Study edge orientation and corner orientation before practising.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse the OLL patterns and reference algorithms.</small></a></div>';
+    '<div class="practice-filters" id="ollGroupFilter" style="display:'+(pf.ollType==='group'?'grid':'none')+'"><label class="practice-control"><b>OLL shape group</b><select id="ollGroupSelect"><option value="edges"'+(pf.ollGroup==='edges'?' selected':'')+'>Edge orientation (3 cases)</option>'+groups.map(g=>'<option value="'+g.id+'"'+(pf.ollGroup===g.id?' selected':'')+'>'+g.label+' ('+g.items.length+')</option>').join('')+'</select></label></div>'+
+    '<div class="practice-custom" id="ollCustom" style="display:'+(pf.ollType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom OLL case list</b><small>Select any combination of first-look edge cases and full OLL patterns.</small></div><div class="row"><button class="btn sm" id="ollSelectAll" type="button">Select all</button><button class="btn sm" id="ollClear" type="button">Clear</button></div></div><div class="practice-folders">'+edgeFolder+folders+'</div></div>'+
+    '<div class="practice-summary"><div><b id="ollPoolCount">'+ollPracticePool().length+' cases available</b><small id="ollPoolDescription"></small></div><button class="btn primary" id="startOLL" type="button">Start interactive OLL practice</button></div></section>'+
+    '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=oll"><b>Learn OLL</b><small>Study the 2-Look path, case patterns and algorithms before practice.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse the OLL cases and Focus Cube previews.</small></a></div>';
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
     pf.ollType=b.dataset.ollMode;
-    $$('[data-oll-mode]').forEach(x=>x.classList.toggle('on',x===b));
+    $$('[data-oll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
     $('#ollGroupFilter').style.display=pf.ollType==='group'?'grid':'none';
     $('#ollCustom').style.display=pf.ollType==='selected'?'block':'none';
-    updateOLLCount();
-  });
-  $$('[data-oll-task]').forEach(b=>b.onclick=()=>{
-    pf.ollTask=b.dataset.ollTask;
-    $$('[data-oll-task]').forEach(x=>x.classList.toggle('on',x===b));
     updateOLLCount();
   });
   $('#ollGroupSelect').onchange=e=>{pf.ollGroup=e.target.value;updateOLLCount();};
@@ -970,9 +971,9 @@ function pOLLPractice(q) {
   $('#ollClear').onclick=()=>{pf.ollSelected.clear();$$('[data-oll-select]').forEach(box=>box.checked=false);updateOLLCount();};
   function updateOLLCount(){
     const pool=ollPracticePool();$('#ollPoolCount').textContent=pool.length+' cases available';
-    $('#ollPoolDescription').textContent=pf.ollType==='two-look'?'3 edge-orientation cases and 7 corner-orientation cases.':pf.ollType==='all'?'All 57 full OLL cases.':pf.ollType==='group'?'Cases in the '+(groups.find(g=>g.id===pf.ollGroup)?.label||'selected')+' group.':'Your custom selection across all OLL folders.';
+    $('#ollPoolDescription').textContent=pf.ollType==='two-look'?'3 edge-orientation cases and 7 corner-orientation cases.':pf.ollType==='all'?'All 57 full OLL cases.':pf.ollType==='group'?'Cases in the '+(pf.ollGroup==='edges'?'edge orientation':(groups.find(g=>g.id===pf.ollGroup)?.label||'selected'))+' group.':'Your custom OLL case selection.';
     $('#startOLL').disabled=!pool.length;
-    $('#startOLL').textContent=pf.ollTask==='recognition'?'Start recognition practice':'Start algorithm recall';
+    $('#startOLL').textContent='Start interactive OLL practice';
   }
   $('#startOLL').onclick=()=>startOLLPractice();
   updateOLLCount();
