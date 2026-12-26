@@ -503,7 +503,7 @@ function pLearn(parts, q) {
     );
     const f2lPreviewCase=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0];
     if(f2lPreviewCase)mountPageCubePreview(host,{stage:'f2l',caseData:f2lPreviewCase,state:f2lPreviewCase.start,moves:f2lPreviewCase.alg,badge:'F2L · '+f2lPreviewCase.slot,eyebrow:'STAGE 02 · FIRST TWO LAYERS',title:'See a corner-edge pair come together',description:'The highlighted corner and edge belong together. Watch the verified example connect the pair and insert it into the correct slot.',note:'Representative verified F2L case · '+f2lPreviewCase.name});
-    $('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
+    $$('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
     if(tab==='moves'){moveGuide($('#learnMoveBody',host));return;}
     let openGroups=new Set(['A']);
     const redraw=()=>{
@@ -1223,7 +1223,7 @@ function pOLLPractice(q) {
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=oll"><b>Learn OLL</b><small>Study the 2-Look path, case patterns and algorithms before practice.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse the OLL cases and Focus Cube previews.</small></a></div>';
   const ollPracticePreview=OLL_DATA.allVerified()[0];
   if(ollPracticePreview)mountPageCubePreview(app,{stage:'oll',context:'practice',anchor:'.practice-stage-nav',caseData:ollPracticePreview,state:ollPracticePreview.start,moves:ollPracticePreview.moves,badge:'OLL · '+String(ollPracticePreview.number).padStart(2,'0'),eyebrow:'PRACTICE PREVIEW',title:'See what an OLL challenge looks like',description:'The yellow stickers are not yet facing up. Inspect the pattern, then play the example before choosing your practice pool.',note:'A verified OLL sample · any equivalent valid solution is accepted.'});
-  $('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
+  $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $$('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
@@ -1316,7 +1316,7 @@ function pPLLPractice(q) {
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=pll"><b>Learn PLL</b><small>Study corner and edge permutation, then explore all 21 cases.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse PLL side patterns and Focus Cube previews.</small></a></div>';
   const pllPracticePreview=PLL_DATA.allVerified()[0];
   if(pllPracticePreview)mountPageCubePreview(app,{stage:'pll',context:'practice',anchor:'.practice-stage-nav',caseData:pllPracticePreview,state:pllPracticePreview.start,moves:pllPracticePreview.moves,badge:'PLL · '+pllPracticePreview.shortName,eyebrow:'PRACTICE PREVIEW',title:'Inspect a last-layer permutation',description:'The top face is oriented; the side colours still need to move into place. Play a verified example, then choose the cases you want to practise.',note:'A verified PLL sample · final U alignment is accepted.'});
-  $('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
+  $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $$('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
   $$('[data-pll-mode]').forEach(b=>b.onclick=()=>{
@@ -1363,7 +1363,7 @@ function pCrossPractice() {
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=cross"><b>Review Cross lessons</b><small>Learn how to identify, position and insert each white edge.</small></a><a class="practice-shortcut" href="#/practice?stage=f2l"><b>Continue to F2L</b><small>Keep the solved Cross on the bottom while building pairs.</small></a></div>';
   const crossPreviewCase={stage:'cross',name:'Solved white cross'};
   mountPageCubePreview(app,{stage:'cross',context:'practice',anchor:'.practice-stage-nav',caseData:crossPreviewCase,state:E.solved(),moves:[],face:'D',badge:'CROSS · 4 EDGES',eyebrow:'PRACTICE PREVIEW',title:'Inspect the white-cross target',description:'White must face down, and each other sticker must match its side centre. Rotate the cube to inspect the target before starting a scramble.',note:'No fixed Cross algorithm · the state validator accepts any correct solution.'});
-  $('[data-pstage]').forEach(b=>b.onclick=()=>go('/practice?stage='+b.dataset.pstage));
+  $$('[data-pstage]').forEach(b=>b.onclick=()=>go('/practice?stage='+b.dataset.pstage));
   $('#startCross').onclick=startCrossChallenge;
 }
 function startCrossChallenge() {
