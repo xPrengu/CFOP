@@ -46,7 +46,7 @@ function hydrateCaseCubePreviews(root) {
     const c = L.byId(node.dataset.cubeCase);
     if (!c || !Array.isArray(c.start) || c.start.length !== 54) return;
     node.dataset.mounted = '1';
-    mountCube(node, c, c.start, { mini: true, mode: 'full' });
+    mountCube(node, c, c.start, { mini: true, mode: 'focus' });
     node.classList.add('cube-ready');
   };
   if (typeof IntersectionObserver === 'undefined') { nodes.forEach(mountOne); return; }
