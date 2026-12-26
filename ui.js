@@ -33,8 +33,8 @@ function mountCube(host, c, st, o = {}) {
   const scene = $('.scene', host), root = $('.cube', host);
   const view = new CubeView(root, { yaw: c.side === 'left' ? 38 : -38, drag: (o.mini || o.noDrag) ? null : scene });
   const d = c.slot ? E.SLOT_DEFS[c.slot] : null;
-  const cornerIds = d ? new Set(E.cubieSlots(d.corner)) : c.stage === 'oll' ? new Set(OLL_DATA.topCornerIds) : new Set();
-  const edgeIds = d ? new Set(E.cubieSlots(d.edge)) : c.stage === 'oll' ? new Set(OLL_DATA.topEdgeIds) : new Set();
+  const cornerIds = d ? new Set(E.cubieSlots(d.corner)) : (c.stage === 'oll' || c.stage === 'pll') ? new Set(OLL_DATA.topCornerIds) : new Set();
+  const edgeIds = d ? new Set(E.cubieSlots(d.edge)) : (c.stage === 'oll' || c.stage === 'pll') ? new Set(OLL_DATA.topEdgeIds) : new Set();
   const slotSlots = d ? new Set(E.targetPositions(st, c.slot)) : new Set();
   view.setDecor({ mode: o.mode || 'focus', cornerIds, edgeIds, slotSlots, slot: !!d, labels: !!o.labels });
   view.setOrient(c.side === 'left' ? 'left' : 'right'); view.setState(st); view.caseRef = d ? c : null; if (o.mini && o.from) view.setYaw(o.from.ry, o.from.rx); return view; }
@@ -92,6 +92,40 @@ function ollCaseCard(c) {
       '</div></div>' +
     '<div class="casecard-preview"><div class="case-cube-host" data-oll-cube="' + c.id + '" aria-hidden="true"></div></div>' +
   '</a>';
+}
+let pllCubeObserver = null;
+function hydratePLLCasePreviews(root) {
+  const nodes=$$('[data-pll-cube]',root||document);
+  const mountOne=node=>{
+    if(!node||!node.isConnected||node.dataset.mounted==='1')return;
+    const c=PLL_DATA.byId(node.dataset.pllCube);
+    if(!c||!c.verified)return;
+    node.dataset.mounted='1';
+    mountCube(node,c,c.start,{mini:true,mode:'focus',noDrag:true});
+    node.classList.add('cube-ready');
+  };
+  if(typeof IntersectionObserver==='undefined'){nodes.forEach(mountOne);return;}
+  if(!pllCubeObserver)pllCubeObserver=new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{if(entry.isIntersecting){pllCubeObserver.unobserve(entry.target);mountOne(entry.target);}});
+  },{rootMargin:'220px 0px'});
+  nodes.forEach(node=>{if(node.dataset.mounted!=='1')pllCubeObserver.observe(node);});
+}
+function pllPatternHTML(c) {
+  const pieces=String(c.pattern||'').split('|');
+  return '<span class="pll-pattern" aria-label="Last-layer side-sticker pattern">'+pieces.map(piece=>
+    '<i class="pll-piece">'+[...piece].map(color=>'<b class="pll-c'+color+'"></b>').join('')+'</i>'
+  ).join('')+'</span>';
+}
+function pllCaseCard(c) {
+  const st=PLL_DATA.stats(c.id);
+  return '<a class="casecard casecard-visual oll-library-card pll-library-card" href="#/learn/pll/'+c.id+'">'+
+    '<div class="casecard-head"><strong>'+esc(c.name)+'</strong><span class="chip '+(st.mastery==='Mastered'?'ok':st.attempts?'acc':'')+'">'+st.mastery+'</span></div>'+
+    '<div class="casecard-info">'+pllPatternHTML(c)+
+      '<div class="alg">'+esc(algText(c.tokens))+'</div>'+
+      '<div class="muted small case-meta">'+c.moveCount+' moves · '+esc(c.groupLabel)+'</div>'+
+      '<div class="chips">'+(c.twoLook?'<span class="chip ok">2-Look PLL</span>':'')+
+        '<span class="chip acc">'+esc(c.shortName)+' Perm</span></div></div>'+
+    '<div class="casecard-preview"><div class="case-cube-host" data-pll-cube="'+c.id+'" aria-hidden="true"></div></div></a>';
 }
 // ---------- notation guide ----------
 const notationHTML = open => `<details class="fold nota" ${open ? 'open' : ''}><summary>How to read the moves</summary>
