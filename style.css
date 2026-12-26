@@ -688,8 +688,6 @@ body.fsp .hdr{display:none}
 .oll-trainer.is-practice .oll-demo-controls{order:3;margin-top:12px}
 .oll-trainer.is-practice #ollFeedback{order:4}
 .oll-trainer.is-practice .oll-next-row{order:5}
-.oll-trainer.is-practice .oll-cube-panel{order:2}
-.oll-trainer.is-practice .oll-case-panel{order:1}
 .oll-trainer.is-practice .oll-task input{font-size:16px}
 .oll-trainer.is-practice .oll-task .btn{min-height:48px}
 @media(max-width:760px){
