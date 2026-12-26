@@ -148,21 +148,120 @@ window.addEventListener('hashchange', route);
 const go = h => { location.hash = h; };
 
 // ---------- home ----------
-const CFOP_STAGES = [
-{id:'cross',name:'Cross',description:'Build a white cross on the bottom, with all four side colours matched.',available:true},
-{id:'f2l',name:'F2L',description:'Pair and insert all four corner-edge pairs.',available:true},
-{id:'oll',name:'OLL',description:'Orient the last layer with 2-Look and full OLL.',available:true},
-{id:'pll',name:'PLL',description:'Permute the last layer to finish the cube.',available:true}
-];
 function pHome(){
- const s=L.summary();
- app.innerHTML=`<section class="hero"><div class="mono small" style="color:var(--accent)">CFOP TRAINER</div><h1>Master CFOP, one step at a time.</h1><p class="sub">Learn recognition and practise verified algorithms on an interactive cube.</p><div class="row"><a class="btn primary" href="#/learn?stage=cross">Start with Cross</a><a class="btn" href="#/library">Explore library</a></div></section>
- <section class="card"><h3>CFOP learning roadmap</h3><div class="grid">${CFOP_STAGES.map((st,i)=>`<article class="panel"><div class="mono small">0${i+1} / ${st.id.toUpperCase()}</div><h3>${st.name}</h3><p class="muted small">${st.description}</p>${st.available?(st.id==='f2l'?'<p class="small">'+s.coreMastered+'/'+s.coreTotal+' standard cases mastered</p><div class="row"><a class="btn sm primary" href="#/learn?stage=f2l">Learn</a><a class="btn sm" href="#/practice?stage=f2l">Practice</a></div>':'<p class="small">'+(st.id==='cross'?CROSS_TRAINER.summary().successes+' successful Cross solves':st.id==='oll'?OLL_DATA.summary().mastered+'/57 OLL cases mastered':PLL_DATA.summary().mastered+'/21 PLL cases mastered')+'</p><div class="row"><a class="btn sm primary" href="#/learn?stage='+st.id+'">Learn</a><a class="btn sm" href="#/practice?stage='+st.id+'">Practice</a></div>'):'<span class="chip">Not available yet</span>'}</article>`).join('')}</div></section>
- <div class="card smart"><div><div class="mono small" style="color:var(--accent)">SMART PRACTICE</div><h3>Let the trainer choose your next case</h3><p class="muted small">Based on accuracy, hints, speed and review schedule.</p></div><button class="btn primary" id="smartBtn">Smart Practice</button></div>
- <div class="menu">${[['library','Algorithm Library','Browse verified cases.'],['learn','Learn','Study notation and guided demonstrations.'],['practice','Practice','Execute algorithms on the interactive cube.'],['progress','Progress','Track mastery and solving times.'],['levels','F2L Levels','Follow five structured F2L levels.']].map(([k,t,d])=>`<a class="card" href="#/${k}"><h3>${t}</h3><p class="muted small">${d}</p></a>`).join('')}</div>
- <div class="stat-row"><div class="stat"><b>Level ${s.level}</b><span>${s.mastered}/${s.total} cases mastered</span></div><div class="stat"><b>${pct(s.accuracy)}</b><span>Success rate</span></div><div class="stat"><b>${s.attempts}</b><span>Attempts</span></div><div class="stat"><b>${s.streak}</b><span>Day streak</span></div></div>`;
- $('#smartBtn').onclick=startSmart;
+  const s=L.summary(), cross=CROSS_TRAINER.summary(), oll=OLL_DATA.summary(), pll=PLL_DATA.summary();
+  const f2lCase=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0]||null;
+  const ollCase=OLL_DATA.allVerified()[0]||null, pllCase=PLL_DATA.allVerified()[0]||null;
+  const stageDefs=[
+    {id:'cross',number:'01',name:'Cross',short:'Build the white cross',desc:'Place the four white edge pieces on the bottom, with every side sticker matched to its centre.',meta:'Intuitive solving · 4 edges',stats:cross.successes+' successful solves',tone:'cross'},
+    {id:'f2l',number:'02',name:'F2L',short:'Pair and insert',desc:'Find the matching corner and edge, connect them, and insert the pair without breaking solved work.',meta:'58 verified cases',stats:s.coreMastered+'/'+s.coreTotal+' core cases mastered',tone:'f2l'},
+    {id:'oll',number:'03',name:'OLL',short:'Orient the last layer',desc:'Make the top face one colour while keeping the Cross and all four F2L pairs solved.',meta:'2-Look + full OLL',stats:oll.mastered+'/'+oll.total+' algorithms mastered',tone:'oll'},
+    {id:'pll',number:'04',name:'PLL',short:'Permute the last layer',desc:'Move the last-layer corners and edges into their matching positions to finish the solve.',meta:'2-Look + full PLL',stats:pll.mastered+'/'+pll.total+' algorithms mastered',tone:'pll'}
+  ];
+  const totalMastered=s.coreMastered+oll.mastered+pll.mastered, totalAlgorithms=s.coreTotal+oll.total+pll.total;
+  const totalAttempts=s.attempts+cross.attempts+oll.attempts+pll.attempts;
+  app.innerHTML=
+    '<section class="home-hero">'+
+      '<div class="home-intro">'+
+        '<div class="home-eyebrow"><span></span> THE INTERACTIVE CFOP WORKSPACE</div>'+
+        '<h1>Learn the cube.<br><em>Master CFOP.</em></h1>'+
+        '<p class="home-lede">Build real solving skill through visual lessons, guided algorithms, and hands-on practice with a cube that responds to you.</p>'+
+        '<div class="row home-intro-actions"><a class="btn primary" href="#/learn?stage=cross">Start learning <span aria-hidden="true">→</span></a><a class="btn" href="#/library">Explore library</a></div>'+
+        '<div class="home-proof"><span><b>4</b> learning stages</span><i></i><span><b>57</b> OLL cases</span><i></i><span><b>21</b> PLL cases</span></div>'+
+      '</div>'+
+      '<section class="home-explorer" aria-label="Interactive CFOP cube explorer">'+
+        '<div class="home-explorer-top"><div><span class="home-live-dot"></span><span>LIVE CUBE EXPLORER</span></div><span id="homeCubeBadge" class="home-stage-badge">01 · CROSS</span></div>'+
+        '<div class="home-cube-viewport"><div id="homeCubeHost" class="home-cube-host" role="img" aria-label="Interactive three-dimensional Rubik’s Cube. Drag to rotate."></div><div class="home-cube-hint"><span class="home-drag-icon">↗</span> Drag to rotate <i></i> Select a stage to inspect pieces</div></div>'+
+        '<div class="home-explorer-info"><div class="home-explorer-copy"><div class="home-mini-kicker" id="homeStageKicker">STAGE 01 · FOUNDATION</div><h2 id="homeStageTitle">Build the white cross</h2><p id="homeStageDescription">Place four white edge pieces on the bottom and align their side colours with the centres.</p><div class="home-stage-stat" id="homeStageStat">Intuitive solving · 4 edges</div></div></div>'+
+        '<div class="home-explorer-actions"><a class="btn primary" id="homeLearnLink" href="#/learn?stage=cross">Learn Cross</a><a class="btn" id="homePracticeLink" href="#/practice?stage=cross">Practice</a><button class="btn home-preview-btn" id="homeReplay" type="button">Show target</button></div>'+
+      '</section>'+
+    '</section>'+
+    '<section class="home-path-section">'+
+      '<div class="home-section-heading"><div><div class="home-mini-kicker">YOUR SOLVING JOURNEY</div><h2>Four stages. One complete solve.</h2><p>Choose a stage to update the cube preview and see what you will learn.</p></div><span class="home-section-index">01 — 04</span></div>'+
+      '<div class="home-stage-grid">'+stageDefs.map(st=>
+        '<button class="home-stage-card '+st.tone+(st.id==='cross'?' active':'')+'" type="button" data-home-stage="'+st.id+'" aria-pressed="'+(st.id==='cross')+'">'+
+          '<span class="home-stage-glyph '+st.tone+'" aria-hidden="true">'+Array.from({length:9},()=>'<i></i>').join('')+'</span>'+
+          '<span class="home-stage-card-body"><span class="home-stage-number">'+st.number+' / '+st.id.toUpperCase()+'</span><b>'+st.name+'</b><small>'+st.short+'</small><em>'+st.meta+'</em></span>'+
+          '<span class="home-stage-arrow" aria-hidden="true">↗</span>'+
+        '</button>'
+      ).join('')+'</div>'+
+    '</section>'+
+    '<section class="home-lower-grid">'+
+      '<section class="home-smart-panel"><div class="home-smart-icon" aria-hidden="true"><span>✳</span></div><div class="home-smart-copy"><div class="home-mini-kicker">ADAPTIVE REVIEW</div><h2>Make your next practice count.</h2><p>Smart Practice selects an F2L case using your review history, accuracy, hints, and performance.</p><button class="btn primary" id="smartBtn" type="button">Start Smart F2L Review <span aria-hidden="true">→</span></button></div></section>'+
+      '<section class="home-snapshot"><div class="home-mini-kicker">YOUR TRAINING SNAPSHOT</div><h2>Progress that matters.</h2><div class="home-snapshot-grid">'+
+        '<a class="home-snapshot-item" href="#/progress"><span class="home-snapshot-label">F2L CORE</span><b>'+s.coreMastered+'<small> / '+s.coreTotal+'</small></b><span class="home-progress-track"><i style="width:'+(s.coreTotal?Math.round(s.coreMastered/s.coreTotal*100):0)+'%"></i></span><em>Cases mastered</em></a>'+
+        '<a class="home-snapshot-item" href="#/progress"><span class="home-snapshot-label">OLL</span><b>'+oll.mastered+'<small> / '+oll.total+'</small></b><span class="home-progress-track"><i style="width:'+(oll.total?Math.round(oll.mastered/oll.total*100):0)+'%"></i></span><em>Algorithms mastered</em></a>'+
+        '<a class="home-snapshot-item" href="#/progress"><span class="home-snapshot-label">PLL</span><b>'+pll.mastered+'<small> / '+pll.total+'</small></b><span class="home-progress-track"><i style="width:'+(pll.total?Math.round(pll.mastered/pll.total*100):0)+'%"></i></span><em>Algorithms mastered</em></a>'+
+        '<a class="home-snapshot-item cross-snapshot" href="#/progress"><span class="home-snapshot-label">CROSS</span><b>'+cross.successes+'</b><em>Successful solves</em><small class="home-cross-note">'+cross.attempts+' attempts recorded</small></a>'+
+      '</div><div class="home-snapshot-foot"><span>'+totalMastered+' / '+totalAlgorithms+' algorithm cases mastered</span><span>'+totalAttempts+' practice attempts</span></div></section>'+
+    '</section>'+
+    '<section class="home-footer-links"><a href="#/library"><span>▦</span><div><b>Algorithm Library</b><small>Browse every verified case</small></div><i>→</i></a><a href="#/progress"><span>↗</span><div><b>Full Progress Report</b><small>Review your practice history</small></div><i>→</i></a></section>';
+  const view=mountCube($('#homeCubeHost'),{stage:'cross',slot:null,side:'right'},E.solved(),{mode:'focus'});
+  view.setYaw(-38,62);view.locked=false;view.turnOn=false;
+  let active='cross',previewToken=0,previewBusy=false,homeDisposed=false;
+  const stageInfo={
+    cross:{state:E.solved(),caseData:null,moves:[],kicker:'STAGE 01 · FOUNDATION'},
+    f2l:{state:f2lCase?f2lCase.start:E.solved(),caseData:f2lCase,moves:f2lCase?f2lCase.alg:[],kicker:'STAGE 02 · FIRST TWO LAYERS'},
+    oll:{state:ollCase?ollCase.start:E.solved(),caseData:ollCase,moves:ollCase?ollCase.moves:[],kicker:'STAGE 03 · ORIENT LAST LAYER'},
+    pll:{state:pllCase?pllCase.start:E.solved(),caseData:pllCase,moves:pllCase?pllCase.moves:[],kicker:'STAGE 04 · PERMUTE LAST LAYER'}
+  };
+  function applyStage(key){
+    const st=stageDefs.find(x=>x.id===key)||stageDefs[0],info=stageInfo[st.id],c=info.caseData;
+    active=st.id;previewToken++;previewBusy=false;
+    view.caseRef=c&&c.slot?c:null;
+    if(st.id==='cross'){
+      view.setDecor({mode:'focus',corner:false,edge:true,slot:false,cornerIds:new Set(),edgeIds:new Set(E.CROSS.flatMap(pos=>E.cubieSlots(pos))),slotSlots:new Set(),labels:false});
+    }else if(st.id==='f2l'&&c&&c.slot){
+      const def=E.SLOT_DEFS[c.slot];
+      view.setDecor({mode:'focus',corner:true,edge:true,slot:true,cornerIds:new Set(E.cubieSlots(def.corner)),edgeIds:new Set(E.cubieSlots(def.edge)),slotSlots:new Set(E.targetPositions(info.state,c.slot)),labels:false});
+    }else{
+      view.caseRef=null;
+      view.setDecor({mode:'focus',corner:true,edge:true,slot:false,cornerIds:new Set(OLL_DATA.topCornerIds),edgeIds:new Set(OLL_DATA.topEdgeIds),slotSlots:new Set(),labels:false});
+    }
+    view.setState(info.state);
+    view.setYaw(-38,st.id==='cross'?62:-28);
+    $('#homeCubeBadge').textContent=st.number+' · '+st.name.toUpperCase();
+    $('#homeStageKicker').textContent=info.kicker;
+    $('#homeStageTitle').textContent=st.short;
+    $('#homeStageDescription').textContent=st.desc;
+    $('#homeStageStat').textContent=st.stats;
+    $('#homeLearnLink').href='#/learn?stage='+st.id;
+    $('#homeLearnLink').textContent='Learn '+st.name;
+    $('#homePracticeLink').href='#/practice?stage='+st.id;
+    $('#homeReplay').textContent=st.id==='cross'?'Show target':'Preview solution';
+    $('#homeReplay').disabled=st.id!=='cross'&&!info.moves.length;
+    $$('[data-home-stage]').forEach(btn=>{
+      const selected=btn.dataset.homeStage===st.id;
+      btn.classList.toggle('active',selected);
+      btn.setAttribute('aria-pressed',String(selected));
+    });
+  }
+  async function preview(){
+    if(previewBusy||homeDisposed)return;
+    const info=stageInfo[active],btn=$('#homeReplay'),token=++previewToken;
+    if(active==='cross'){if(view.orientTo)view.orientTo('D');return;}
+    if(!info.moves||!info.moves.length)return;
+    previewBusy=true;btn.disabled=true;btn.textContent='Playing example…';
+    $$('[data-home-stage]').forEach(stageButton=>stageButton.disabled=true);
+    view.setState(info.state);
+    try{
+      for(const move of info.moves){
+        if(token!==previewToken||homeDisposed)break;
+        await view.move(move,260);
+      }
+    }catch(err){console.warn('Homepage cube preview stopped:',err);}
+    if(token===previewToken&&!homeDisposed){
+      previewBusy=false;btn.disabled=false;btn.textContent='Replay solution';
+      $$('[data-home-stage]').forEach(stageButton=>stageButton.disabled=false);
+    }
+  }
+  $$('[data-home-stage]').forEach(btn=>btn.onclick=()=>applyStage(btn.dataset.homeStage));
+  $('#homeReplay').onclick=preview;
+  $('#smartBtn').onclick=startSmart;
+  applyStage('cross');
+  onLeave(()=>{homeDisposed=true;previewToken++;});
 }
+
 function pLibrary(){
  app.innerHTML=`<div class="library-head"><div><div class="kicker">CFOP REFERENCE</div><h1 class="page-title">Algorithm Library</h1><p class="sub">One reference for all four CFOP stages. Cross is learned intuitively; F2L, OLL and PLL include verified case data.</p></div><span class="library-total" id="libraryCount"></span></div>
   <div class="library-toolbar"><input id="librarySearch" type="search" placeholder="Search case, shape, or algorithm" aria-label="Search algorithms"><select id="libraryDifficulty" aria-label="Difficulty"><option value="">All difficulties</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
