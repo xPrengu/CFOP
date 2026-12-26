@@ -1003,7 +1003,7 @@ function pPractice(parts, q) {
           '<option value="' + d + '"' + (L.settings().difficulty === d ? ' selected' : '') + '>' + (d === 'All' ? 'All difficulties' : d) + '</option>'
         ).join('') + '</select></label>' +
         '<label class="practice-control" id="practiceLevel" style="display:' + (pf.type === 'level' ? 'grid' : 'none') + '"><b>Level</b><select id="fLevel">' + [1,2,3,4,5].map(n =>
-          '<option value="' + n + '"' + (String(n) === pf.level ? ' selected' : '') +  + '>Level ' + n + ': ' + L.LEVELS[n-1].name +  + '</option>'
+          '<option value="' + n + '"' + (String(n) === pf.level ? ' selected' : '') + '>Level ' + n + ': ' + L.LEVELS[n-1].name + '</option>'
         ).join('') + '</select></label>' +
       '</div>' +
       '<div class="practice-custom" id="practiceCustom" style="display:' + (pf.type === 'selected' ? 'block' : 'none') + '">' +
