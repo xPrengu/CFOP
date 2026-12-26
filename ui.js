@@ -38,7 +38,7 @@ function mountCube(host, c, st, o = {}) {
   const slotSlots = d ? new Set(E.targetPositions(st, c.slot)) : new Set();
   view.setDecor({ mode: o.mode || 'focus', cornerIds, edgeIds, slotSlots, slot: !!d, labels: !!o.labels });
   view.setOrient(c.side === 'left' ? 'left' : 'right'); view.setState(st); view.caseRef = d ? c : null; if (o.mini && o.from) view.setYaw(o.from.ry, o.from.rx); return view; }
-const setCube = (view, st) => { view.decor.slotSlots = new Set(E.targetPositions(st, view.caseRef.slot)); view.setState(st); };
+const setCube = (view, st) => { view.decor.slotSlots = view.caseRef && view.caseRef.slot ? new Set(E.targetPositions(st, view.caseRef.slot)) : new Set(); view.setState(st); };
 const stateAfter = (c, moves, n) => E.applySeq(c.start, moves.slice(0, n));
 
 let caseCubeObserver = null;
@@ -482,10 +482,10 @@ function prefs() { const s = L.settings(); if (s.view !== 'focus' && s.view !== 
 function savePref(k, val) { prefs()[k] = val; L.save(); }
 
 function mountTrainer(host, o) {
-  const c = o.c, mode = o.mode, n0 = () => alg().length;
+  const c = o.c, mode = o.mode, isOLL = o.stage === 'oll', n0 = () => alg().length;
   const T = { algIdx: 0, entered: [], hintLog: [], hintsUsed: 0, revealed: false, result: null, step: 0, shown: -1, playing: false, busy: false, tab: o.tab, dead: false,
     session: String(Date.now()) + Math.random().toString(36).slice(2, 6), t0: performance.now(), timerStart: mode === 'timed' ? performance.now() : null, finalTime: null,
-    compare: false, preview: true, locked: true, gesture: false, showGuide: false, undoRestart: null, note: '', viewMode: prefs().view, front: prefs().front, ref: prefs().ref };
+    compare: false, preview: true, locked: true, gesture: false, showGuide: false, undoRestart: null, note: '', showRef: !!isOLL, viewMode: prefs().view, front: prefs().front, ref: prefs().ref };
   const alg = () => c.algs[T.algIdx].moves;
   const hidden = () => mode !== 'learn' && !T.revealed && !(T.result && T.result.ok);
   host.innerHTML = `<div id="fsTop"></div><div id="trHead"></div><div class="trainer"><div class="cubepanel"><div class="cwrap"><div id="cubeHost"></div><div class="lg"><span><i class="a"></i>CORNER</span><span><i class="b"></i>EDGE</span><span><i class="c"></i>TARGET SLOT</span></div><div class="cube-caption" id="cap"></div><button class="pipbtn" id="pipGo" aria-label="Back to the cube"></button><button class="pipx" id="pipX" aria-label="Hide mini cube">\u2715</button></div><div class="lockrow" id="lockRow"></div><div class="cpbar">
@@ -560,7 +560,13 @@ function mountTrainer(host, o) {
   if (mode === 'timed') startTick();
 
   // ----- header -----
-  function head() { const s = L.caseStats(c.id);
+  function head() {
+    if (isOLL) {
+      const st = OLL_DATA.stats(c.id);
+      $('#trHead').innerHTML = `<div class="row thead" style="justify-content:space-between;align-items:flex-start"><div><div class="kicker">OLL INTERACTIVE PRACTICE</div><h1 class="page-title">${esc(c.name)}</h1><div class="row"><span class="chip acc">${esc(c.groupLabel)}</span><span class="chip ok">Verified cube state</span><span class="chip">${st.mastery}</span></div></div></div>`;
+      return;
+    }
+    const st = L.caseStats(c.id);
     $('#trHead').innerHTML = `${o.reason ? `<p class="reason"><b>Why this case?</b> ${esc(o.reason)}</p>` : ''}
      <div class="row thead" style="justify-content:space-between;align-items:flex-start"><div><h1 class="page-title">${hidden() ? (mode === 'timed' ? 'Timed challenge' : 'Practice case') : esc(c.name)}</h1>
      <div class="row">${diffChip(c.difficulty)}${masteryChip(c.id)}<span class="chip x">${c.slot} slot</span>${c.verified ? '<span class="chip ok x">Verified</span>' : '<span class="chip bad">Unverified</span>'}${hidden() ? '' : `<span class="chip x ${c.tag === 'flowchart' ? 'acc' : ''}">${c.tag === 'flowchart' ? 'Flowchart' : 'Standard'}</span>`}</div></div>
@@ -573,7 +579,7 @@ function mountTrainer(host, o) {
   const stepMs = () => Math.min(speedMs(), 320);
   const syncCube = () => enqueue(() => setCube(view, E.applySeq(c.start, T.entered)));
   function caption(html) { $('#cap').innerHTML = html; }
-  function situationLines() { return L.describeSituation(c).map(t => `<li>${esc(t)}</li>`).join(''); }
+  function situationLines() { const lines = isOLL ? ['Keep the Cross and all four F2L pairs solved.','Turn the top layer until the yellow stickers required for this OLL step face upward.',c.type === 'two-look-edge' ? 'For this first 2-Look step, the goal is a yellow cross.' : 'For this OLL case, all nine top-face stickers must be yellow.'] : L.describeSituation(c); return lines.map(t => `<li>${esc(t)}</li>`).join(''); }
 
   // ----- tabs -----
   function tabsHTML() { const hasWatch = mode === 'learn' || T.revealed || (T.result && T.result.ok);
@@ -651,6 +657,7 @@ function mountTrainer(host, o) {
     return `<div class="cmp">${row(T.entered, exp, 'Yours')}${row(exp, T.entered, 'Expected')}</div>`; }
   const rateCtx = () => ({ hints: T.hintsUsed, revealed: T.revealed, failed: L.db().attempts.filter(a => a.session === T.session && !a.success).length });
   function resultHTML() { const r = T.result; if (!r) return T.note ? `<p class="small" style="margin:10px 0;color:var(--warn)">${esc(T.note)}</p>` : '';
+    if (isOLL && r.ok) { const st = OLL_DATA.stats(c.id); return `<div class="result win"><h3>${c.type === 'two-look-edge' ? 'Yellow cross oriented!' : 'OLL complete!'}</h3><p>Your cube state meets the OLL goal while keeping the Cross and F2L pairs solved.</p><p class="small muted">${T.entered.length} turns · ${T.hintsUsed} hints · ${st.noHintSuccesses} successful solves without hints · ${st.mastery}</p><div class="row" style="margin-top:12px"><button class="btn primary" id="rNext">Next OLL case</button><button class="btn" id="rAgain2">Retry case</button></div></div>`; }
     const ev = r.ev;
     if (r.ok) { const eff = ev.merged === ev.ref ? 'Same length as the reference.' : ev.merged < ev.ref ? 'Shorter than the reference.' : `${ev.merged - ev.ref} more move${ev.merged - ev.ref > 1 ? 's' : ''} than the reference.`;
       return `<div class="result win"><h3>Pair inserted!</h3><p>Moves used: <b>${ev.moves}</b>${ev.merged !== ev.moves ? ` (${ev.merged} after merging repeats)` : ''} \u00b7 Reference: <b>${ev.ref}</b>. ${eff}</p>
@@ -705,26 +712,47 @@ function mountTrainer(host, o) {
     const rate = r => { const card = L.rateCard(c.id, r, rateCtx()); toast(r === 'mastered' ? 'Mastered. Back in ' + L.intervalLabel(card.due - Date.now()) : 'Noted. This one comes back in ' + L.intervalLabel(card.due - Date.now())); if (o.onNext) o.onNext(); else restart(); };
     const ra = $('#rAgain'); if (ra) ra.onclick = () => rate('again'); const rg = $('#rGood'); if (rg) rg.onclick = () => rate('mastered');
     const rn = $('#rNext'); if (rn) rn.onclick = () => { if (o.onNext) o.onNext(); else restart(); }; }
-  function hint() { const n = nBoxes(); let pos, stage;
+  function hint() {
+    if (isOLL) {
+      const pos=T.entered.length, m=alg()[pos];
+      if(!m){T.note='No more reference moves remain. Keep turning until the OLL goal is reached.';return renderSide();}
+      T.hintsUsed++;T.hint={pos,stage:3};T.hintLog.push({pos,stage:3,text:'Suggested next move',move:m});
+      view.arrows=true;view.flash(m,3600);view.showArrow(m);
+      clearTimeout(T._ha);T._ha=setTimeout(()=>{T._ha=null;view.showArrow(null);view.arrows=false;},3600);
+      T.note='Hint: '+nice(m);renderSide();return;
+    }
+    const n = nBoxes(); let pos, stage;
     if (T.hint && T.hint.pos >= T.entered.length) { if (T.hint.stage < 3) { pos = T.hint.pos; stage = T.hint.stage + 1; } else { pos = T.hint.pos + 1; stage = 1; } } else { pos = T.entered.length; stage = 1; }
     if (pos >= n) { T.note = 'You have seen every move of the reference algorithm.'; return renderSide(); }
     const m = alg()[pos], tx = L.hintTexts(c, alg(), pos, T.algIdx === 0);
     T.hint = { pos, stage }; T.hintsUsed++; T.hintLog.push({ pos, stage, text: tx[stage - 1], move: stage >= 2 ? m : null });
     if (stage === 1) view.pulse(3600); else { view.arrows = true; view.flash(m, 3600); view.showArrow(m); clearTimeout(T._ha); T._ha = setTimeout(() => { T._ha = null; view.showArrow(null); view.arrows = false; }, 3600); }
-    T.note = ''; renderSide(); }
-  function reveal() { recordMiss(); T.revealed = true; T.hintsUsed = Math.max(T.hintsUsed, 0); T.tab = 'watch'; T.step = 0; T.shown = -1; setCube(view, c.start); renderSide(); play(); }
+    T.note = ''; renderSide();
+  }
+  function reveal() { if (isOLL) { T.revealed = true; T.showRef = true; renderSide(); return; } recordMiss(); T.revealed = true; T.hintsUsed = Math.max(T.hintsUsed, 0); T.tab = 'watch'; T.step = 0; T.shown = -1; setCube(view, c.start); renderSide(); play(); }
   async function replayMine() { if (T.busy) return; T.busy = true; setCube(view, c.start); await sleep(250); for (const m of T.entered) { if (T.dead) return; await view.move(m, speedMs()); await sleep(120); }
     T.busy = false; caption(E.isGoal(view.state) ? 'Your moves end with the pair solved.' : 'This is where your moves leave the cube.'); }
   function restart() { T.entered = []; T.hintLog = []; T.hint = null; T.hintsUsed = 0; T.result = null; T.revealed = false; T.compare = false; T.finalTime = null; T.session = String(Date.now()) + Math.random().toString(36).slice(2, 5);
     T.timerStart = mode === 'timed' ? performance.now() : null; if (mode === 'timed') startTick(); T.tab = 'practice'; showStart(); renderSide(); }
-  function submit() { if (!T.entered.length) { T.note = 'Turn the cube first, then press Submit.'; return renderSide(); }
+  function submit() {
+    if (!T.entered.length) { T.note = 'Turn the cube first, then press Submit.'; return renderSide(); }
+    if (isOLL) {
+      const state=E.applySeq(c.start,T.entered),ok=OLL_DATA.isGoal(state,c);
+      if(!ok){T.note=c.type==='two-look-edge'?'Orient all four top-layer edges while keeping F2L solved.':'Orient all nine top-face stickers while keeping F2L solved.';sfx.bad();return renderSide();}
+      const time=T.timerStart!=null?Math.round(performance.now()-T.timerStart):null;
+      OLL_DATA.recordAttempt(c.id,{success:true,hinted:T.hintsUsed>0,task:'interactive',elapsedMs:performance.now()-T.t0});
+      const st=OLL_DATA.stats(c.id);
+      T.result={ok:true,time,ev:{moves:T.entered.length,ref:alg().length,exact:false,merged:T.entered.length},ollStats:st};
+      T.finalTime=time;stopTimer();sfx.ok();renderSide();return;
+    }
     const exp = alg(), ev = L.evaluate(c, T.entered), ok = ev.ok;
     const time = T.timerStart != null ? Math.round(performance.now() - T.timerStart) : null, before = L.caseStats(c.id).bestTime;
     L.addAttempt({ caseId: c.id, ts: Date.now(), mode, timed: mode === 'timed', success: ok, submitted: T.entered.slice(), expected: exp.slice(), firstWrong: ok ? null : ev.firstWrong, time, hints: T.hintsUsed, revealed: T.revealed,
       session: T.session, algName: c.algs[T.algIdx].name, actual: T.entered.length, ref: exp.length, exact: ev.exact, final: ev.final, diag: ev.diag });
     T.result = { ok, alt: ev.alt, fw: ev.firstWrong, time, pr: ok && time != null && (before == null || time < before), ev };
     if (ok) { L.db().attempts.forEach(a => { if (a.session === T.session) a.eventually = true; }); L.save(); T.finalTime = time; stopTimer(); sfx.ok(); } else sfx.bad();
-    renderSide(); }
+    renderSide();
+  }
 
 
   // ----- full-screen practice -----
@@ -737,12 +765,19 @@ function mountTrainer(host, o) {
     view.root.style.setProperty('--s', Math.max(26, Math.min(r.width / 4.9, r.height / 6.6)).toFixed(1) + 'px'); }
   { const ro = new ResizeObserver(() => fit()); ro.observe(host); window.addEventListener('resize', fit); onLeave(() => { ro.disconnect(); window.removeEventListener('resize', fit); host.classList.remove('fs'); document.body.classList.remove('fsp'); }); }
   const refShown = () => !hidden() || !!T.showRef;
-  function recordMiss() { if (!T.entered.length || (T.result && T.result.ok) || T._miss === T.entered.join(' ')) return; T._miss = T.entered.join(' ');
+  function recordMiss() {
+    if (!T.entered.length || (T.result && T.result.ok) || T._miss === T.entered.join(' ')) return;
+    T._miss = T.entered.join(' ');
+    if (isOLL) { OLL_DATA.recordAttempt(c.id,{success:false,hinted:T.hintsUsed>0,task:'interactive',elapsedMs:performance.now()-T.t0}); return; }
     const exp = alg(), ev = L.evaluate(c, T.entered), time = T.timerStart != null ? Math.round(performance.now() - T.timerStart) : null;
     L.addAttempt({ caseId: c.id, ts: Date.now(), mode, timed: mode === 'timed', success: false, submitted: T.entered.slice(), expected: exp.slice(), firstWrong: ev.firstWrong, time, hints: T.hintsUsed, revealed: T.revealed,
-      session: T.session, algName: c.algs[T.algIdx].name, actual: T.entered.length, ref: exp.length, exact: false, final: ev.final, diag: ev.diag }); }
+      session: T.session, algName: c.algs[T.algIdx].name, actual: T.entered.length, ref: exp.length, exact: false, final: ev.final, diag: ev.diag });
+  }
   onLeave(() => { try { recordMiss(); } catch (e) { /* ignore */ } });
-  function autoCheck() { if (T.dead || T.tab !== 'practice' || (T.result && T.result.ok) || !T.entered.length) return; if (L.evaluate(c, T.entered).ok) submit(); }
+  function autoCheck() {
+    if (T.dead || T.tab !== 'practice' || (T.result && T.result.ok) || !T.entered.length) return;
+    if (isOLL ? OLL_DATA.isGoal(E.applySeq(c.start,T.entered),c) : L.evaluate(c,T.entered).ok) submit();
+  }
   function renderTop() { const a = alg(), k = T.entered.length, show = refShown(), hinted = {}; T.hintLog.forEach(h => { if (h.move) hinted[h.pos] = h.move; });
     const ref = a.map((m, i) => { const t = show ? m : hinted[i] || ''; return `<div class="sbox ${t ? 'fill' : ''} ${i === k ? 'next' : ''}"><small>${i + 1}</small>${t ? nice(t) : '\u00b7'}</div>`; }).join('');
     const you = T.entered.map((m, i) => `<div class="sbox fill ${i === k - 1 ? 'cur' : ''} ${i >= a.length ? 'extra' : ''}"><small>${i + 1}</small>${nice(m)}</div>`).join('') + (T.result && T.result.ok ? '' : `<div class="sbox next"><small>${k + 1}</small></div>`);
@@ -765,7 +800,11 @@ function mountTrainer(host, o) {
     $('#tMore').onclick = () => { T.menu = !T.menu; renderMenu(); renderTools(); }; }
   const rate = r => { const card = L.rateCard(c.id, r, rateCtx()); toast(r === 'mastered' ? 'Mastered. Back in ' + L.intervalLabel(card.due - Date.now()) : 'Noted. This one comes back in ' + L.intervalLabel(card.due - Date.now())); if (o.onNext) o.onNext(); else restart(); };
   function renderOv() { const r = T.result, parts = [];
-    if (r && r.ok) { const ev = r.ev, nm = L.nextDue(c.id, 'mastered', rateCtx());
+    if (isOLL && r && r.ok) {
+      const st=OLL_DATA.stats(c.id);
+      parts.push(`<div class="ov win"><div class="wt"><b>✓ ${c.type==='two-look-edge'?'Yellow cross oriented!':'OLL complete!'}</b><span>${r.ev.moves} turns · ${T.hintsUsed} hints · ${st.noHintSuccesses} unassisted solves · ${st.mastery}</span></div><div class="r3"><button class="btn sm ghost" id="rAgain2">Retry case</button><button class="btn sm primary" id="rNext">${o.onNext?'Next case':'Done'}</button></div></div>`);
+    }
+    else if (r && r.ok) { const ev = r.ev, nm = L.nextDue(c.id, 'mastered', rateCtx());
       parts.push(`<div class="ov win"><div class="wt"><b>\u2713 Pair inserted</b><span>${ev.moves} move${ev.moves === 1 ? '' : 's'} \u00b7 ref ${ev.ref}${r.time != null ? ' \u00b7 ' + fmtClock(r.time) : ''}${ev.exact ? '' : ' \u00b7 own solution'}${T.hintsUsed ? ' \u00b7 ' + T.hintsUsed + ' hint' + (T.hintsUsed > 1 ? 's' : '') : ''}</span></div>
         <div class="r2"><button class="btn" id="rAgain"><b>Not confident</b><small>${L.intervalLabel(L.nextDue(c.id, 'again').ms)}</small></button><button class="btn primary" id="rGood"><b>Mastered</b><small>${L.intervalLabel(nm.ms)}</small></button></div>
         <div class="r3"><button class="btn sm ghost" id="rWatch">Watch solution</button><button class="btn sm ghost" id="rAgain2">Retry case</button><button class="btn sm ghost" id="rNext">${o.onNext ? 'Skip rating' : 'Done'}</button></div></div>`); }
