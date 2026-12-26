@@ -86,8 +86,8 @@ const Logic = (() => {
   const levelExtras = n => verifiedCases().filter(c => !c.core && (n >= 5 ? false : c.level === n));
   function levelProgress(n) { const cs = levelCases(n), done = cs.filter(c => isMasteredCase(c.id)).length, need = Math.ceil(cs.length * needPct - 1e-9);
     return { n, total: cs.length, mastered: done, need, pct: cs.length ? done / cs.length : 0, complete: cs.length > 0 && done >= need }; }
-  const levelUnlocked = n => n <= 1 || settings().unlockAll || levelProgress(n - 1).complete;
-  const caseUnlocked = c => levelUnlocked(Math.min(4, c.level || 1));
+  const levelUnlocked = n => LEVELS.some(level => level.n === Number(n));
+  const caseUnlocked = c => !!c && !!c.verified;
   const unlockedCases = () => verifiedCases().filter(caseUnlocked);
   // the level the learner is working on: the highest unlocked level that is not complete yet
   function currentLevel() { for (let n = 1; n <= 4; n++) if (!levelProgress(n).complete) return n; return 5; }
