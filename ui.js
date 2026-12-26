@@ -537,14 +537,18 @@ function pLearn(parts, q) {
       const all=L.verifiedCases().filter(c=>c.category===key);
       const standard=all.filter(c=>c.core);
       const mastered=standard.filter(c=>L.masteryStatus(c.id)==='Mastered').length;
-      return [key,{all:all.length,standard:standard.length,mastered}];
+      return [key,{all:all.length,standard:standard.length,mastered,sequence:f2lOrderState(key,all)}];
     }));
     const steps=[
       {key:'A',title:'Find and prepare',subtitle:'Identify the matching corner and edge',body:'Locate a corner and the edge that share the two side colours of the target slot. Bring both pieces into the top layer while keeping the Cross and any solved pairs intact.',checks:['Identify the target slot from its two side centres.','Find the corner and matching edge by colour, not by where they happen to sit.','Check each piece’s orientation before pairing.']},
       {key:'B',title:'Set up the pair',subtitle:'Connect the pieces in the correct orientation',body:'Position the corner and edge above their target slot. Join them into a pair without twisting the corner or blocking the slot.',checks:['Use U turns to line the pieces up.','Join the pieces so their shared colours match.','If they are separated or misoriented, set them up before inserting.']},
       {key:'C',title:'Insert the pair',subtitle:'Place the connected pair into its slot',body:'Open the target slot, move the pair into position, then close the slot. Protect the Cross and all pairs you have already solved.',checks:['Confirm the pair is above the matching front/right or front/left slot.','Open the slot before moving the pair down.','Check that the pair is solved and the earlier work is preserved.']}
     ];
-    const methodCards=steps.map((step,i)=>'<section class="oll-lesson-block f2l-method-card"><div class="oll-block-head"><div><div class="kicker">STEP 0'+(i+1)+' · GROUP '+step.key+'</div><h3>'+step.title+'</h3><p class="muted small">'+step.subtitle+'</p></div><span class="chip">'+counts[step.key].all+' cases</span></div><p>'+step.body+'</p><ul class="f2l-step-checks">'+step.checks.map(x=>'<li>'+x+'</li>').join('')+'</ul><div class="f2l-method-progress"><b>'+counts[step.key].mastered+'/'+counts[step.key].standard+'</b><span>standard cases mastered</span><i><em style="width:'+(counts[step.key].standard?counts[step.key].mastered/counts[step.key].standard*100:0)+'%"></em></i></div></section>').join('');
+    const methodCards=steps.map((step,i)=>{
+       const seq=counts[step.key].sequence, completed=seq.completed.length;
+       const buttonLabel=seq.index>=seq.total?'Review Order '+step.key:seq.index>0?'Continue · Algorithm '+(seq.index+1):'Start Order '+step.key;
+       return '<section class="oll-lesson-block f2l-method-card"><div class="oll-block-head"><div><div class="kicker">STEP 0'+(i+1)+' · GROUP '+step.key+'</div><h3>'+step.title+'</h3><p class="muted small">'+step.subtitle+'</p></div><span class="chip">'+seq.total+' algorithms</span></div><p>'+step.body+'</p><ul class="f2l-step-checks">'+step.checks.map(x=>'<li>'+x+'</li>').join('')+'</ul><div class="f2l-method-progress"><b>'+counts[step.key].mastered+'/'+counts[step.key].standard+'</b><span>standard cases mastered</span><i><em style="width:'+(counts[step.key].standard?counts[step.key].mastered/counts[step.key].standard*100:0)+'%"></em></i></div><div class="f2l-order-progress"><div><b>Guided learning</b><span>'+completed+' / '+seq.total+' completed · '+seq.remaining+' to go</span></div><i><em style="width:'+seq.percent+'%"></em></i></div><div class="f2l-order-actions"><button class="btn primary sm" type="button" data-f2l-order-start="'+step.key+'" data-resume="1">'+buttonLabel+'</button>'+(seq.index>0||completed>0?'<button class="btn sm" type="button" data-f2l-order-start="'+step.key+'" data-resume="0">Start over</button>':'')+'</div></section>';
+     }).join('');
     const groupTips={
       A:'Focus on where the two pieces are and how they are oriented. Do not rush to insert them before you have identified the correct pair.',
       B:'The shared colours must match when the pieces touch. A connected pair is not necessarily ready to insert until it is above the correct slot.',
@@ -554,7 +558,7 @@ function pLearn(parts, q) {
       '<div><div class="kicker">STAGE 02 · FIRST TWO LAYERS</div><h2>F2L: pair, align, and insert</h2><p class="muted">Solve the four corner-edge pairs one at a time. Keep the Cross on the bottom, build each pair above its matching slot, then insert it without disturbing solved work.</p></div>'+
       '<div class="learn-progress"><b>'+coreMastered+'/'+coreTotal+'</b><span>standard F2L cases mastered</span><div class="bar"><i style="width:'+(coreTotal?coreMastered/coreTotal*100:0)+'%"></i></div><small class="muted">'+verifiedTotal+' verified cases in the F2L library</small></div>'+
     '</section>'+
-    '<div class="lesson-callout f2l-start-callout"><div><b>Recommended learning order: A → B → C</b><p>Start by finding the matching pieces, learn how to connect them, then practise inserting the completed pair. The same groups are used in the Library and Practice screens.</p></div><div class="row"><a class="btn primary sm" href="#/practice?stage=f2l">Start F2L practice</a><a class="btn sm" href="#/learn?stage=f2l&tab=moves">Move guide</a></div></div>'+
+    '<div class="lesson-callout f2l-start-callout"><div><b>Recommended learning order: A → B → C</b><p>Begin with Order A, then continue through B and C. Each order opens its first algorithm, gives you a Next algorithm button, and remembers your position when you return.</p></div><div class="row"><button class="btn primary sm" type="button" data-f2l-order-start="A" data-resume="1">'+(counts.A.sequence.index>=counts.A.sequence.total?'Review Order A':counts.A.sequence.index>0?'Continue Order A · #'+(counts.A.sequence.index+1):'Start Order A')+'</button><a class="btn sm" href="#/learn?stage=f2l&tab=moves">Move guide</a></div></div>'+
     '<div class="f2l-method-grid">'+methodCards+'</div>'+
     '<div class="tabs f2l-learn-tabs" style="margin-top:20px"><button class="'+(tab==='cases'?'on':'')+'" data-t="cases">Case lessons</button><button class="'+(tab==='moves'?'on':'')+'" data-t="moves">Move guide</button></div>'+
     (tab==='moves'?'<div id="learnMoveBody"></div>':
@@ -570,7 +574,8 @@ function pLearn(parts, q) {
     );
     const f2lPreviewCase=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0];
     if(f2lPreviewCase)mountPageCubePreview(host,{stage:'f2l',caseData:f2lPreviewCase,state:f2lPreviewCase.start,moves:f2lPreviewCase.alg,badge:'F2L · '+f2lPreviewCase.slot,eyebrow:'STAGE 02 · FIRST TWO LAYERS',title:'See a corner-edge pair come together',description:'The highlighted corner and edge belong together. Watch the verified example connect the pair and insert it into the correct slot.',note:'Representative verified F2L case · '+f2lPreviewCase.name});
-    $$('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
+    $('[data-f2l-order-start]',host).forEach(button=>button.onclick=()=>openF2LOrder(button.dataset.f2lOrderStart,button.dataset.resume==='1'));
+    $('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
     if(tab==='moves'){moveGuide($('#learnMoveBody',host));return;}
     let openGroups=new Set(['A']);
     const redraw=()=>{
