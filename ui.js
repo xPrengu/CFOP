@@ -119,7 +119,7 @@ function caseCard(c) { const s = L.caseStats(c.id), alts = c.algs.length - 1;
    <div class="alg">${esc(algText(c.alg))}</div><div class="muted small">${c.moves} moves \u00b7 ${SLOT_NAMES[c.slot] || c.slot} slot${s.attempts ? ' \u00b7 ' + pct(s.accuracy) + ' (' + s.successes + '/' + s.attempts + ')' : ''}</div>
    <div class="chips">${diffChip(c.difficulty)}${c.core || c.level ? `<span class="chip">Level ${c.level}</span>` : ''}${L.caseUnlocked(c) ? '' : '<span class="chip bad">\ud83d\udd12 Locked</span>'}${c.tag === 'flowchart' ? '<span class="chip acc">From the flowchart</span>' : c.core ? `<span class="chip">Standard case ${c.classId}</span>` : `<span class="chip">Additional standard${c.classId ? ' \u00b7 same case as ' + c.classId : ''}</span>`}${alts > 0 ? `<span class="chip ok">+${alts} verified alternative${alts > 1 ? 's' : ''}</span>` : ''}${c.verified ? '' : '<span class="chip bad">Unverified: not playable</span>'}</div></a>`; }
 function libFilter() { const rank = c => { const s = L.caseStats(c.id); return s.attempts ? (s.accuracy - Math.min(.3, s.hints / (s.attempts * 10))) : 2; };
-  let cs = L.CASES.filter(c => (!LF.q || c.name.toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || String(c.level) === LF.level) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
+  let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || String(c.level) === LF.level) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
   if (LF.sort === 'weak') cs = cs.slice().sort((a, b) => rank(a) - rank(b));
   else if (LF.sort === 'recent') cs = cs.slice().sort((a, b) => (L.caseStats(b.id).last || 0) - (L.caseStats(a.id).last || 0));
   else if (LF.sort === 'moves') cs = cs.slice().sort((a, b) => a.moves - b.moves);
@@ -146,7 +146,7 @@ function pLearn(parts, q) {
    </div>
    <div class="stage-switch" role="tablist" aria-label="CFOP stages">
     <button type="button" data-stage="f2l" class="${stage === 'f2l' ? 'on' : ''}" aria-selected="${stage === 'f2l'}"><b>01</b><span>F2L<small>First two layers</small></span><em>${coreMastered}/${coreTotal}</em></button>
-    <button type="button" data-stage="oll'" class="${stage === 'oll' ? 'on' : ''}" aria-selected="${stage === 'oll'}"><b>02</b><span>OLL<small>Orient last layer</small></span><em>57 cases</em></button>
+    <button type="button" data-stage="oll" class="${stage === 'oll' ? 'on' : ''}" aria-selected="${stage === 'oll'}"><b>02</b><span>OLL<small>Orient last layer</small></span><em>57 cases</em></button>
     <button type="button" data-stage="pll" class="${stage === 'pll' ? 'on' : ''}" aria-selected="${stage === 'pll'}"><b>03</b><span>PLL<small>Permute last layer</small></span><em>21 cases</em></button>
    </div>
    <div id="learnStage"></div>`;
