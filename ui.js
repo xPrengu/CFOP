@@ -1,1 +1,645 @@
-/* source content upload pending */
+// F2L Trainer UI. All cube logic lives in Engine/Logic; this file only draws and wires things up.
+(() => {
+const L = Logic, E = Engine;
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const app = $('#app');
+const SPEED = { slow: 900, normal: 520, fast: 240 };
+const speedMs = () => SPEED[L.settings().speed] || 520;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const nice = m => m.replace("'", '\u2032');                       // display prime
+const algText = a => a.map(nice).join(' ');
+const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
+const fmt = L.fmtTime;
+const rand = n => Math.floor(Math.random() * n);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let cleanups = [];
+const onLeave = fn => cleanups.push(fn);
+let nextReason = '';
+const MASTERY_CLASS = { 'Not Started': '', Learning: 'warn', Practicing: 'acc', Mastered: 'ok' };
+const masteryChip = id => { const s = L.masteryStatus(id); return `<span class="chip ${MASTERY_CLASS[s]}">${s}</span>`; };
+const diffChip = d => `<span class="chip ${d === 'Beginner' ? 'ok' : d === 'Intermediate' ? 'warn' : 'bad'}">${d}</span>`;
+
+// ---------- sound ----------
+let actx = null;
+function tone(f, d = .12, delay = 0) { if (!L.settings().sound) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.value = .06; o.connect(g); g.connect(actx.destination);
+  const t = actx.currentTime + delay; o.start(t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.stop(t + d); } catch (e) { /* audio blocked */ } }
+const sfx = { ok: () => { tone(660, .12); tone(880, .18, .12); }, bad: () => tone(200, .25), tick: () => tone(440, .05) };
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+
+// ---------- cube helper ----------
+function mountCube(host, c, st, o = {}) {
+  host.innerHTML = `<div class="scene ${o.small ? 'small' : ''} ${o.mini ? 'mini' : ''}"><div class="cube"></div></div>`;
+  const scene = $('.scene', host), root = $('.cube', host);
+  const view = new CubeView(root, { yaw: c.side === 'left' ? 38 : -38, drag: o.mini ? null : scene });
+  const d = E.SLOT_DEFS[c.slot];
+  view.setDecor({ mode: o.mode || 'focus', cornerIds: new Set(E.cubieSlots(d.corner)), edgeIds: new Set(E.cubieSlots(d.edge)), slotSlots: new Set(E.targetPositions(st, c.slot)), labels: !!o.labels });
+  view.setOrient(c.side === 'left' ? 'left' : 'right'); view.setState(st); view.caseRef = c; if (o.mini && o.from) view.setYaw(o.from.ry, o.from.rx); return view; }
+const setCube = (view, st) => { view.decor.slotSlots = new Set(E.targetPositions(st, view.caseRef.slot)); view.setState(st); };
+const stateAfter = (c, moves, n) => E.applySeq(c.start, moves.slice(0, n));
+
+// ---------- notation guide ----------
+const notationHTML = open => `<details class="fold nota" ${open ? 'open' : ''}><summary>How to read the moves</summary>
+  <p class="small" style="margin-top:8px"><b>U D R L F B</b> are the faces: Up, Down, Right, Left, Front, Back. A letter on its own turns that face a quarter turn clockwise.</p>
+  <div class="grid"><div><b>R</b> \u21bb clockwise</div><div><b>R\u2032</b> \u21ba anticlockwise</div><div><b>R2</b> half turn, 180\u00b0</div></div>
+  <p class="small muted" style="margin-top:8px">Clockwise and anticlockwise are judged by looking straight at the face being turned. The cyan arrow on the cube shows the direction. <b>x y z</b> turn the whole cube like R, U and F.</p></details>`;
+
+// ---------- router ----------
+const NAV = [['home', 'Home'], ['levels', 'Levels'], ['learn', 'Learn'], ['practice', 'Practice'], ['review', 'Review Mistakes'], ['progress', 'Progress'], ['settings', 'Settings']];
+function buildHeader() { $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}</a>`).join('');
+  $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); }
+function parseHash() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [path, q] = h.split('?'); return { parts: path.split('/'), q: new URLSearchParams(q || '') }; }
+function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
+  const { parts, q } = parseHash(), top = parts[0]; $('#nav').classList.remove('open');
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
+  window.scrollTo(0, 0);
+  try { ({ home: pHome, levels: pLevels, learn: pLearn, practice: pPractice, review: pReview, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); }
+  catch (err) { console.error(err); app.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><p style="margin-top:12px"><a class="btn" href="#/home">Back to home</a></p></div>`; } }
+window.addEventListener('hashchange', route);
+const go = h => { location.hash = h; };
+
+// ---------- home ----------
+function pHome() {
+  const s = L.summary();
+  app.innerHTML = `<section class="hero"><h1>Master F2L, One Pair at a Time.</h1>
+    <p class="sub">Learn to recognize F2L cases, understand their solutions, and execute algorithms through interactive practice.</p>
+    <div class="row"><a class="btn primary" href="#/learn">Start learning</a><a class="btn" href="#/practice">Random practice</a></div></section>
+  <div class="card smart"><div><div class="mono small" style="color:var(--accent);letter-spacing:.08em">SMART PRACTICE</div><h3>Let the trainer choose your next case</h3>
+    <p class="muted small">Picked from your real accuracy, hints, speed and review schedule.</p></div><button class="btn primary" id="smartBtn">Smart Practice</button></div>
+  <div class="menu">
+   ${[['levels', 'Levels', ['Five steps from basic inserts to all 41 cases', 'Master 80% to unlock the next level', 'Replay any mastered case']],
+      ['learn', 'Learn F2L', ['Browse individual F2L cases', 'Study specific algorithms', 'Move explanations', 'Guided demonstrations']],
+      ['practice', 'Random Practice', ['A random verified case', 'Solution hidden', 'Enter the sequence yourself']],
+      ['review', 'Review Mistakes', ['Previously failed cases', 'Most-missed first', 'Retry difficult algorithms']],
+      ['progress', 'Progress', ['Mastered cases and accuracy', 'Solving times and hints', 'Learning statistics']],
+      ['timed', 'Timed Challenge', ['Execute under time pressure', 'Personal records', 'Compare with past attempts']]]
+     .map(([k, t, li]) => `<a class="card" href="#/${k}"><div class="k">${t.toUpperCase()}</div><h3>${t}</h3><ul>${li.map(x => `<li>${x}</li>`).join('')}</ul></a>`).join('')}
+  </div>
+  <div class="stat-row"><div class="stat"><b>Level ${s.level}</b><span>${s.mastered}/${s.total} cases mastered</span></div><div class="stat"><b>${pct(s.accuracy)}</b><span>Success rate (${s.successes}/${s.attempts})</span></div>
+   <div class="stat"><b>${s.attempts}</b><span>Attempts</span></div><div class="stat"><b>${s.streak}</b><span>Day streak</span></div></div>`;
+  $('#smartBtn').onclick = startSmart; }
+function startSmart() { const r = L.recommend(); if (!r) return toast('No verified cases available.'); nextReason = r.why; go(`/practice/run?case=${r.c.id}&mode=smart`); }
+
+// ---------- levels ----------
+function lockedToast(c) { const n = Math.min(4, c.level || 1), p = L.levelProgress(n - 1); toast(`Locked: master ${p.need} of ${p.total} Level ${n - 1} cases to unlock Level ${n}.`); }
+function pLevels() { const s = L.summary(), cur = L.currentLevel();
+  app.innerHTML = `<h1 class="page-title">Levels</h1><p class="sub">Five steps from basic inserts to all 41 standard F2L cases. A case is mastered after ${L.settings().mastery.noHint} solves without hints. Master 80% of a level to unlock the next.</p>
+  <div class="stat-row"><div class="stat"><b>Level ${cur}</b><span>Current level</span></div><div class="stat"><b>${s.coreMastered}/${s.coreTotal}</b><span>Standard cases mastered</span></div><div class="stat"><b>${Math.round(s.completion * 100)}%</b><span>Library complete</span></div></div>
+  <div class="bar"><i style="width:${Math.round(s.completion * 100)}%"></i></div>
+  <div class="levels">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), open = L.levelUnlocked(lv.n), extras = L.levelExtras(lv.n), prev = lv.n > 1 ? L.levelProgress(lv.n - 1) : null;
+    const cs = L.levelCases(lv.n);
+    return `<section class="lvl ${open ? '' : 'locked'} ${p.complete ? 'done' : ''}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="mono small" style="color:var(--accent);letter-spacing:.08em">LEVEL ${lv.n}</div><h3>${lv.name}</h3></div>
+      <span class="chip ${p.complete ? 'ok' : open ? 'acc' : 'bad'}">${p.complete ? 'Complete' : open ? 'Unlocked' : '\ud83d\udd12 Locked'}</span></div>
+     <p class="muted small">${lv.blurb}</p>
+     <div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div>
+     <p class="small"><b>${p.mastered}</b> of ${p.total} cases mastered${lv.n < 5 ? ` \u00b7 ${p.need} needed to unlock Level ${lv.n + 1}` : ''}</p>
+     ${open ? '' : `<p class="small" style="color:var(--warn,#f5b94a)">Master ${prev.need} of ${prev.total} Level ${lv.n - 1} cases to unlock (${prev.mastered} so far).</p>`}
+     <div class="row"><button class="btn primary sm" data-pl="${lv.n}" ${open ? '' : 'disabled'}>Practice this level</button><button class="btn sm" data-wl="${lv.n}">Watch &amp; learn</button></div>
+     <details class="fold" style="margin-top:8px"><summary>${cs.length} cases${extras.length ? ` + ${extras.length} extra variants` : ''}</summary><div class="lvcases">${cs.concat(extras).map(c => `<a href="#/learn/case/${c.id}" class="lvc"><span>${esc(c.name)}</span>${masteryChip(c.id)}</a>`).join('')}</div></details></section>`; }).join('')}</div>`;
+  $$('[data-pl]').forEach(b => b.onclick = () => { pf.type = 'level'; pf.level = b.dataset.pl; startRandom(); });
+  $$('[data-wl]').forEach(b => b.onclick = () => { LF.level = b.dataset.wl === '5' ? '' : b.dataset.wl; go('/learn'); }); }
+
+// ---------- learn ----------
+const LF = { q: '', diff: '', mastery: '', slot: '', level: '', sort: 'default' };
+const SLOT_NAMES = { FR: 'Front-right', FL: 'Front-left', BR: 'Back-right', BL: 'Back-left' };
+function caseCard(c) { const s = L.caseStats(c.id), alts = c.algs.length - 1;
+  return `<a class="casecard" href="#/learn/case/${c.id}"><div class="row" style="justify-content:space-between"><strong>${esc(c.name)}</strong>${masteryChip(c.id)}</div>
+   <div class="alg">${esc(algText(c.alg))}</div><div class="muted small">${c.moves} moves \u00b7 ${SLOT_NAMES[c.slot] || c.slot} slot${s.attempts ? ' \u00b7 ' + pct(s.accuracy) + ' (' + s.successes + '/' + s.attempts + ')' : ''}</div>
+   <div class="chips">${diffChip(c.difficulty)}${c.core || c.level ? `<span class="chip">Level ${c.level}</span>` : ''}${L.caseUnlocked(c) ? '' : '<span class="chip bad">\ud83d\udd12 Locked</span>'}${c.tag === 'flowchart' ? '<span class="chip acc">From the flowchart</span>' : c.core ? `<span class="chip">Standard case ${c.classId}</span>` : `<span class="chip">Additional standard${c.classId ? ' \u00b7 same case as ' + c.classId : ''}</span>`}${alts > 0 ? `<span class="chip ok">+${alts} verified alternative${alts > 1 ? 's' : ''}</span>` : ''}${c.verified ? '' : '<span class="chip bad">Unverified: not playable</span>'}</div></a>`; }
+function libFilter() { const rank = c => { const s = L.caseStats(c.id); return s.attempts ? (s.accuracy - Math.min(.3, s.hints / (s.attempts * 10))) : 2; };
+  let cs = L.CASES.filter(c => (!LF.q || c.name.toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || String(c.level) === LF.level) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
+  if (LF.sort === 'weak') cs = cs.slice().sort((a, b) => rank(a) - rank(b));
+  else if (LF.sort === 'recent') cs = cs.slice().sort((a, b) => (L.caseStats(b.id).last || 0) - (L.caseStats(a.id).last || 0));
+  else if (LF.sort === 'moves') cs = cs.slice().sort((a, b) => a.moves - b.moves);
+  return cs; }
+function libBody() { const cs = libFilter(), small = !matchMedia('(min-width:981px)').matches, active = !!(LF.q || LF.diff || LF.mastery || LF.slot || LF.level); let h = '', first = true;
+  for (const k of ['A', 'B', 'C']) { const list = cs.filter(c => c.category === k); if (!list.length && active) continue;
+    h += `<details class="cat" ${!small || first || active ? 'open' : ''}><summary>${k}: ${L.CATEGORIES[k]} <span class="muted small">(${list.length})</span></summary><div class="cases">${list.map(caseCard).join('') || '<p class="muted">No verified cases in this stage yet.</p>'}</div></details>`; if (list.length) first = false; }
+  return h || '<p class="muted" style="margin-top:14px">No cases match these filters.</p>'; }
+function pLearn(parts, q) {
+  if (parts[1] === 'case') return pCase(parts[2]);
+  const tab = q.get('tab') === 'moves' ? 'moves' : 'cases', slots = [...new Set(L.CASES.map(c => c.slot))];
+  const opt = (v, t, cur) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`;
+  app.innerHTML = `<h1 class="page-title">Learn F2L</h1>
+   <div class="tabs" style="margin-top:16px"><button class="${tab === 'cases' ? 'on' : ''}" data-t="cases">Cases</button><button class="${tab === 'moves' ? 'on' : ''}" data-t="moves">Move guide</button></div>
+   ${tab === 'cases' ? `<div class="filters"><input id="lfQ" type="search" placeholder="Search cases" value="${esc(LF.q)}" aria-label="Search cases">
+    <select id="lfD" aria-label="Difficulty">${opt('', 'Any difficulty', LF.diff)}${['Beginner', 'Intermediate', 'Advanced'].map(d => opt(d, d, LF.diff)).join('')}</select>
+    <select id="lfM" aria-label="Mastery">${opt('', 'Any mastery', LF.mastery)}${['Not Started', 'Learning', 'Practicing', 'Mastered'].map(d => opt(d, d, LF.mastery)).join('')}</select>
+    <select id="lfL" aria-label="Level">${opt('', 'Any level', LF.level)}${[1, 2, 3, 4].map(n => opt(String(n), 'Level ' + n + ': ' + L.LEVELS[n - 1].name, LF.level)).join('')}</select>
+    <select id="lfS" aria-label="Target slot">${opt('', 'Any slot', LF.slot)}${slots.map(k => opt(k, SLOT_NAMES[k] + ' slot', LF.slot)).join('')}</select>
+    <select id="lfO" aria-label="Sort">${opt('default', 'Sort: stage order', LF.sort)}${opt('weak', 'Sort: weakest first', LF.sort)}${opt('recent', 'Sort: recently practised', LF.sort)}${opt('moves', 'Sort: fewest moves', LF.sort)}</select></div>` : ''}<div id="learnBody"></div>`;
+  $$('.tabs button').forEach(b => b.onclick = () => go('/learn' + (b.dataset.t === 'moves' ? '?tab=moves' : '')));
+  if (tab === 'moves') return moveGuide($('#learnBody'));
+  const redraw = () => { $('#learnBody').innerHTML = libBody(); };
+  $('#lfQ').oninput = e => { LF.q = e.target.value; redraw(); }; $('#lfD').onchange = e => { LF.diff = e.target.value; redraw(); }; $('#lfM').onchange = e => { LF.mastery = e.target.value; redraw(); };
+  $('#lfL').onchange = e => { LF.level = e.target.value; redraw(); }; $('#lfS').onchange = e => { LF.slot = e.target.value; redraw(); }; $('#lfO').onchange = e => { LF.sort = e.target.value; redraw(); };
+  redraw(); }
+
+// ---------- move guide ----------
+const MOVE_FACES = [['U', 'Up'], ['D', 'Down'], ['R', 'Right'], ['L', 'Left'], ['F', 'Front'], ['B', 'Back'], ['x', 'Rotate x'], ['y', 'Rotate y'], ['z', 'Rotate z']];
+function moveGuide(host) {
+  host.innerHTML = `${notationHTML(true)}<div class="trainer" style="margin-top:12px"><div class="cubepanel"><div id="mgCube"></div><div class="cube-caption" id="mgCap">Tap a move. The layer it turns lights up, then the cube performs it.</div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" id="mgReset">Reset cube</button></div></div>
+   <div><div class="panel"><h3>Moves</h3><div class="pad" id="mgPad"></div></div><div class="panel" id="mgUse"><h3>How the moves are used in the F2L cases</h3><p class="muted">Select a move to see what it does in the real cases.</p></div></div></div>`;
+  const c = L.byId('insert1-right'); const view = mountCube($('#mgCube'), c, E.solved(), { mode: 'full' }); view.decor.slotSlots = new Set(); view.setDecor({ cornerIds: new Set(), edgeIds: new Set(), slot: false }); view.setState(E.solved());
+  $('#mgPad').innerHTML = MOVE_FACES.map(([f, n]) => `<div class="pgroup"><h4>${n} (${f})</h4><div>${[f, f + "'", f + '2'].map(m => `<button data-m="${m}">${nice(m)}</button>`).join('')}</div></div>`).join('');
+  let busy = false;
+  $$('#mgPad button').forEach(b => b.onclick = async () => { if (busy) return; busy = true; const m = b.dataset.m; $('#mgCap').innerHTML = `<b>${nice(m)}</b>: ${esc(L.moveWords(m))}.`;
+    await view.move(m, speedMs()); busy = false; sfx.tick();
+    const uses = []; L.verifiedCases().forEach(cs => cs.alg.forEach((mv, i) => { if (mv === m && uses.length < 4) uses.push([cs, i]); }));
+    $('#mgUse').innerHTML = `<h3>${nice(m)} in the F2L cases</h3>` + (uses.length ? uses.map(([cs, i]) => `<p style="margin-top:10px"><a href="#/learn/case/${cs.id}"><b>${esc(cs.name)}</b></a> <span class="muted small">(step ${i + 1})</span><br>${esc(L.explainMove(cs, cs.alg, i, true).why)}</p>`).join('') : '<p class="muted">This move is not used in the current verified cases.</p>'); });
+  $('#mgReset').onclick = () => { if (!busy) view.setState(E.solved()); }; }
+
+// ---------- trainer (watch + practice for one case) ----------
+function pCase(id) { const c = L.byId(id); if (!c) return go('/learn'); L.markSeen(id);
+  app.innerHTML = `<a class="back" href="#/learn">\u2039 Learn</a><div id="tr"></div>`;
+  mountTrainer($('#tr'), { c, tab: 'watch', mode: 'learn' }); }
+
+const PAD = [['U', 'Up'], ['D', 'Down'], ['R', 'Right'], ['L', 'Left'], ['F', 'Front'], ['B', 'Back']];
+const ROTS = [['x', 'Rotate x'], ['y', 'Rotate y'], ['z', 'Rotate z']];
+const fmtClock = ms => { const s = ms / 1000; return s >= 60 ? Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0') : s.toFixed(1) + 's'; };
+
+// ----- practice preferences: one place, validated, saved the moment they change -----
+const PREF_OPT = { corner: true, edge: true, slot: true, labels: false };
+function prefs() { const s = L.settings(); if (s.view !== 'focus' && s.view !== 'full') s.view = 'focus';
+  if (!s.opt || typeof s.opt !== 'object') s.opt = { ...PREF_OPT }; for (const k in PREF_OPT) if (typeof s.opt[k] !== 'boolean') s.opt[k] = PREF_OPT[k];
+  if (typeof s.front !== 'boolean') s.front = false; if (!'UDRLFB'.includes(s.ref) || String(s.ref).length !== 1) s.ref = 'F';
+  const m = s.cam; if (m && !(Number.isFinite(m.ry) && Number.isFinite(m.rx) && Number.isFinite(m.zoom) && m.zoom > .5 && m.zoom < 2)) s.cam = null; if (m === undefined) s.cam = null; return s; }
+function savePref(k, val) { prefs()[k] = val; L.save(); }
+
+function mountTrainer(host, o) {
+  const c = o.c, mode = o.mode, n0 = () => alg().length;
+  const T = { algIdx: 0, entered: [], hintLog: [], hintsUsed: 0, revealed: false, result: null, step: 0, shown: -1, playing: false, busy: false, tab: o.tab, dead: false,
+    session: String(Date.now()) + Math.random().toString(36).slice(2, 6), t0: performance.now(), timerStart: mode === 'timed' ? performance.now() : null, finalTime: null,
+    compare: false, preview: true, locked: true, gesture: false, showGuide: false, undoRestart: null, note: '', viewMode: prefs().view, front: prefs().front, ref: prefs().ref };
+  const alg = () => c.algs[T.algIdx].moves;
+  const hidden = () => mode !== 'learn' && !T.revealed && !(T.result && T.result.ok);
+  host.innerHTML = `<div id="fsTop"></div><div id="trHead"></div><div class="trainer"><div class="cubepanel"><div class="cwrap"><div id="cubeHost"></div><div class="lg"><span><i class="a"></i>CORNER</span><span><i class="b"></i>EDGE</span><span><i class="c"></i>TARGET SLOT</span></div><div class="cube-caption" id="cap"></div><button class="pipbtn" id="pipGo" aria-label="Back to the cube"></button><button class="pipx" id="pipX" aria-label="Hide mini cube">\u2715</button></div><div class="lockrow" id="lockRow"></div><div class="cpbar">
+    <div class="seg" id="vm"><button data-v="focus">Focus</button><button data-v="full">Full cube</button></div>
+    <details class="viewopt" ${matchMedia('(min-width:981px)').matches ? 'open' : ''}><summary>View options</summary><div class="toggles"><label class="tog"><input type="checkbox" id="tC" checked>Corner</label><label class="tog"><input type="checkbox" id="tE" checked>Edge</label><label class="tog"><input type="checkbox" id="tS" checked>Slot</label><label class="tog"><input type="checkbox" id="tL">Labels</label><button class="btn sm" id="rv">Reset view</button></div></details></div></div>
+    <div id="side"></div><div id="fsTools"></div><div id="fsOv"></div><div id="fsMenu" hidden></div></div>`;
+  const view = mountCube($('#cubeHost'), c, c.start, { mode: T.viewMode });
+  view.thresh.min = L.settings().turnMin || 30;
+  view.setDecor({ ...prefs().opt });
+  view.camCb = () => { if (T._camApply || T.tab !== 'practice' || view.frontMode) return; const same = view.ry === view.home && view.rx === -28 && view.zoom === 1; savePref('cam', same ? null : { ry: +view.ry.toFixed(1), rx: +view.rx.toFixed(1), zoom: +view.zoom.toFixed(2) }); };
+  view.turnCb = m => { if (T.half) { T.half = false; view.halfNext = false; } addTurn(m); };
+  const FNAME = { F: 'front', B: 'back', L: 'left', R: 'right', U: 'upper', D: 'down' };
+  function selectFace(letter) { T.locked = true; T.front = true; T.ref = letter; T.half = false; T.pick = false; syncLock(); renderOv(); toast('Locked to the ' + FNAME[letter] + ' face. Drag its left or right column, or its top or bottom row.'); }
+  view.tapCb = letter => { if (T.gesture || T.tab !== 'practice' || view.camAnim) return; const was = T.front && T.locked && T.ref === letter;
+    if (was) T.front = false; else { T.locked = true; T.front = true; T.ref = letter; }
+    T.half = false; syncLock(); toast(was ? 'Orientation lock off' : 'Locked to the ' + FNAME[letter] + ' face. Drag its left or right column, or its top or bottom row.'); };
+  view.gestureCb = on => { T.gesture = on; syncLock(); };
+  view.msgCb = t => { const m = $('#lockMsg'); if (m) { m.textContent = t; clearTimeout(T._mm); T._mm = setTimeout(syncLock, 2600); } };
+  const LOCK_SVG = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${on ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V8a4 4 0 0 1 7.5-1.5'}"/></svg>`;
+  function camFor() { const key = T.tab === 'practice' ? 'p' : 'c'; if (T._cam === key) return; T._cam = key; const left = c.side === 'left' && key === 'c';
+    T._camApply = true; view.home = left ? 38 : -38; view.setOrient(left ? 'left' : 'right'); view.setState(view.state); view.resetView();
+    const sc = key === 'p' ? prefs().cam : null; if (sc) { view.ry = sc.ry; view.rx = sc.rx; view.zoom = sc.zoom; view.apply(); } T._camApply = false; }
+  function syncLock() { camFor(); const prac = T.tab === 'practice', done = !!(T.result && T.result.ok), locked = prac && T.locked && !done, sc = view.scene;
+    view.turnOn = prac && !done; view.locked = locked; view.frontMode = locked && !!T.front; view.refFace = T.ref;
+    if (view.frontMode) { if (T._ori !== T.ref) { T._ori = T.ref; if (!view.faceVisible(T.ref)) { T._camApply = true; view.orientTo(T.ref).then(() => { T._camApply = false; }); } } } else T._ori = null; view.halfNext = view.frontMode && !!T.half; sc.classList.toggle('fl', view.frontMode); for (const L of 'UDFBLR') view.scene.classList.toggle('rf'+L, !!view.frontMode && view.refFace === L); sc.dataset.ref = 'LOCKED \u00b7 ' + (FNAME[T.ref] || 'front').toUpperCase(); sc.classList.toggle('tm', locked); sc.classList.toggle('cam', !locked);
+    if (prac && prefs().front !== !!T.front) savePref('front', !!T.front); if (prac && prefs().ref !== T.ref) savePref('ref', T.ref);
+    if (prac) return renderTools();
+    const row = $('#lockRow'); if (!row) return; if (!prac) { row.innerHTML = ''; return; }
+    row.innerHTML = `<button class="lockbtn ${T.locked ? 'on' : 'off'}" id="lockBtn" aria-pressed="${T.locked}" ${T.gesture ? 'disabled' : ''}>${LOCK_SVG(T.locked)}<span>${T.locked ? 'View Locked' : 'View Unlocked'}</span></button>
+      <button class="btn" id="resetView">Reset view</button><button class="btn" id="guideBtn">Help</button>
+      <button class="btn ${T.front ? 'on' : ''}" id="frontBtn" aria-pressed="${!!T.front}" ${T.gesture || !T.locked ? 'disabled' : ''}>${T.front ? 'Unlock front' : 'Front Lock'}</button>${T.front ? `<button class="btn ${T.half ? 'on' : ''}" id="halfBtn" aria-pressed="${!!T.half}">${T.half ? 'Half-turn: next drag' : '180\u00b0 turn'}</button>` : ''}
+      <div class="faceq" aria-label="Look at another side"><span>Look at</span>${['L', 'B', 'D'].map(f => `<button class="btn" data-look="${f}" ${T.gesture ? 'disabled' : ''}>${f}</button>`).join('')}</div>
+      <div class="lockmsg ${T.locked ? '' : 'off'}" id="lockMsg">${T.locked ? 'View locked \u2014 drag a face to turn.' : 'View unlocked \u2014 drag to rotate view.'}</div>`;
+    $('#lockBtn').onclick = () => { if (T.gesture) return; T.locked = !T.locked; if (!T.locked) T.half = false; syncLock(); };
+    $('#frontBtn').onclick = () => { if (T.gesture) return; if (T.front) { T.front = false; T.half = false; } else T.front = true; syncLock(); };
+    const hb = $('#halfBtn'); if (hb) hb.onclick = () => { T.half = !T.half; syncLock(); };
+    $('#resetView').onclick = () => { if (!T.gesture) view.resetView(); };
+    $$('[data-look]', row).forEach(b => b.onclick = () => { if (!T.gesture) view.lookAt(b.dataset.look); });
+    $('#guideBtn').onclick = () => { T.showGuide = !T.showGuide; renderSide(); }; }
+  const setMode = v => { T.viewMode = v; savePref('view', v); view.setDecor({ mode: v }); $$('#vm button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); };
+  setMode(T.viewMode);
+  $$('#vm button').forEach(b => b.onclick = () => setMode(b.dataset.v));
+  $('#tC').onchange = e => view.setDecor({ corner: e.target.checked }); $('#tE').onchange = e => view.setDecor({ edge: e.target.checked });
+  $('#tS').onchange = e => view.setDecor({ slot: e.target.checked }); $('#tL').onchange = e => view.setDecor({ labels: e.target.checked });
+  $('#rv').onclick = () => view.resetView();
+  // picture-in-picture: when the cube scrolls out of view on a phone, it shrinks into a corner
+  { const cw = $('.cwrap', host), ph = document.createElement('div'), mq = matchMedia('(max-width:980px)'); let pip = false, hidden = false;
+    cw.parentNode.insertBefore(ph, cw);
+    const io = new IntersectionObserver(([e]) => { if (!mq.matches) { if (pip) setPip(false); return; }
+      if (!pip && !e.isIntersecting && e.boundingClientRect.bottom < innerHeight / 2) setPip(true);
+      else if (pip && e.isIntersecting) setPip(false); }, { rootMargin: '-64px 0px 0px 0px' });
+    const setPip = on => { pip = on; io.disconnect(); if (on) { ph.style.height = cw.offsetHeight + 'px'; cw.classList.add('pip'); cw.classList.toggle('gone', hidden); io.observe(ph); }
+      else { cw.classList.remove('pip', 'gone'); ph.style.height = '0'; hidden = false; io.observe(cw); } };
+    io.observe(cw);
+    // tap = back to the cube; drag = move it to another corner (it snaps)
+    const go2 = $('#pipGo'); let drag = null;
+    go2.addEventListener('pointerdown', e => { const r = cw.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, moved: false }; go2.setPointerCapture(e.pointerId); });
+    go2.addEventListener('pointermove', e => { if (!drag) return; if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 8) drag.moved = true;
+      if (drag.moved) { cw.style.transition = 'none'; cw.style.left = (e.clientX - drag.dx) + 'px'; cw.style.top = (e.clientY - drag.dy) + 'px'; cw.style.right = 'auto'; cw.style.bottom = 'auto'; } });
+    const end = e => { if (!drag) return; const d = drag; drag = null;
+      if (!d.moved) return void window.scrollTo({ top: Math.max(0, ph.getBoundingClientRect().top + scrollY - 70), behavior: 'smooth' });
+      const r = cw.getBoundingClientRect(), left = r.left + r.width / 2 < innerWidth / 2, top = r.top + r.height / 2 < innerHeight / 2;
+      cw.style.transition = ''; cw.style.left = left ? '10px' : 'auto'; cw.style.right = left ? 'auto' : '10px'; cw.style.top = top ? 'calc(var(--hdr,64px) + 8px)' : 'auto'; cw.style.bottom = top ? 'auto' : '10px'; };
+    go2.addEventListener('pointerup', end); go2.addEventListener('pointercancel', end);
+    $('#pipX').onclick = () => { hidden = true; cw.classList.add('gone'); };
+    onLeave(() => io.disconnect()); }
+  let tick = null;
+  const stopTimer = () => { clearInterval(tick); tick = null; };
+  const elapsed = () => T.finalTime != null ? T.finalTime : T.timerStart != null ? performance.now() - T.timerStart : 0;
+  onLeave(() => { T.dead = true; T.playing = false; stopTimer(); });
+  const startTick = () => { if (tick) return; tick = setInterval(() => { const t = $('#timer'); if (t) t.textContent = fmtClock(elapsed()); }, 100); };
+  if (mode === 'timed') startTick();
+
+  // ----- header -----
+  function head() { const s = L.caseStats(c.id);
+    $('#trHead').innerHTML = `${o.reason ? `<p class="reason"><b>Why this case?</b> ${esc(o.reason)}</p>` : ''}
+     <div class="row thead" style="justify-content:space-between;align-items:flex-start"><div><h1 class="page-title">${hidden() ? (mode === 'timed' ? 'Timed challenge' : 'Practice case') : esc(c.name)}</h1>
+     <div class="row">${diffChip(c.difficulty)}${masteryChip(c.id)}<span class="chip x">${c.slot} slot</span>${c.verified ? '<span class="chip ok x">Verified</span>' : '<span class="chip bad">Unverified</span>'}${hidden() ? '' : `<span class="chip x ${c.tag === 'flowchart' ? 'acc' : ''}">${c.tag === 'flowchart' ? 'Flowchart' : 'Standard'}</span>`}</div></div>
+     ${mode === 'timed' ? `<div class="timer" id="timer">${fmtClock(elapsed())}</div>` : ''}</div>`; }
+
+  // ----- cube sync -----
+  const showStart = () => setCube(view, T.preview && T.tab === 'practice' ? E.applySeq(c.start, T.entered) : c.start);
+  let queue = Promise.resolve();
+  const enqueue = fn => { queue = queue.then(() => T.dead ? null : fn()).catch(() => {}); return queue; };
+  const stepMs = () => Math.min(speedMs(), 320);
+  const syncCube = () => enqueue(() => setCube(view, E.applySeq(c.start, T.entered)));
+  function caption(html) { $('#cap').innerHTML = html; }
+  function situationLines() { return L.describeSituation(c).map(t => `<li>${esc(t)}</li>`).join(''); }
+
+  // ----- tabs -----
+  function tabsHTML() { const hasWatch = mode === 'learn' || T.revealed || (T.result && T.result.ok);
+    if (mode !== 'learn' && !hasWatch) return '';
+    return `<div class="tabs">${mode === 'learn' ? `<button data-t="watch" class="${T.tab === 'watch' ? 'on' : ''}">Watch &amp; learn</button>` : ''}<button data-t="practice" class="${T.tab === 'practice' ? 'on' : ''}">Practice</button>${mode !== 'learn' && hasWatch ? `<button data-t="watch" class="${T.tab === 'watch' ? 'on' : ''}">Solution replay</button>` : ''}</div>`; }
+  function algSelect() { if (c.algs.length < 2) return '';
+    return `<label class="small muted" style="display:block;margin:10px 0 4px">Algorithm</label><select id="algSel" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;max-width:100%">
+     ${c.algs.map((a, i) => `<option value="${i}" ${i === T.algIdx ? 'selected' : ''}>${a.ref ? 'Reference' : 'Alternative ' + i} (${a.moves.length} moves)${T.tab === 'watch' || !hidden() ? ': ' + esc(algText(a.moves)) : ''}</option>`).join('')}</select>`; }
+  function switchTab(t) { T.tab = t; if (t === 'practice') { T.locked = true; T.front = prefs().front; } T.playing = false; T.note = ''; queue = Promise.resolve(); if (t === 'watch') { T.step = 0; T.shown = -1; setCube(view, c.start); } else showStart(); renderSide(); }
+
+  // ----- side -----
+  function renderSide() { const fs = isFS(); host.classList.toggle('fs', fs); document.body.classList.toggle('fsp', fs);
+    view.arrows = T.tab === 'watch'; if (T.tab !== 'watch' && !T._ha) view.showArrow(null);
+    if (fs) { renderFS(); syncLock(); fit(); return; }
+    view.root.style.removeProperty('--s'); head();
+    const side = $('#side'); side.innerHTML = tabsHTML() + (T.tab === 'watch' ? watchHTML() : practiceHTML());
+    $$('.tabs button', side).forEach(b => b.onclick = () => switchTab(b.dataset.t));
+    const sel = $('#algSel', side); if (sel) sel.onchange = () => { T.algIdx = +sel.value; T.entered = []; T.hintLog = []; T.hint = null; T.result = null; T.step = 0; T.shown = -1; T.note = ''; T.tab === 'watch' ? setCube(view, c.start) : showStart(); renderSide(); };
+    T.tab === 'watch' ? bindWatch(side) : bindPractice(side); syncLock(); }
+
+  // ----- watch -----
+  function watchHTML() { const a = alg(), done = T.step, len = a.length;
+    return `<div class="panel tight"><div class="stephead"><b>${T.shown < 0 ? 'READY' : 'STEP ' + (T.shown + 1) + ' / ' + len}</b><span class="muted small">${len} moves</span></div>
+      <div class="segbar" role="group" aria-label="Steps">${a.map((m, i) => `<button data-i="${i}" aria-label="Show step ${i + 1}" class="${i <= T.shown ? 'on' : ''} ${i === T.shown ? 'cur' : ''}"></button>`).join('')}</div>
+      <div class="player"><button class="btn sm" id="wP" ${done === 0 ? 'disabled' : ''}>Back</button><button class="btn sm primary grow" id="wPlay">${T.playing ? 'Pause' : done >= len ? 'Replay' : 'Play'}</button>
+       <button class="btn sm" id="wN" ${done >= len ? 'disabled' : ''}>Next</button><button class="btn sm" id="wR">Restart</button>
+       <select id="wS" aria-label="Animation speed">${['slow', 'normal', 'fast'].map(s => `<option value="${s}" ${L.settings().speed === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
+      <div class="explain" id="ex">${explainHTML()}</div>
+      <details class="fold" style="margin-top:10px" ${matchMedia('(min-width:981px)').matches ? 'open' : ''}><summary>Before \u2192 after</summary><div class="ba"><div><small>BEFORE</small><div id="baB"></div></div><div class="go">\u2192</div><div><small>AFTER</small><div id="baA"></div></div></div></details>
+      ${mode === 'learn' ? `<button class="btn primary wide" id="toPractice" style="margin-top:10px">Try this case yourself</button>` : ''}</div>
+     <div class="panel tight"><div class="row" style="justify-content:space-between"><div class="alg">${esc(algText(a))}</div><span class="muted small">${len} moves</span></div>${algSelect()}
+      <ol class="steps">${a.map((m, i) => `<li><button data-i="${i}" class="${i === T.shown ? 'now' : i < T.shown ? 'done' : ''}"><span class="mv">${nice(m)}</span><span class="t">${esc(L.explainMove(c, a, i, T.algIdx === 0).why)}</span></button></li>`).join('')}</ol></div>
+     ${notationHTML(false)}
+     <details class="panel tight fold"><summary>The situation</summary>${c.note && !hidden() ? `<p class="muted small" style="margin-top:8px">${esc(c.note)}</p>` : ''}<ul class="facts">${situationLines()}</ul></details>`; }
+  function explainHTML() { const a = alg(), j = Math.max(T.shown, 0), info = L.stepInfo(c, a, j, T.algIdx === 0);
+    return `${T.shown < 0 ? '<div class="upnext">Starting position. Up next:</div>' : ''}<div class="row" style="align-items:baseline;gap:10px;margin-bottom:6px"><span class="big">${nice(a[j])}</span><b>Move ${j + 1} of ${a.length}</b></div>
+     <div class="abc"><div><h5>What happens</h5><p>${esc(info.what)}</p></div>
+      <div><h5>Where the pieces go</h5><p class="mono"><span class="tc">${esc(info.corner)}</span><br><span class="te">${esc(info.edge)}</span></p></div>
+      <div><h5>Why it matters</h5><p>${esc(info.why)}</p></div></div>`; }
+  function mountMini(sel, st) { const h = $(sel); if (h) mountCube(h, c, st, { mini: true, mode: T.viewMode, from: view }); }
+  function bindWatch(side) { const a = alg(), jump = i => { if (T.busy) return; T.playing = false; T.step = i + 1; T.shown = i; setCube(view, stateAfter(c, a, i + 1)); view.flash(a[i]); renderSide(); };
+    $$('.steps button, .segbar button', side).forEach(b => b.onclick = () => jump(+b.dataset.i));
+    $('#wR').onclick = () => { if (T.busy) return; resetWatch(); renderSide(); };
+    $('#wP').onclick = async () => { if (T.busy || T.step === 0) return; T.playing = false; T.busy = true; view.arrows = false; const i = T.step - 1; await view.move(E.invMove(a[i]), speedMs()); T.step = i; T.shown = i - 1; T.busy = false; renderSide(); };
+    $('#wN').onclick = () => { T.playing = false; stepFwd(); };
+    $('#wPlay').onclick = play;
+    $('#wS').onchange = e => { L.settings().speed = e.target.value; L.save(); };
+    const tp = $('#toPractice'); if (tp) tp.onclick = () => { if (!L.caseUnlocked(c)) return lockedToast(c); T.playing = false; restart(); };
+    const j = Math.max(T.shown, 0); mountMini('#baB', stateAfter(c, a, j)); mountMini('#baA', stateAfter(c, a, j + 1));
+    if (!T.busy && !T.playing && T.step < a.length) view.showArrow(a[T.step]); else if (!T.busy) view.showArrow(null);
+    caption(T.shown < 0 ? 'Start' : `After move <b>${T.step}</b> of ${a.length}`); }
+  function resetWatch() { T.playing = false; T.step = 0; T.shown = -1; setCube(view, c.start); }
+  async function stepFwd() { const a = alg(); if (T.busy || T.step >= a.length || T.dead) return false; T.busy = true; T.shown = T.step; view.arrows = true; const ex = $('#ex'); if (ex) ex.innerHTML = explainHTML();
+    const m = a[T.step]; caption(`Turning <b>${nice(m)}</b>`); await view.move(m, speedMs()); if (T.dead) return false; T.step++; T.busy = false; sfx.tick(); renderSide(); return true; }
+  async function play() { if (T.playing) { T.playing = false; renderSide(); return; } if (T.busy) return; if (T.step >= alg().length) resetWatch();
+    T.playing = true; renderSide(); while (T.playing && !T.dead && T.step < alg().length) { const ok = await stepFwd(); if (!ok) break; await sleep(180); }
+    T.playing = false; if (!T.dead) renderSide(); }
+
+  // ----- practice -----
+  const nBoxes = () => alg().length;
+  function timerBlock() { if (mode === 'timed') return '';
+    if (!L.settings().timer) return '';
+    return T.timerStart == null ? `<button class="btn sm" id="tStart">Start timer</button>` : `<span class="timer" id="timer" style="font-size:22px">${fmtClock(elapsed())}</span>`; }
+  function boxesHTML() { const n = nBoxes(), r = T.result, total = Math.max(n, T.entered.length);
+    return `<div class="seqboxes" aria-label="Your turns">${Array.from({ length: total }, (_, i) => { const m = T.entered[i];
+      let cls = m ? 'sbox fill' : 'sbox'; if (i >= n) cls += ' extra'; if (!m && i === T.entered.length) cls += ' next';
+      if (r && !r.ok && r.fw != null && m && i < alg().length) cls = 'sbox fill ' + (i < r.fw ? 'good' : i === r.fw ? 'badm' : 'after');
+      return `<div class="${cls}"><small>${i + 1}</small>${m ? nice(m) : ''}</div>`; }).join('')}</div>`; }
+  function countsHTML() { const n = nBoxes(), k = T.entered.length; return `<div class="counts"><span>Reference: <b>${n} moves</b></span><span class="${k > n ? 'over' : ''}">Your attempt: <b>${k} move${k === 1 ? '' : 's'}</b></span></div>`; }
+  function hintHTML() { if (!T.hintLog.length) return '';
+    return `<div class="hints">${T.hintLog.slice(-3).map((h, k, arr) => { const idx = T.hintLog.length - arr.length + k + 1;
+      return `<div class="hint-box"><b>Hint ${idx}</b> \u00b7 move ${h.pos + 1}${h.move ? ` <span class="big">${nice(h.move)}</span>` : ''}<br>${esc(h.text)}</div>`; }).join('')}</div>`; }
+  function compareHTML() { const exp = alg(), r = T.result; const L2 = Math.max(exp.length, T.entered.length);
+    const row = (arr, other, lab) => `<div><span class="lab">${lab}</span>${Array.from({ length: L2 }, (_, i) => arr[i] ? `<span class="m ${other[i] === arr[i] ? 'ok' : 'x'}">${nice(arr[i])}</span>` : '').join('')}</div>`;
+    return `<div class="cmp">${row(T.entered, exp, 'Yours')}${row(exp, T.entered, 'Expected')}</div>`; }
+  const rateCtx = () => ({ hints: T.hintsUsed, revealed: T.revealed, failed: L.db().attempts.filter(a => a.session === T.session && !a.success).length });
+  function resultHTML() { const r = T.result; if (!r) return T.note ? `<p class="small" style="margin:10px 0;color:var(--warn)">${esc(T.note)}</p>` : '';
+    const ev = r.ev;
+    if (r.ok) { const eff = ev.merged === ev.ref ? 'Same length as the reference.' : ev.merged < ev.ref ? 'Shorter than the reference.' : `${ev.merged - ev.ref} more move${ev.merged - ev.ref > 1 ? 's' : ''} than the reference.`;
+      return `<div class="result win"><h3>Pair inserted!</h3><p>Moves used: <b>${ev.moves}</b>${ev.merged !== ev.moves ? ` (${ev.merged} after merging repeats)` : ''} \u00b7 Reference: <b>${ev.ref}</b>. ${eff}</p>
+       <p class="small" style="margin-top:6px">${ev.exact ? 'Matches the reference algorithm.' : 'Not the reference sequence, but the cube confirms the pair is inserted and nothing solved was disturbed.'}</p>
+       <p style="margin-top:6px">${r.time != null ? `Time <b>${fmtClock(r.time)}</b>${r.pr ? ' \u2014 <b style="color:var(--ok)">new personal best for this case</b>' : ''}. ` : ''}Hints used: <b>${T.hintsUsed}</b>${T.revealed ? ' (solution was revealed)' : ''}.</p>
+       ${T.compare ? compareHTML() : ''}
+       <p class="small muted" style="margin-top:12px">How confident are you with this case?</p>
+       <div class="rate"><button class="btn" id="rAgain"><b>Not confident</b><small>See again in ${L.intervalLabel(L.nextDue(c.id, 'again').ms)}</small></button><button class="btn primary" id="rGood"><b>Mastered</b><small>See again in ${L.intervalLabel(L.nextDue(c.id, 'mastered', rateCtx()).ms)}</small></button></div>${L.nextDue(c.id, 'mastered', rateCtx()).short ? `<p class="small muted" style="margin-top:6px">${L.nextDue(c.id, 'mastered', rateCtx()).short}.</p>` : ''}
+       <div class="row" style="margin-top:10px"><button class="btn sm ghost" id="rNext">${mode === 'learn' ? 'Practice again' : 'Skip rating'}</button><button class="btn sm" id="rReplay">Replay reference solution</button><button class="btn sm" id="rMine">Replay my moves</button><button class="btn sm" id="rCmp">${T.compare ? 'Hide comparison' : 'Compare my attempt'}</button></div></div>`; }
+    return `<div class="result lose"><h3>Not solved yet.</h3><ul class="diag">${ev.diag.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+       <p class="muted small" style="margin-top:8px">Your cube stays exactly as you left it. ${ev.firstWrong != null && ev.firstWrong < alg().length ? `Your turns first differ from the reference at move ${ev.firstWrong + 1}.` : ''}</p>${T.compare ? compareHTML() : ''}
+       <div class="row" style="margin-top:12px"><button class="btn primary" id="rRetry">Keep going</button><button class="btn" id="rRestart">Restart case</button><button class="btn" id="rReveal2">Replay correct solution</button><button class="btn" id="rCmp">${T.compare ? 'Hide comparison' : 'Compare my attempt'}</button></div></div>`; }
+  function padHTML(done) { const g = list => list.map(([f, nm]) => `<div class="pgroup"><h4>${nm}</h4><div>${[f, f + "'", f + '2'].map(m => `<button data-m="${m}" ${done ? 'disabled' : ''}>${nice(m)}</button>`).join('')}</div></div>`).join('');
+    return `<div class="pad" aria-label="Move buttons">${g(PAD)}</div><details class="fold" style="margin-top:8px" ${T.entered.some(m => 'xyz'.includes(m[0])) ? 'open' : ''}><summary>Cube rotations (x y z)</summary><div class="pad">${g(ROTS)}</div></details>`; }
+  function guideHTML() { if (L.settings().guideSeen && !T.showGuide) return '';
+    return `<div class="guide"><b>Turning the cube</b><ol><li><b>Lock View</b> to turn individual faces.</li><li><b>Drag a face</b> to turn it. Let go to snap.</li><li><b>Unlock View</b> to look at the other sides.</li></ol><button class="btn sm primary" id="guideOk">Got it</button></div>`; }
+  function practiceHTML() { const done = T.result && T.result.ok, k = T.entered.length;
+    return `<div class="panel tight">${guideHTML()}<div class="row" style="justify-content:space-between;min-height:28px">${countsHTML()}${timerBlock()}</div>
+      ${boxesHTML()}
+      <div class="actions"><button class="btn sm" id="bUndo" ${k && !done ? '' : 'disabled'}>Undo</button><button class="btn sm" id="bRedo" ${T.redo && T.redo.length && !done ? '' : 'disabled'}>Redo</button><button class="btn sm" id="bRestart" ${done ? 'disabled' : ''}>Restart case</button>
+        ${L.settings().hints ? `<button class="btn sm" id="bHint" ${done ? 'disabled' : ''}>Hint ${T.hintsUsed ? '(' + T.hintsUsed + ')' : ''}</button>` : ''}<button class="btn sm primary grow" id="bSubmit" ${done ? 'disabled' : ''}>Submit</button></div>
+      ${T.undoRestart ? `<div class="undobar"><span>Case restarted.</span><button class="btn sm" id="bUndoRestart">Undo restart</button></div>` : ''}
+      ${hintHTML()}${T.result ? resultHTML() : (T.note ? resultHTML() : '')}
+      <details class="fold" style="margin-top:10px"><summary>Alternative input: use notation buttons</summary>${padHTML(done)}</details>
+      <details class="fold" style="margin-top:8px"><summary>More</summary><div class="row" style="margin-top:10px">${algSelect()}${L.settings().hints && !done && !T.revealed ? '<button class="btn sm ghost" id="bReveal">Reveal full solution</button>' : ''}${o.onNext && !done ? '<button class="btn sm ghost" id="bSkip">Skip case</button>' : ''}</div><ul class="facts">${situationLines()}</ul>${notationHTML(false)}</details></div>`; }
+  function afterPush() { T.hintHidden = T.hintLog.length; T.redo = []; T.result = null; T.note = ''; T.undoRestart = null; sfx.tick(); renderSide(); }
+  function pushOrCancel(m) { const last = T.entered[T.entered.length - 1];
+    if (last && E.invMove(last) === m) { T.entered.pop(); T.cancelled = last + ' ' + m; toast(last + ' then ' + m + ' cancel out \u2014 removed from your moves.'); } else T.entered.push(m); }
+  function addTurn(m) { pushOrCancel(m); afterPush(); autoCheck(); }
+  function addMove(m) { pushOrCancel(m); afterPush(); enqueue(async () => { await view.move(m, stepMs()); autoCheck(); }); }
+  function redoTurn() { if (!T.redo || !T.redo.length) return; const m = T.redo.pop(); T.entered.push(m); T.result = null; T.note = ''; enqueue(async () => { await view.move(m, stepMs()); autoCheck(); }); renderSide(); }
+  function undoTurn() { if (!T.entered.length) return; const m = T.entered.pop(); (T.redo = T.redo || []).push(m); T.result = null; T.note = ''; T.undoRestart = null; enqueue(async () => { await view.move(E.invMove(m), stepMs()); autoCheck(); }); renderSide(); }
+  function restartCase() { recordMiss(); const back = { entered: T.entered.slice(), hintLog: T.hintLog.slice(), hint: T.hint };
+    T.entered = []; T.redo = []; T.hintLog = []; T.hint = null; T.result = null; T.note = ''; T.compare = false; T.undoRestart = back.entered.length ? back : null; enqueue(() => setCube(view, c.start)); renderSide(); }
+  function bindPractice(side) {
+    caption(T.entered.length ? `After your move <b>${T.entered.length}</b>: <b>${nice(T.entered[T.entered.length - 1])}</b>` : 'Starting position');
+    $$('.pad button', side).forEach(b => b.onclick = () => addMove(b.dataset.m));
+    $('#bUndo').onclick = undoTurn; $('#bRedo').onclick = redoTurn; $('#bRestart').onclick = restartCase;
+    const bu = $('#bUndoRestart'); if (bu) bu.onclick = () => { const b = T.undoRestart; T.entered = b.entered; T.hintLog = b.hintLog; T.hint = b.hint; T.undoRestart = null; enqueue(() => setCube(view, E.applySeq(c.start, T.entered))); renderSide(); };
+    const go = $('#guideOk'); if (go) go.onclick = () => { L.settings().guideSeen = true; L.save(); T.showGuide = false; renderSide(); };
+    const bh = $('#bHint'); if (bh) bh.onclick = hint;
+    $('#bSubmit').onclick = submit;
+    const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
+    const rv = $('#bReveal'); if (rv) rv.onclick = reveal;
+    const sk = $('#bSkip'); if (sk) sk.onclick = () => o.onNext();
+    const rr = $('#rRetry'); if (rr) rr.onclick = () => { T.result = null; renderSide(); };
+    const rs = $('#rRestart'); if (rs) rs.onclick = restartCase;
+    const rc = $('#rCmp'); if (rc) rc.onclick = () => { T.compare = !T.compare; renderSide(); };
+    const r2 = $('#rReveal2'); if (r2) r2.onclick = reveal;
+    const rm = $('#rMine'); if (rm) rm.onclick = replayMine;
+    const rp = $('#rReplay'); if (rp) rp.onclick = () => { switchTab('watch'); play(); };
+    const rate = r => { const card = L.rateCard(c.id, r, rateCtx()); toast(r === 'mastered' ? 'Mastered. Back in ' + L.intervalLabel(card.due - Date.now()) : 'Noted. This one comes back in ' + L.intervalLabel(card.due - Date.now())); if (o.onNext) o.onNext(); else restart(); };
+    const ra = $('#rAgain'); if (ra) ra.onclick = () => rate('again'); const rg = $('#rGood'); if (rg) rg.onclick = () => rate('mastered');
+    const rn = $('#rNext'); if (rn) rn.onclick = () => { if (o.onNext) o.onNext(); else restart(); }; }
+  function hint() { const n = nBoxes(); let pos, stage;
+    if (T.hint && T.hint.pos >= T.entered.length) { if (T.hint.stage < 3) { pos = T.hint.pos; stage = T.hint.stage + 1; } else { pos = T.hint.pos + 1; stage = 1; } } else { pos = T.entered.length; stage = 1; }
+    if (pos >= n) { T.note = 'You have seen every move of the reference algorithm.'; return renderSide(); }
+    const m = alg()[pos], tx = L.hintTexts(c, alg(), pos, T.algIdx === 0);
+    T.hint = { pos, stage }; T.hintsUsed++; T.hintLog.push({ pos, stage, text: tx[stage - 1], move: stage >= 2 ? m : null });
+    if (stage === 1) view.pulse(3600); else { view.arrows = true; view.flash(m, 3600); view.showArrow(m); clearTimeout(T._ha); T._ha = setTimeout(() => { T._ha = null; view.showArrow(null); view.arrows = false; }, 3600); }
+    T.note = ''; renderSide(); }
+  function reveal() { recordMiss(); T.revealed = true; T.hintsUsed = Math.max(T.hintsUsed, 0); T.tab = 'watch'; T.step = 0; T.shown = -1; setCube(view, c.start); renderSide(); play(); }
+  async function replayMine() { if (T.busy) return; T.busy = true; setCube(view, c.start); await sleep(250); for (const m of T.entered) { if (T.dead) return; await view.move(m, speedMs()); await sleep(120); }
+    T.busy = false; caption(E.isGoal(view.state) ? 'Your moves end with the pair solved.' : 'This is where your moves leave the cube.'); }
+  function restart() { T.entered = []; T.hintLog = []; T.hint = null; T.hintsUsed = 0; T.result = null; T.revealed = false; T.compare = false; T.finalTime = null; T.session = String(Date.now()) + Math.random().toString(36).slice(2, 5);
+    T.timerStart = mode === 'timed' ? performance.now() : null; if (mode === 'timed') startTick(); T.tab = 'practice'; showStart(); renderSide(); }
+  function submit() { if (!T.entered.length) { T.note = 'Turn the cube first, then press Submit.'; return renderSide(); }
+    const exp = alg(), ev = L.evaluate(c, T.entered), ok = ev.ok;
+    const time = T.timerStart != null ? Math.round(performance.now() - T.timerStart) : null, before = L.caseStats(c.id).bestTime;
+    L.addAttempt({ caseId: c.id, ts: Date.now(), mode, timed: mode === 'timed', success: ok, submitted: T.entered.slice(), expected: exp.slice(), firstWrong: ok ? null : ev.firstWrong, time, hints: T.hintsUsed, revealed: T.revealed,
+      session: T.session, algName: c.algs[T.algIdx].name, actual: T.entered.length, ref: exp.length, exact: ev.exact, final: ev.final, diag: ev.diag });
+    T.result = { ok, alt: ev.alt, fw: ev.firstWrong, time, pr: ok && time != null && (before == null || time < before), ev };
+    if (ok) { L.db().attempts.forEach(a => { if (a.session === T.session) a.eventually = true; }); L.save(); T.finalTime = time; stopTimer(); sfx.ok(); } else sfx.bad();
+    renderSide(); }
+
+
+  // ----- full-screen practice -----
+  const isFS = () => T.tab === 'practice';
+  const IC = { undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>', rev: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+    hint: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    front: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 16V8h6M9 12h4"/>' };
+  const ico = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  function fit() { const h = $('#cubeHost'); if (!h || !isFS()) return; const r = h.getBoundingClientRect(); if (!r.width || !r.height) return;
+    view.root.style.setProperty('--s', Math.max(26, Math.min(r.width / 4.9, r.height / 6.6)).toFixed(1) + 'px'); }
+  { const ro = new ResizeObserver(() => fit()); ro.observe(host); window.addEventListener('resize', fit); onLeave(() => { ro.disconnect(); window.removeEventListener('resize', fit); host.classList.remove('fs'); document.body.classList.remove('fsp'); }); }
+  const refShown = () => !hidden() || !!T.showRef;
+  function recordMiss() { if (!T.entered.length || (T.result && T.result.ok) || T._miss === T.entered.join(' ')) return; T._miss = T.entered.join(' ');
+    const exp = alg(), ev = L.evaluate(c, T.entered), time = T.timerStart != null ? Math.round(performance.now() - T.timerStart) : null;
+    L.addAttempt({ caseId: c.id, ts: Date.now(), mode, timed: mode === 'timed', success: false, submitted: T.entered.slice(), expected: exp.slice(), firstWrong: ev.firstWrong, time, hints: T.hintsUsed, revealed: T.revealed,
+      session: T.session, algName: c.algs[T.algIdx].name, actual: T.entered.length, ref: exp.length, exact: false, final: ev.final, diag: ev.diag }); }
+  onLeave(() => { try { recordMiss(); } catch (e) { /* ignore */ } });
+  function autoCheck() { if (T.dead || T.tab !== 'practice' || (T.result && T.result.ok) || !T.entered.length) return; if (L.evaluate(c, T.entered).ok) submit(); }
+  function renderTop() { const a = alg(), k = T.entered.length, show = refShown(), hinted = {}; T.hintLog.forEach(h => { if (h.move) hinted[h.pos] = h.move; });
+    const ref = a.map((m, i) => { const t = show ? m : hinted[i] || ''; return `<div class="sbox ${t ? 'fill' : ''} ${i === k ? 'next' : ''}"><small>${i + 1}</small>${t ? nice(t) : '\u00b7'}</div>`; }).join('');
+    const you = T.entered.map((m, i) => `<div class="sbox fill ${i === k - 1 ? 'cur' : ''} ${i >= a.length ? 'extra' : ''}"><small>${i + 1}</small>${nice(m)}</div>`).join('') + (T.result && T.result.ok ? '' : `<div class="sbox next"><small>${k + 1}</small></div>`);
+    const tm = timerBlock();
+    $('#fsTop').innerHTML = `<div class="fsrow"><button class="fsback" id="fsBack" aria-label="Back" title="Back">\u2039</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
+      <div class="fsrow"><span class="lab you">YOU</span><div class="fsb" id="youB">${you}</div><span class="cnt ${k > a.length ? 'over' : ''}">${k}/${a.length}</span></div>`;
+    $('#fsBack').onclick = () => history.back();
+    const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
+    const yb = $('#youB'); if (yb) yb.scrollLeft = yb.scrollWidth; }
+  function renderTools() { const done = !!(T.result && T.result.ok), k = T.entered.length;
+    const b = (id, p, lab, on, dis) => `<button class="tb ${on ? 'on' : ''}" id="${id}" title="${lab}" aria-label="${lab}" ${on !== undefined && id.match(/Lock|Front/) ? `aria-pressed="${!!on}"` : ''} ${dis ? 'disabled' : ''}>${ico(p)}<span>${lab}</span></button>`;
+    $('#fsTools').innerHTML = b('tUndo', IC.undo, 'Undo', false, !k || done) + b('tRedo', IC.redo, 'Redo', false, !(T.redo && T.redo.length) || done) + b('tRevert', IC.rev, 'Revert', false, done)
+      + (L.settings().hints ? b('tHint', IC.hint, 'Hint' + (T.hintsUsed ? ' ' + T.hintsUsed : ''), false, done) : '')
+      + b('tLock', LOCK_SVG(T.locked).replace(/^<svg[^>]*>|<\/svg>$/g, ''), T.locked ? 'Locked' : 'Unlocked', T.locked, T.gesture)
+      + b('tFront', IC.front, T.front && T.locked ? 'Unlock' : 'Orient', !!T.front && T.locked, T.gesture) + b('tMore', IC.more, 'More', !!T.menu, false);
+    $('#tUndo').onclick = undoTurn; $('#tRedo').onclick = redoTurn; $('#tRevert').onclick = restartCase;
+    const th = $('#tHint'); if (th) th.onclick = hint;
+    $('#tLock').onclick = () => { if (T.gesture) return; T.locked = !T.locked; if (!T.locked) T.half = false; syncLock(); };
+    $('#tFront').onclick = () => { if (T.gesture) return; if (T.front && T.locked) { T.front = false; T.half = false; T.locked = false; T.pick = false; syncLock(); renderOv(); } else { T.pick = !T.pick; renderOv(); } };
+    $('#tMore').onclick = () => { T.menu = !T.menu; renderMenu(); renderTools(); }; }
+  const rate = r => { const card = L.rateCard(c.id, r, rateCtx()); toast(r === 'mastered' ? 'Mastered. Back in ' + L.intervalLabel(card.due - Date.now()) : 'Noted. This one comes back in ' + L.intervalLabel(card.due - Date.now())); if (o.onNext) o.onNext(); else restart(); };
+  function renderOv() { const r = T.result, parts = [];
+    if (r && r.ok) { const ev = r.ev, nm = L.nextDue(c.id, 'mastered', rateCtx());
+      parts.push(`<div class="ov win"><div class="wt"><b>\u2713 Pair inserted</b><span>${ev.moves} move${ev.moves === 1 ? '' : 's'} \u00b7 ref ${ev.ref}${r.time != null ? ' \u00b7 ' + fmtClock(r.time) : ''}${ev.exact ? '' : ' \u00b7 own solution'}${T.hintsUsed ? ' \u00b7 ' + T.hintsUsed + ' hint' + (T.hintsUsed > 1 ? 's' : '') : ''}</span></div>
+        <div class="r2"><button class="btn" id="rAgain"><b>Not confident</b><small>${L.intervalLabel(L.nextDue(c.id, 'again').ms)}</small></button><button class="btn primary" id="rGood"><b>Mastered</b><small>${L.intervalLabel(nm.ms)}</small></button></div>
+        <div class="r3"><button class="btn sm ghost" id="rWatch">Watch solution</button><button class="btn sm ghost" id="rAgain2">Retry case</button><button class="btn sm ghost" id="rNext">${o.onNext ? 'Skip rating' : 'Done'}</button></div></div>`); }
+    else {
+      if (T.pick) parts.push(`<div class="ov pick"><b>Lock which face to the front?</b><div class="chips">${[...'UDFBLR'].map(f => `<button class="chip6 ${T.front && T.locked && T.ref === f ? 'cur' : ''}" data-f="${f}" style="--cc:var(--c${E.colorOfId(E.slotAt(E.FACE_NORMALS[E.FACE_LETTERS.indexOf(f)], E.FACE_NORMALS[E.FACE_LETTERS.indexOf(f)]))})"><b>${f}</b><small>${FNAME[f]}</small></button>`).join('')}</div><span class="small muted">You can also tap a centre sticker.</span></div>`);
+      if (!L.settings().guideSeen || T.showGuide) parts.push(`<div class="ov guide"><b>Turning the cube</b><ol><li><b>Drag a face</b> to turn it. Let go to snap.</li><li><b>Orient</b>: pick any of the six faces (or tap its centre sticker) to lock it to the front, then drag its columns and rows.</li><li><b>Unlock</b> lets you rotate the cube and pick another centre.</li></ol><button class="btn sm primary" id="guideOk">Got it</button></div>`);
+      if (T.undoRestart) parts.push(`<div class="ov row1"><span>Case reverted</span><button class="btn sm" id="ovUndoR">Undo revert</button></div>`);
+      const hs = T.hintLog.length > (T.hintHidden || 0) ? T.hintLog[T.hintLog.length - 1] : null;
+      if (hs) parts.push(`<div class="ov hintc"><div><b>Hint ${T.hintLog.length}</b> \u00b7 move ${hs.pos + 1}${hs.move ? ` <span class="big">${nice(hs.move)}</span>` : ''}<br>${esc(hs.text)}</div><button class="x" id="hintX" aria-label="Dismiss hint">\u2715</button></div>`);
+      if (T.note) parts.push(`<div class="ov row1"><span>${esc(T.note)}</span><button class="x" id="noteX" aria-label="Dismiss">\u2715</button></div>`); }
+    $('#fsOv').innerHTML = parts.join('');
+    const g = id => $(id, $('#fsOv')), on = (id, fn) => { const e = g(id); if (e) e.onclick = fn; };
+    $$('.chip6', $('#fsOv')).forEach(b => b.onclick = () => selectFace(b.dataset.f));
+    on('#rAgain', () => rate('again')); on('#rGood', () => rate('mastered')); on('#rWatch', () => { switchTab('watch'); play(); }); on('#rAgain2', () => restart()); on('#rNext', () => { if (o.onNext) o.onNext(); else history.back(); });
+    on('#guideOk', () => { L.settings().guideSeen = true; L.save(); T.showGuide = false; renderSide(); });
+    on('#ovUndoR', () => { const b = T.undoRestart; T.entered = b.entered; T.hintLog = b.hintLog; T.hint = b.hint; T.undoRestart = null; enqueue(() => setCube(view, E.applySeq(c.start, T.entered))); renderSide(); });
+    on('#hintX', () => { T.hintHidden = T.hintLog.length; renderOv(); }); on('#noteX', () => { T.note = ''; renderOv(); }); }
+  T.opt = { ...prefs().opt };
+  function renderMenu() { const m = $('#fsMenu'); if (!T.menu) { m.hidden = true; m.innerHTML = ''; return; } m.hidden = false; const done = !!(T.result && T.result.ok);
+    const ck = (k, t) => `<label class="tog"><input type="checkbox" data-o="${k}" ${T.opt[k] ? 'checked' : ''}>${t}</label>`;
+    m.innerHTML = `<div class="mh"><b>More</b><button class="x" id="mX" aria-label="Close">\u2715</button></div>
+      <div class="mrow"><div class="seg" id="vm2"><button data-v="focus" class="${T.viewMode === 'focus' ? 'on' : ''}">Focus</button><button data-v="full" class="${T.viewMode === 'full' ? 'on' : ''}">Full cube</button></div></div>
+      <div class="mrow tg">${ck('corner', 'Corner')}${ck('edge', 'Edge')}${ck('slot', 'Slot')}${ck('labels', 'Labels')}</div>
+      <div class="mrow"><span class="ml">Look at</span>${['L', 'B', 'D'].map(f => `<button class="btn sm" data-look="${f}">${f}</button>`).join('')}<button class="btn sm" id="mReset">Reset view</button></div>
+      ${T.front ? `<div class="mrow"><button class="btn sm ${T.half ? 'on' : ''}" id="mHalf">${T.half ? 'Half-turn: next drag' : '180\u00b0 turn (next drag)'}</button></div>` : ''}
+      <div class="mrow"><label class="tog"><input type="checkbox" id="mRef" ${refShown() ? 'checked' : ''} ${!hidden() ? 'disabled' : ''}>Show reference moves</label></div>
+      ${algSelect()}
+      <details id="padD" ${T.padOpen ? 'open' : ''} style="margin-top:8px"><summary>Alternative input: notation buttons</summary>${padHTML(done)}</details>
+      <div class="mrow" style="margin-top:8px"><button class="btn sm" id="mHelp">Gesture help</button>${L.settings().hints && !done && !T.revealed ? '<button class="btn sm" id="mReveal">Reveal solution</button>' : ''}${o.onNext && !done ? '<button class="btn sm" id="mSkip">Skip case</button>' : ''}</div>${notationHTML(false)}`;
+    const q = (id, fn) => { const e = $(id, m); if (e) e.onclick = fn; };
+    q('#mX', () => { T.menu = false; renderMenu(); renderTools(); });
+    $$('#vm2 button', m).forEach(b => b.onclick = () => { setMode(b.dataset.v); renderMenu(); });
+    $$('[data-o]', m).forEach(i => i.onchange = () => { T.opt[i.dataset.o] = i.checked; savePref('opt', { ...T.opt }); view.setDecor({ [i.dataset.o]: i.checked }); });
+    $$('[data-look]', m).forEach(b => { b.disabled = !!(T.front && T.locked); b.onclick = () => { if (!T.gesture && !(T.front && T.locked)) view.lookAt(b.dataset.look); }; });
+    q('#mReset', () => { if (T.gesture) return; if (T.front) { T.ref = 'F'; syncLock(); } view.resetView(); });
+    q('#mHalf', () => { T.half = !T.half; syncLock(); renderMenu(); });
+    const mr = $('#mRef', m); if (mr) mr.onchange = () => { T.showRef = mr.checked; renderTop(); renderMenu(); };
+    const sel = $('#algSel', m); if (sel) sel.onchange = () => { T.algIdx = +sel.value; recordMiss(); T.entered = []; T.redo = []; T.hintLog = []; T.hint = null; T.result = null; T.note = ''; showStart(); renderSide(); };
+    $$('.pad button', m).forEach(b => b.onclick = () => addMove(b.dataset.m));
+    const pd = $('#padD', m); if (pd) pd.ontoggle = () => { T.padOpen = pd.open; };
+    q('#mHelp', () => { T.showGuide = true; T.menu = false; renderSide(); });
+    q('#mReveal', () => { T.menu = false; reveal(); });
+    q('#mSkip', () => { recordMiss(); o.onNext(); }); }
+  function renderFS() { renderTop(); renderOv(); renderMenu(); }
+
+  // initial render
+  if (T.tab === 'watch') { setCube(view, c.start); } else showStart();
+  renderSide(); return T; }
+
+// ---------- practice ----------
+const pf = { cat: 'all', type: 'random', level: '1' };
+function poolCases() { const st = L.settings(); let p = L.unlockedCases();
+  if (pf.type === 'level') return p.filter(c => pf.level === '5' ? c.core : String(Math.min(4, c.level)) === pf.level && L.levelUnlocked(+pf.level));
+  if (pf.type === 'mixed') return p;
+  return p.filter(c => (st.difficulty === 'All' || c.difficulty === st.difficulty) && (pf.cat === 'all' || c.category === pf.cat)); }
+let lastRandom = null;
+function pickRandom() { let p = poolCases(); if (!p.length) return null; if (p.length > 1) p = p.filter(c => c.id !== lastRandom);
+  if (pf.type === 'mixed') { const lv = [...new Set(p.map(c => Math.min(4, c.level || 1)))], k = lv[rand(lv.length)]; p = p.filter(c => Math.min(4, c.level || 1) === k); }   // every unlocked level gets an equal turn
+  const c = p[rand(p.length)]; lastRandom = c.id; return c; }
+function startRandom() { const c = pickRandom(); if (!c) return toast('No cases match these filters yet.'); go(`/practice/run?case=${c.id}&mode=random`); }
+function pPractice(parts, q) {
+  if (parts[1] === 'run') return runPractice(q);
+  const st = L.settings(), n = poolCases().length;
+  const unl = [1, 2, 3, 4, 5].filter(n => L.levelUnlocked(n));
+  if (!unl.includes(+pf.level)) pf.level = '1';
+  app.innerHTML = `<h1 class="page-title">Practice</h1>
+  <div class="panel" style="margin-top:18px"><div class="form">
+   <div class="f"><span style="font-weight:600">Practice type</span><div class="seg catseg" id="fType">${[['random', 'Random'], ['level', 'Level'], ['mixed', 'Mixed']].map(([k, t]) => `<button data-k="${k}" class="${pf.type === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="muted small" id="typeName"></span></div>
+   <label class="f" id="lvRow">Level<select id="fLevel">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${String(n) === pf.level ? 'selected' : ''} ${L.levelUnlocked(n) ? '' : 'disabled'}>Level ${n}: ${L.LEVELS[n - 1].name}${L.levelUnlocked(n) ? '' : ' (locked)'}</option>`).join('')}</select></label>
+   <div id="filtRow"><label class="f">Difficulty<select id="fDiff">${['All', 'Beginner', 'Intermediate', 'Advanced'].map(d => `<option value="${d}" ${st.difficulty === d ? 'selected' : ''}>${d === 'All' ? 'All Cases' : d}</option>`).join('')}</select></label>
+   <div class="f"><span style="font-weight:600">Category</span><div class="seg catseg" id="fCat">${[['all', 'All'], ['A', 'A'], ['B', 'B'], ['C', 'C']].map(([k, t]) => `<button data-k="${k}" class="${pf.cat === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="muted small" id="catName">${pf.cat === 'all' ? 'All three stages' : L.CATEGORIES[pf.cat]}</span></div></div>
+   <p class="muted" id="fCount">${n} verified case${n === 1 ? '' : 's'} match.</p>
+   <div class="row"><button class="btn primary" id="goRand" ${n ? '' : 'disabled'}>Start random practice</button><button class="btn" id="goSmart">Smart Practice</button>${L.dueCases().length ? `<button class="btn" id="goDue">Review due (${L.dueCases().length})</button>` : ''}<a class="btn" href="#/timed">Timed challenge</a></div></div></div>
+  <p class="muted small" style="margin-top:14px">Only verified cases from levels you have unlocked are used here.</p>`;
+  const TYPE_TXT = { random: 'Random cases from every unlocked level.', level: 'Only cases from the level you pick.', mixed: 'Every unlocked level gets an equal turn, so older levels keep coming back.' };
+  const upd = () => { const k = poolCases().length; $('#fCount').textContent = `${k} verified case${k === 1 ? '' : 's'} match.`; $('#goRand').disabled = !k; $('#typeName').textContent = TYPE_TXT[pf.type]; $('#lvRow').style.display = pf.type === 'level' ? '' : 'none'; $('#filtRow').style.display = pf.type === 'random' ? '' : 'none'; };
+  $$('#fType button').forEach(b => b.onclick = () => { pf.type = b.dataset.k; $$('#fType button').forEach(x => x.classList.toggle('on', x === b)); upd(); }); $('#fLevel').onchange = e => { pf.level = e.target.value; upd(); }; upd();
+  $('#fDiff').onchange = e => { L.settings().difficulty = e.target.value; L.save(); upd(); }; $$('#fCat button').forEach(b => b.onclick = () => { pf.cat = b.dataset.k; $$('#fCat button').forEach(x => x.classList.toggle('on', x === b)); $('#catName').textContent = pf.cat === 'all' ? 'All three stages' : L.CATEGORIES[pf.cat]; upd(); });
+  const dueBtn = $('#goDue'); if (dueBtn) dueBtn.onclick = () => { const d = L.dueCases(); if (d.length) go(`/practice/run?case=${d[rand(d.length)].id}&mode=due`); };
+  $('#goRand').onclick = startRandom; $('#goSmart').onclick = startSmart; }
+function runPractice(q) { const c = L.byId(q.get('case')), mode = q.get('mode') || 'random'; if (!c || !c.verified) return go('/practice'); if (!L.caseUnlocked(c)) { lockedToast(c); return go('/levels'); }
+  app.innerHTML = `<a class="back" href="#/practice">\u2039 Practice</a><div id="tr"></div>`;
+  mountTrainer($('#tr'), { c, tab: 'practice', mode: 'practice', reason: mode === 'smart' ? nextReason : mode === 'due' ? 'This case is due for review from your own rating.' : mode === 'retry' ? 'You chose to retry this case from your mistakes.' : '',
+    onNext: () => mode === 'smart' ? startSmart() : mode === 'retry' ? go('/review') : mode === 'due' ? (L.dueCases().length ? go(`/practice/run?case=${L.dueCases()[0].id}&mode=due`) : go('/practice')) : startRandom() }); }
+
+// ---------- timed ----------
+let timedAll = false;
+function timedPool() { const v = L.unlockedCases(); return timedAll ? v : v.filter(c => L.caseStats(c.id).successes >= 1); }
+function startTimed() { const p = timedPool(); if (!p.length) return; const q = p.length > 1 ? p.filter(c => c.id !== lastRandom) : p; const c = q[rand(q.length)]; lastRandom = c.id; go(`/timed/run?case=${c.id}`); }
+function pTimed(parts, q) {
+  if (parts[1] === 'run') { const c = L.byId(q.get('case')); if (!c) return go('/timed'); if (!L.caseUnlocked(c)) { lockedToast(c); return go('/levels'); }
+    app.innerHTML = `<a class="back" href="#/timed">\u2039 Timed challenge</a><div id="tr"></div>`;
+    return void mountTrainer($('#tr'), { c, tab: 'practice', mode: 'timed', onNext: startTimed }); }
+  const at = L.db().attempts.filter(a => a.timed), ok = at.filter(a => a.success && a.time != null), times = ok.map(a => a.time), best = times.length ? Math.min(...times) : null;
+  const avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length : null, pool = timedPool();
+  app.innerHTML = `<h1 class="page-title">Timed Challenge</h1><p class="sub">Take your time first. Timed runs are for cases you already know: the clock starts when the case appears and stops when you submit a correct sequence.</p>
+  <div class="stat-row"><div class="stat"><b>${fmt(best)}</b><span>Personal record</span></div><div class="stat"><b>${fmt(avg)}</b><span>Average time</span></div><div class="stat"><b>${at.length}</b><span>Timed attempts</span></div><div class="stat"><b>${pct(at.length ? ok.length / at.length : null)}</b><span>Accuracy under time</span></div></div>
+  <div class="panel"><div class="row"><button class="btn primary" id="tGo" ${pool.length ? '' : 'disabled'}>Start timed challenge</button>
+   <label class="tog"><input type="checkbox" id="tAll" ${timedAll ? 'checked' : ''}>Include cases I have not solved yet</label></div>
+   <p class="muted small" style="margin-top:10px">${pool.length ? `${pool.length} case${pool.length > 1 ? 's' : ''} available.` : 'No familiar cases yet. Solve a case in Practice first, or include all cases.'}</p></div>
+  <div class="panel"><h3>Recent timed attempts</h3>${at.length ? `<div class="tablewrap"><table><tr><th>When</th><th>Case</th><th>Result</th><th>Time</th><th>vs record</th></tr>${at.slice(-8).reverse().map(a => { const cs = L.byId(a.caseId);
+     return `<tr><td>${new Date(a.ts).toLocaleString()}</td><td>${esc(cs ? cs.name : a.caseId)}</td><td>${a.success ? 'Solved' : 'Missed'}</td><td>${a.success ? fmt(a.time) : '–'}</td><td>${a.success && best != null ? (a.time === best ? 'Record' : '+' + ((a.time - best) / 1000).toFixed(1) + 's') : '–'}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">No timed attempts yet.</p>'}</div>`;
+  $('#tGo').onclick = startTimed; $('#tAll').onchange = e => { timedAll = e.target.checked; pTimed(parts, q); }; }
+
+// ---------- review ----------
+function reviewList(items) { return items.length ? `<ul class="lessons">${items.map(x => `<li><div class="sw" style="flex-wrap:wrap"><div><b>${esc(x.c.name)}</b><div class="muted small">${x.line}</div></div>
+  <div class="row"><a class="btn sm" href="#/practice/run?case=${x.c.id}&mode=retry">Retry from beginning</a>${x.i != null ? `<a class="btn sm primary" href="#/review/mistake?i=${x.i}">Review mistake</a>` : ''}</div></div></li>`).join('')}</ul>` : '<p class="muted">Nothing here yet.</p>'; }
+function pMistake(q) { const at = L.db().attempts, i = +q.get('i'), a = at[i], c = a && L.byId(a.caseId); if (!a || !c || a.firstWrong == null) return go('/review');
+  const fw = a.firstWrong, isRef = !a.algName || a.algName === 'Reference', exp = a.expected, got = a.submitted, s = L.caseStats(c.id);
+  const none = { what: 'No move was expected here.', corner: '', edge: '', why: 'The reference was already finished.' }, info = exp[fw] ? L.stepInfo(c, exp, fw, isRef) : none, mine = got[fw] ? L.stepInfo(c, got, fw, false) : none;
+  const L2 = Math.max(exp.length, got.length), row = (arr, other, lab) => `<div><span class="lab">${lab}</span>${Array.from({ length: L2 }, (_, k) => arr[k] ? `<span class="m ${k === fw ? 'x' : other[k] === arr[k] ? 'ok' : 'x'}">${nice(arr[k])}</span>` : '').join('')}</div>`;
+  app.innerHTML = `<a class="back" href="#/review">\u2039 Review Mistakes</a><h1 class="page-title" style="font-size:26px">${esc(c.name)}</h1>
+   <p class="muted small">${new Date(a.ts).toLocaleString()} \u00b7 ${s.attempts} attempt${s.attempts > 1 ? 's' : ''} on this case \u00b7 ${a.hints || 0} hint${a.hints === 1 ? '' : 's'} \u00b7 ${a.time != null ? fmt(a.time) : 'untimed'}</p>
+   <div class="panel"><div class="cmp">${row(got, exp, 'Yours')}${row(exp, got, 'Expected')}</div>
+    <p style="margin-top:10px">First incorrect move: <b>position ${fw + 1}</b>. You entered <b class="mono">${nice(got[fw] || '?')}</b>; expected <b class="mono">${nice(exp[fw] || '?')}</b>.</p></div>
+   <div class="seg" id="mmSeg" style="margin:12px 0"><button data-k="at" class="on">At move ${fw + 1}</button><button data-k="end">After all moves</button></div>
+   <div class="cmpcubes"><div><small class="muted">EXPECTED</small><div id="mmE"></div></div><div><small class="muted">YOURS</small><div id="mmY"></div></div></div>
+   <div class="panel" style="margin-top:12px"><div class="abc"><div><h5>Expected: ${nice(exp[fw] || '?')}</h5><p>${esc(info.what)}</p><p class="mono small"><span class="tc">${esc(info.corner)}</span><br><span class="te">${esc(info.edge)}</span></p><p class="muted">${esc(info.why)}</p></div>
+    ${got[fw] ? `<div><h5>Yours: ${nice(got[fw])}</h5><p>${esc(mine.what)}</p><p class="mono small"><span class="tc">${esc(mine.corner)}</span><br><span class="te">${esc(mine.edge)}</span></p></div>` : ''}</div>
+    <div class="row" style="margin-top:14px"><a class="btn primary" href="#/practice/run?case=${c.id}&mode=retry">Retry from beginning</a><a class="btn" href="#/learn/case/${c.id}">Watch the solution</a></div></div>`;
+  const draw = k => { const n = k === 'at' ? fw + 1 : null; const se = E.applySeq(c.start, n ? exp.slice(0, n) : exp), sy = E.applySeq(c.start, n ? got.slice(0, n) : got);
+    mountCube($('#mmE'), c, se, { mini: true, mode: L.settings().view }); mountCube($('#mmY'), c, sy, { mini: true, mode: L.settings().view }); };
+  $$('#mmSeg button').forEach(b => b.onclick = () => { $$('#mmSeg button').forEach(x => x.classList.toggle('on', x === b)); draw(b.dataset.k); }); draw('at'); }
+function pReview(parts, q) { if (parts && parts[1] === 'mistake') return pMistake(q); const r = L.mistakeReport();
+  if (!r.any) { app.innerHTML = `<h1 class="page-title">Review Mistakes</h1><div class="panel" style="margin-top:18px"><h3>No attempts yet</h3><p class="muted">Every failed submission is saved here with the first wrong move, so you can see patterns and retry. Try a practice case first.</p><p style="margin-top:12px"><a class="btn primary" href="#/practice">Start practising</a></p></div>`; return; }
+  const acc = s => pct(s.accuracy);
+  app.innerHTML = `<h1 class="page-title">Review Mistakes</h1><p class="sub">Cases that need the most attention, sorted by what the numbers say, not by when you last saw them.</p>
+   ${r.patterns.length ? `<div class="panel" style="margin-top:18px"><h3>Patterns in your mistakes</h3>${r.patterns.slice(0, 3).map(p => `<p style="margin-top:6px">You swapped <b class="mono">${nice(p.pair.split(' / ')[0])}</b> and <b class="mono">${nice(p.pair.split(' / ')[1])}</b> ${p.n} time${p.n > 1 ? 's' : ''}.</p>`).join('')}
+     <p class="muted small" style="margin-top:8px">Same face, wrong direction is the most common slip. Watch for the tick (\u2032) in the box before you submit.</p>
+     <p style="margin-top:12px"><button class="btn sm primary" id="patBtn">Practise a case that uses ${nice(r.patterns[0].pair.split(' / ')[0][0])}</button></p></div>` : ''}
+   <div class="sec"><h2>Frequently missed</h2>${reviewList(r.frequent.map(x => ({ c: x.c, line: `${x.s.failures} miss${x.s.failures > 1 ? 'es' : ''} in ${x.s.attempts} attempts` })))}</div>
+   <div class="sec"><h2>Lowest accuracy</h2>${reviewList(r.lowAcc.map(x => ({ c: x.c, line: `${acc(x.s)} accuracy over ${x.s.attempts} attempts` })))}</div>
+   <div class="sec"><h2>Slowest to solve</h2>${reviewList(r.slow.map(x => ({ c: x.c, line: `${fmt(x.s.avgTime)} average (best ${fmt(x.s.bestTime)})` })))}</div>
+   <div class="sec"><h2>Needs hints most</h2>${reviewList(r.hinted.map(x => ({ c: x.c, line: `${x.s.hints} hint${x.s.hints > 1 ? 's' : ''} across ${x.s.attempts} attempts` })))}</div>
+   <div class="sec"><h2>Recently failed</h2>${reviewList(r.recent.map(x => ({ c: x.c, i: L.db().attempts.indexOf(x.a), line: `You: <span class="mono">${esc(algText(x.a.submitted))}</span><br>Expected: <span class="mono">${esc(algText(x.a.expected))}</span><br>First wrong: move ${x.a.firstWrong + 1} \u00b7 ${x.a.time != null ? fmt(x.a.time) + ' \u00b7 ' : ''}${x.a.hints || 0} hint${x.a.hints === 1 ? '' : 's'} \u00b7 attempt ${L.attemptsFor(x.c.id).indexOf(x.a) + 1} of ${L.attemptsFor(x.c.id).length}${x.a.eventually ? ' \u00b7 solved later' : ''}` })))}</div>`;
+  const pb = $('#patBtn'); if (pb) pb.onclick = () => { const f = r.patterns[0].pair.split(' / ')[0][0]; const cs = L.verifiedCases().filter(c => c.alg.some(m => m[0] === f)); const c = cs[rand(cs.length)]; go(`/practice/run?case=${c.id}&mode=retry`); }; }
+
+// ---------- progress ----------
+function chartSVG(h) { if (h.length < 2) return '<p class="muted">Complete a few attempts to see your trend.</p>';
+  const W = 640, H = 200, p = 30, pts = h.slice(-40), x = i => p + (W - 2 * p) * (pts.length === 1 ? 0 : i / (pts.length - 1)), y = v => H - p - (H - 2 * p) * v;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Rolling accuracy over your last attempts">${[0, .5, 1].map(v => `<line x1="${p}" x2="${W - p}" y1="${y(v)}" y2="${y(v)}" stroke="#252c35"/><text x="2" y="${y(v) + 4}">${v * 100}%</text>`).join('')}
+   <polyline fill="none" stroke="#22d3ee" stroke-width="3" stroke-linejoin="round" points="${pts.map((d, i) => `${x(i)},${y(d.acc)}`).join(' ')}"/>${pts.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.acc)}" r="3.5" fill="#22d3ee"/>`).join('')}
+   <text x="${p}" y="${H - 6}">Attempt ${pts[0].i}</text><text x="${W - p - 60}" y="${H - 6}">Attempt ${pts[pts.length - 1].i}</text></svg>`; }
+const masteryRule = m => m.successes > m.noHint || m.accuracy > 0 ? `${m.successes} successful solves (${m.noHint} without hints)${m.accuracy ? ' and ' + m.accuracy + '% accuracy over the last ' + m.window : ''}` : `${m.noHint} successful solves without hints`;
+const ratio = (n, d) => d ? Math.round(100 * n / d) + '%' : '\u2013';
+function pProgress() { const s = L.summary(), cs = L.verifiedCases().map(c => ({ c, s: L.caseStats(c.id) })), m = L.settings().mastery, ft = s.firstTry;
+  const st = (v, t, sub) => `<div class="stat"><b>${v}</b><span>${t}${sub ? `<br><small>${sub}</small>` : ''}</span></div>`;
+  app.innerHTML = `<h1 class="page-title">Progress</h1><p class="sub">Every number comes from your saved attempts, with the count behind it.</p>
+  <div class="stat-row">${st('Level ' + s.level, 'Current level', `<a href="#/levels">See all levels</a>`)}${st(Math.round(s.completion * 100) + '%', 'Completion', `${s.mastered} of ${s.total} standard cases mastered`)}${st(ratio(ft.ok, ft.n), 'First-attempt accuracy', `${ft.ok} solved first try out of ${ft.n}`)}${st(ratio(s.successes, s.attempts), 'Overall success rate', `${s.successes} successful out of ${s.attempts} attempts`)}
+   ${st(s.okNoHint, 'Solved without hints', `of ${s.successes} successful`)}${st(s.okHint, 'Solved with hints', `of ${s.successes} successful`)}${st(fmt(s.avgTime), 'Average solving time', 'successful timed attempts')}${st(fmt(s.bestTime), 'Best solving time', '')}
+   ${st(s.attempts, 'Total practice attempts', `${s.hints} hint${s.hints === 1 ? '' : 's'} used`)}${st(s.due, 'Due for review', 'from your own ratings')}${st(s.streak, 'Day streak', '')}</div>
+  <div class="bar"><i style="width:${Math.round(s.completion * 100)}%"></i></div>
+  <p class="muted small" style="margin-top:8px">${s.attempts < 10 ? `Only ${s.attempts} attempt${s.attempts === 1 ? '' : 's'} so far, so percentages can swing a lot. ` : ''}A case is Mastered after ${masteryRule(m)}. One good run is never enough.</p>
+  <div class="panel" style="margin-top:20px"><h3>Levels</h3><div class="lvmini">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), o = L.levelUnlocked(lv.n); return `<a href="#/levels" class="lm ${o ? '' : 'locked'}"><b>L${lv.n}</b><span>${lv.name}</span><div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div><small>${o ? p.mastered + '/' + p.total + ' mastered' : '\ud83d\udd12 locked'}</small></a>`; }).join('')}</div></div>
+  <div class="panel"><h3>Recent performance</h3><p class="small">${s.recent.n ? `Last ${s.recent.n} attempt${s.recent.n === 1 ? '' : 's'}: <b>${s.recent.ok}</b> solved, <b>${s.recent.noHint}</b> without hints.` : 'No attempts yet.'}</p>
+   <h3 style="margin-top:14px">Weakest cases</h3>${s.weakest.length ? `<div class="lvcases">${s.weakest.map(x => `<a class="lvc" href="#/learn/case/${x.c.id}"><span>${esc(x.c.name)}</span><span class="muted small">${pct(x.s.accuracy)} (${x.s.successes}/${x.s.attempts})${x.s.hints ? ' \u00b7 ' + x.s.hints + ' hints' : ''}</span></a>`).join('')}</div>` : '<p class="muted small">Weak cases show here once you have practised a few.</p>'}</div>
+  <div class="panel" style="margin-top:20px"><h3>Improvement over time</h3><p class="muted small" style="margin-bottom:8px">Rolling accuracy over the last 5 attempts.</p>${chartSVG(L.history())}</div>
+  <div class="panel"><h3>Recent achievements</h3>${L.achievements().length ? `<div class="row">${L.achievements().map(a => `<span class="chip ok">${esc(a)}</span>`).join('')}</div>` : '<p class="muted">Solve your first case to unlock achievements.</p>'}</div>
+  <div class="panel"><h3>Cases</h3><div class="tablewrap"><table><tr><th>Case</th><th>Status</th><th>Success (attempts)</th><th>Avg time</th><th>Best</th><th>Hints</th><th>Your rating</th><th></th></tr>
+   ${cs.map(({ c, s }) => `<tr><td><a href="#/learn/case/${c.id}">${esc(c.name)}</a></td><td>${masteryChip(c.id)}</td><td>${s.attempts ? pct(s.accuracy) + ' (' + s.successes + '/' + s.attempts + ')' : '\u2013'}</td><td>${fmt(s.avgTime)}</td><td>${fmt(s.bestTime)}</td><td>${s.hints}</td><td>${(() => { const k = L.cardOf(c.id); return k ? (k.rating === 'mastered' ? 'Mastered' : 'Not confident') + (k.due <= Date.now() ? ' \u00b7 due' : '') : '\u2013'; })()}</td><td><a class="btn sm" href="#/practice/run?case=${c.id}&mode=retry">Practise</a></td></tr>`).join('')}</table></div></div>`; }
+
+// ---------- settings ----------
+function modal(html) { const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.innerHTML = `<div class="modal" role="dialog">${html}</div>`; document.body.appendChild(bg); bg.addEventListener('click', e => { if (e.target === bg) bg.remove(); }); return bg; }
+function pSettings() { const st = L.settings(), m = st.mastery;
+  const sw = (id, t, v, d) => `<label class="sw"><span><b>${t}</b>${d ? `<span class="muted small" style="display:block">${d}</span>` : ''}</span><input type="checkbox" id="${id}" ${v ? 'checked' : ''}></label>`;
+  app.innerHTML = `<h1 class="page-title">Settings</h1><div class="form" style="margin-top:18px">
+   <label class="f">Animation speed<select id="sSpeed">${['slow', 'normal', 'fast'].map(s => `<option value="${s}" ${st.speed === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></label>
+   <label class="f">Default cube display<select id="sView"><option value="focus" ${st.view === 'focus' ? 'selected' : ''}>Focus Cube</option><option value="full" ${st.view === 'full' ? 'selected' : ''}>Full Cube</option></select></label>
+   <label class="f">Default difficulty<select id="sDiff">${['All', 'Beginner', 'Intermediate', 'Advanced'].map(d => `<option ${st.difficulty === d ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+   <label class="f">Turn sensitivity<select id="sTurn">${[[22, 'Easy (short drags count)'], [30, 'Normal'], [42, 'Firm (longer drags needed)']].map(([v, t]) => `<option value="${v}" ${(st.turnMin || 30) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+   ${sw('sUnlock', 'Unlock all levels', st.unlockAll, 'Skip the 80% rule and practise any case right away.')}${sw('sSound', 'Sound effects', st.sound, 'Short tones for moves, right and wrong answers.')}${sw('sTimer', 'Manual practice timer', st.timer, 'Adds a Start timer button to practice. Off by default so learning stays unhurried.')}${sw('sHints', 'Hints available', st.hints, 'Turn off to practise without hints or the reveal button.')}
+   <div class="card"><h3>Mastery requirements</h3><p class="muted small" style="margin-bottom:10px">A case is Mastered when these are met (an accuracy of 0 means it is ignored). Default: 3 solves without hints.</p><div class="form">
+    <label class="f">Successful attempts<input type="number" min="1" max="20" id="mS" value="${m.successes}"></label><label class="f">...of which without hints<input type="number" min="0" max="20" id="mH" value="${m.noHint}"></label>
+    <label class="f">Recent accuracy (%)<input type="number" min="0" max="100" id="mA" value="${m.accuracy}"></label><label class="f">Recent attempts counted<input type="number" min="1" max="20" id="mW" value="${m.window}"></label></div></div>
+   <div class="card"><h3>Your data</h3><p class="muted small" style="margin-bottom:10px">Everything is stored in this browser only.</p><div class="row"><button class="btn" id="sExport">Export progress (JSON)</button><button class="btn danger" id="sReset">Reset all progress</button></div></div></div>`;
+  const bind = (id, fn, ev = 'onchange') => { $('#' + id)[ev] = fn; };
+  bind('sSpeed', e => { st.speed = e.target.value; L.save(); }); bind('sView', e => { st.view = e.target.value; L.save(); }); bind('sDiff', e => { st.difficulty = e.target.value; L.save(); }); bind('sTurn', e => { st.turnMin = +e.target.value; L.save(); });
+  bind('sUnlock', e => { st.unlockAll = e.target.checked; L.save(); }); bind('sSound', e => { st.sound = e.target.checked; L.save(); if (st.sound) sfx.ok(); }); bind('sTimer', e => { st.timer = e.target.checked; L.save(); }); bind('sHints', e => { st.hints = e.target.checked; L.save(); });
+  const num = (id, key, lo, hi) => bind(id, e => { const v = Math.max(lo, Math.min(hi, parseInt(e.target.value, 10) || lo)); e.target.value = v; m[key] = v; L.save(); });
+  num('mS', 'successes', 1, 20); num('mH', 'noHint', 0, 20); num('mA', 'accuracy', 0, 100); num('mW', 'window', 1, 20);
+  bind('sExport', () => { const json = L.exportJSON(); let dl = false;
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = 'f2l-trainer-progress.json'; document.body.appendChild(a); a.click(); a.remove(); dl = true; } catch (e) { /* blocked */ }
+    const md = modal(`<h3>Export progress</h3><p class="muted small" style="margin:6px 0 10px">${dl ? 'A download was started. If nothing downloaded, ' : ''}copy this text and save it as a .json file.</p><textarea id="exp" readonly style="width:100%;height:200px;background:#0d1115;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:var(--mono);font-size:12px">${esc(json)}</textarea><div class="row" style="margin-top:12px"><button class="btn primary" id="cp">Select all</button><button class="btn" id="cl">Close</button></div>`);
+    $('#cp', md).onclick = () => { const t = $('#exp', md); t.focus(); t.select(); try { document.execCommand('copy'); toast('Copied'); } catch (e) { /* manual copy */ } }; $('#cl', md).onclick = () => md.remove(); }, 'onclick');
+  bind('sReset', () => { const md = modal(`<h3>Reset all progress?</h3><p class="muted" style="margin:8px 0 14px">This permanently deletes every attempt, mistake, mastery record and setting in this browser.</p><div class="row"><button class="btn danger" id="yes">Yes, delete everything</button><button class="btn" id="no">Keep my progress</button></div>`);
+    $('#no', md).onclick = () => md.remove(); $('#yes', md).onclick = () => { L.resetAll(); md.remove(); toast('Progress reset.'); pSettings(); }; }, 'onclick'); }
+
+// ---------- boot ----------
+function boot() { buildHeader(); const bad = L.CASES.filter(c => !c.verified); if (bad.length) console.warn('Unverified cases excluded from practice:', bad.map(c => c.id)); route(); }
+boot();
+})();
