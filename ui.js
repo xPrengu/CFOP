@@ -713,6 +713,7 @@ function mountTrainer(host, o) {
   const rateCtx = () => ({ hints: T.hintsUsed, revealed: T.revealed, failed: L.db().attempts.filter(a => a.session === T.session && !a.success).length });
   function resultHTML() { const r = T.result; if (!r) return T.note ? `<p class="small" style="margin:10px 0;color:var(--warn)">${esc(T.note)}</p>` : '';
     if (isOLL && r.ok) { const st = OLL_DATA.stats(c.id); return `<div class="result win"><h3>${c.type === 'two-look-edge' ? 'Yellow cross oriented!' : 'OLL complete!'}</h3><p>Your cube state meets the OLL goal while keeping the Cross and F2L pairs solved.</p><p class="small muted">${T.entered.length} turns · ${T.hintsUsed} hints · ${st.noHintSuccesses} successful solves without hints · ${st.mastery}</p><div class="row" style="margin-top:12px"><button class="btn primary" id="rNext">Next OLL case</button><button class="btn" id="rAgain2">Retry case</button></div></div>`; }
+    if (isPLL && r.ok) { const st=PLL_DATA.stats(c.id); return `<div class="result win"><h3>PLL complete — cube solved!</h3><p>Every corner and edge is in its correct position. The top face stayed oriented and the Cross/F2L remained solved.</p><p class="small muted">${T.entered.length} turns · ${T.hintsUsed} hints · ${st.noHintSuccesses} unassisted solves · ${st.mastery}</p><div class="row" style="margin-top:12px"><button class="btn primary" id="rNext">Next PLL case</button><button class="btn" id="rAgain2">Retry case</button></div></div>`; }
     const ev = r.ev;
     if (r.ok) { const eff = ev.merged === ev.ref ? 'Same length as the reference.' : ev.merged < ev.ref ? 'Shorter than the reference.' : `${ev.merged - ev.ref} more move${ev.merged - ev.ref > 1 ? 's' : ''} than the reference.`;
       return `<div class="result win"><h3>Pair inserted!</h3><p>Moves used: <b>${ev.moves}</b>${ev.merged !== ev.moves ? ` (${ev.merged} after merging repeats)` : ''} \u00b7 Reference: <b>${ev.ref}</b>. ${eff}</p>
@@ -768,9 +769,9 @@ function mountTrainer(host, o) {
     const ra = $('#rAgain'); if (ra) ra.onclick = () => rate('again'); const rg = $('#rGood'); if (rg) rg.onclick = () => rate('mastered');
     const rn = $('#rNext'); if (rn) rn.onclick = () => { if (o.onNext) o.onNext(); else restart(); }; }
   function hint() {
-    if (isOLL) {
+    if (isLastLayer) {
       const pos=T.entered.length, m=alg()[pos];
-      if(!m){T.note='No more reference moves remain. Keep turning until the OLL goal is reached.';return renderSide();}
+      if(!m){T.note='No more reference moves remain. Keep turning until the '+(isPLL?'cube is solved.':'OLL goal is reached.');return renderSide();}
       T.hintsUsed++;T.hint={pos,stage:3};T.hintLog.push({pos,stage:3,text:'Suggested next move',move:m});
       view.arrows=true;view.flash(m,3600);view.showArrow(m);
       clearTimeout(T._ha);T._ha=setTimeout(()=>{T._ha=null;view.showArrow(null);view.arrows=false;},3600);
@@ -784,7 +785,7 @@ function mountTrainer(host, o) {
     if (stage === 1) view.pulse(3600); else { view.arrows = true; view.flash(m, 3600); view.showArrow(m); clearTimeout(T._ha); T._ha = setTimeout(() => { T._ha = null; view.showArrow(null); view.arrows = false; }, 3600); }
     T.note = ''; renderSide();
   }
-  function reveal() { if (isOLL) { T.revealed = true; T.showRef = true; renderSide(); return; } recordMiss(); T.revealed = true; T.hintsUsed = Math.max(T.hintsUsed, 0); T.tab = 'watch'; T.step = 0; T.shown = -1; setCube(view, c.start); renderSide(); play(); }
+  function reveal() { if (isLastLayer) { T.revealed = true; T.showRef = true; renderSide(); return; } recordMiss(); T.revealed = true; T.hintsUsed = Math.max(T.hintsUsed, 0); T.tab = 'watch'; T.step = 0; T.shown = -1; setCube(view, c.start); renderSide(); play(); }
   async function replayMine() { if (T.busy) return; T.busy = true; setCube(view, c.start); await sleep(250); for (const m of T.entered) { if (T.dead) return; await view.move(m, speedMs()); await sleep(120); }
     T.busy = false; caption(E.isGoal(view.state) ? 'Your moves end with the pair solved.' : 'This is where your moves leave the cube.'); }
   function restart() { T.entered = []; T.hintLog = []; T.hint = null; T.hintsUsed = 0; T.result = null; T.revealed = false; T.compare = false; T.finalTime = null; T._miss = null; T.t0 = performance.now(); T.session = String(Date.now()) + Math.random().toString(36).slice(2, 5);
@@ -798,6 +799,14 @@ function mountTrainer(host, o) {
       OLL_DATA.recordAttempt(c.id,{success:true,hinted:T.hintsUsed>0,task:'interactive',elapsedMs:performance.now()-T.t0});
       const st=OLL_DATA.stats(c.id);
       T.result={ok:true,time,ev:{moves:T.entered.length,ref:alg().length,exact:false,merged:T.entered.length},ollStats:st};
+      T.finalTime=time;stopTimer();sfx.ok();renderSide();return;
+    }
+    if (isPLL) {
+      const state=E.applySeq(c.start,T.entered),ok=PLL_DATA.isGoal(state,c);
+      if(!ok){T.note='Keep the yellow top face oriented, then place every corner and edge above its matching side centre. A final U adjustment is accepted.';sfx.bad();return renderSide();}
+      const time=T.timerStart!=null?Math.round(performance.now()-T.timerStart):null;
+      PLL_DATA.recordAttempt(c.id,{success:true,hinted:T.hintsUsed>0,task:'interactive',elapsedMs:performance.now()-T.t0});
+      T.result={ok:true,time,ev:{moves:T.entered.length,ref:alg().length,exact:false,merged:T.entered.length}};
       T.finalTime=time;stopTimer();sfx.ok();renderSide();return;
     }
     const exp = alg(), ev = L.evaluate(c, T.entered), ok = ev.ok;
@@ -823,7 +832,11 @@ function mountTrainer(host, o) {
   function recordMiss() {
     if (!T.entered.length || (T.result && T.result.ok) || T._miss === T.entered.join(' ')) return;
     T._miss = T.entered.join(' ');
-    if (isOLL) { OLL_DATA.recordAttempt(c.id,{success:false,hinted:T.hintsUsed>0,task:'interactive',elapsedMs:performance.now()-T.t0}); return; }
+    if (isLastLayer) {
+      const tracker=isPLL?PLL_DATA:OLL_DATA;
+      tracker.recordAttempt(c.id,{success:false,hinted:T.hintsUsed>0,task:'interactive',elapsedMs:performance.now()-T.t0});
+      return;
+    }
     const exp = alg(), ev = L.evaluate(c, T.entered), time = T.timerStart != null ? Math.round(performance.now() - T.timerStart) : null;
     L.addAttempt({ caseId: c.id, ts: Date.now(), mode, timed: mode === 'timed', success: false, submitted: T.entered.slice(), expected: exp.slice(), firstWrong: ev.firstWrong, time, hints: T.hintsUsed, revealed: T.revealed,
       session: T.session, algName: c.algs[T.algIdx].name, actual: T.entered.length, ref: exp.length, exact: false, final: ev.final, diag: ev.diag });
@@ -831,13 +844,15 @@ function mountTrainer(host, o) {
   onLeave(() => { try { recordMiss(); } catch (e) { /* ignore */ } });
   function autoCheck() {
     if (T.dead || T.tab !== 'practice' || (T.result && T.result.ok) || !T.entered.length) return;
-    if (isOLL ? OLL_DATA.isGoal(E.applySeq(c.start,T.entered),c) : L.evaluate(c,T.entered).ok) submit();
+    const state=E.applySeq(c.start,T.entered);
+    const success=isOLL?OLL_DATA.isGoal(state,c):isPLL?PLL_DATA.isGoal(state,c):L.evaluate(c,T.entered).ok;
+    if(success)submit();
   }
   function renderTop() { const a = alg(), k = T.entered.length, show = refShown(), hinted = {}; T.hintLog.forEach(h => { if (h.move) hinted[h.pos] = h.move; });
     const ref = a.map((m, i) => { const t = show ? m : hinted[i] || ''; return `<div class="sbox ${t ? 'fill' : ''} ${i === k ? 'next' : ''}"><small>${i + 1}</small>${t ? nice(t) : '\u00b7'}</div>`; }).join('');
     const you = T.entered.map((m, i) => `<div class="sbox fill ${i === k - 1 ? 'cur' : ''} ${i >= a.length ? 'extra' : ''}"><small>${i + 1}</small>${nice(m)}</div>`).join('') + (T.result && T.result.ok ? '' : `<div class="sbox next"><small>${k + 1}</small></div>`);
     const tm = timerBlock();
-    $('#fsTop').innerHTML = `${isOLL ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="Back" title="Back">\u2039</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
+    $('#fsTop').innerHTML = `${isLastLayer ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${isPLL ? 'Goal: permute all last-layer corners and edges until the entire cube is solved.' : c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="Back" title="Back">\u2039</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
       <div class="fsrow"><span class="lab you">YOU</span><div class="fsb" id="youB">${you}</div><span class="cnt ${k > a.length ? 'over' : ''}">${k}/${a.length}</span></div>`;
     $('#fsBack').onclick = () => history.back();
     const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
