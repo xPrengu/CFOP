@@ -178,6 +178,7 @@ function pLevels() { const s = L.summary(), cur = L.currentLevel();
      <p class="muted small">${lv.blurb}</p>
      <div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div>
      <p class="small"><b>${p.mastered}</b> of ${p.total} cases mastered${lv.n < 5 ? ` \u00b7 ${p.need} needed to complete this level` : ''}</p>
+     <div class="row"><button class="btn primary sm" data-pl="${lv.n}">Practice this level</button><button class="btn sm" data-wl="${lv.n}">Watch &amp; learn</button></div>
      <details class="fold" style="margin-top:8px"><summary>${cs.length} cases${extras.length ? ` + ${extras.length} extra variants` : ''}</summary><div class="lvcases">${cs.concat(extras).map(c => `<a href="#/learn/case/${c.id}" class="lvc"><span>${esc(c.name)}</span>${masteryChip(c.id)}</a>`).join('')}</div></details></section>`; }).join('')}</div>`;
   $$('[data-pl]').forEach(b => b.onclick = () => { pf.stage = 'f2l'; pf.type = 'level'; pf.level = b.dataset.pl; startRandom(); });
   $$('[data-wl]').forEach(b => b.onclick = () => { LF.level = b.dataset.wl === '5' ? '' : b.dataset.wl; go('/learn'); }); }
@@ -846,7 +847,7 @@ function pOLLPractice(q) {
     '<div class="practice-custom" id="ollCustom" style="display:'+(pf.ollType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom OLL case list</b><small>Choose any combination from the edge and shape folders.</small></div><div class="row"><button class="btn sm" id="ollSelectAll" type="button">Select all</button><button class="btn sm" id="ollClear" type="button">Clear</button></div></div><div class="practice-folders">'+edgeFolder+folders+'</div></div>'+
     '<div class="practice-summary"><div><b id="ollPoolCount">'+ollPracticePool().length+' cases available</b><small id="ollPoolDescription"></small></div><button class="btn primary" id="startOLL" type="button">Start OLL practice</button></div></section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=oll"><b>Learn OLL</b><small>Study edge orientation and corner orientation before practising.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse the OLL patterns and reference algorithms.</small></a></div>';
-  $$$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
+  $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
     pf.ollType=b.dataset.ollMode;
     $$('[data-oll-mode]').forEach(x=>x.classList.toggle('on',x===b));
