@@ -214,6 +214,7 @@ function libBody() { const cs = libFilter(), small = !matchMedia('(min-width:981
   return h || '<p class="muted" style="margin-top:14px">No cases match these filters.</p>'; }
 function pLearn(parts, q) {
   if (parts[1] === 'case') return pCase(parts[2]);
+  if (parts[1] === 'oll') return pOLLCase(parts[2]);
   const stageValue = (q.get('stage') || 'f2l').toLowerCase();
   const stage = ['f2l', 'oll', 'pll'].includes(stageValue) ? stageValue : 'f2l';
   const tab = q.get('tab') === 'moves' ? 'moves' : 'cases';
@@ -230,7 +231,7 @@ function pLearn(parts, q) {
    </div>
    <div class="stage-switch" role="tablist" aria-label="CFOP stages">
     <button type="button" data-stage="f2l" class="${stage === 'f2l' ? 'on' : ''}" aria-selected="${stage === 'f2l'}"><b>01</b><span>F2L<small>First two layers</small></span><em>${coreMastered}/${coreTotal}</em></button>
-    <button type="button" data-stage="oll" class="${stage === 'oll' ? 'on' : ''}" aria-selected="${stage === 'oll'}"><b>02</b><span>OLL<small>Orient last layer</small></span><em>57 cases</em></button>
+    <button type="button" data-stage="oll" class="${stage === 'oll' ? 'on' : ''}" aria-selected="${stage === 'oll'}"><b>02</b><span>OLL<small>Orient last layer</small></span><em>${OLL_DATA.summary().mastered}/57 mastered</em></button>
     <button type="button" data-stage="pll" class="${stage === 'pll' ? 'on' : ''}" aria-selected="${stage === 'pll'}"><b>03</b><span>PLL<small>Permute last layer</small></span><em>21 cases</em></button>
    </div>
    <div id="learnStage"></div>`;
@@ -271,23 +272,38 @@ function pLearn(parts, q) {
   }
 
   function renderOLL() {
-    host.innerHTML = `<section class="learn-stage-head">
-      <div><div class="kicker">STAGE 02 · ORIENTATION OF THE LAST LAYER</div><h2>OLL: make the top face one colour</h2>
-      <p class="muted">OLL changes the orientation of the last-layer pieces while keeping the solved first two layers intact. Learn the two-look approach first, then move to full OLL.</p></div>
-      <div class="learn-progress"><b>0/57</b><span>full OLL algorithms loaded</span><div class="bar"><i style="width:0%"></i></div></div>
+    const stats=OLL_DATA.summary();
+    const twoLook=OLL_DATA.twoLookCases();
+    const edges=OLL_DATA.edgeCases;
+    const corners=OLL_DATA.cases.filter(c=>c.twoLookStep===2);
+    const groupMarkup=groups=>groups.map(g=>`<details class="oll-shape-group" data-oll-learn-group="${g.id}" ${g.id==='oclL'?'open':''}><summary><span><b>${g.label}</b><small>${g.description}</small></span><em>${g.items.length} cases</em></summary><div class="oll-card-grid">${g.items.map(ollCaseCard).join('')}</div></details>`).join('');
+    host.innerHTML=`<section class="learn-stage-head">
+      <div><div class="kicker">STAGE 02 · ORIENTATION OF THE LAST LAYER</div><h2>OLL: orient the last layer</h2>
+      <p class="muted">Keep the Cross and all four F2L pairs solved. OLL turns every yellow last-layer sticker upward; the side colours may still be out of position until PLL.</p></div>
+      <div class="learn-progress"><b>${stats.mastered}/57</b><span>full OLL cases mastered</span><div class="bar"><i style="width:${stats.mastered/57*100}%"></i></div></div>
      </section>
-     <div class="lesson-callout"><b>Prerequisite</b><p>Finish the Cross and all four F2L pairs first. The bottom two layers should remain solved before you begin OLL.</p></div>
-     <div class="lesson-grid">
-      <details class="lesson-card" open><summary><span class="lesson-number">01</span><span><b>Understand the goal</b><small>Orientation is not permutation</small></span></summary>
-       <div class="lesson-content"><p>Look only at the stickers on the top face. The goal is to make all four top-layer edges and all four top-layer corners show the top colour.</p><p>The side colours may still look mixed after OLL. That is expected: OLL orients the last layer; PLL will place those pieces in their final positions.</p></div></details>
-      <details class="lesson-card"><summary><span class="lesson-number">02</span><span><b>Learn 2-Look OLL</b><small>Orient edges, then orient corners</small></span></summary>
-       <div class="lesson-content"><ol><li><b>Edge orientation:</b> inspect the four top-layer edge stickers. Learn the dot, L-shape, and line patterns, then orient them to form the top cross.</li><li><b>Corner orientation:</b> keep the top cross intact and orient the four corners until the entire top face is solved.</li></ol><p class="muted small">The 2-look method reduces the recognition load while you build consistency.</p></div></details>
-      <details class="lesson-card"><summary><span class="lesson-number">03</span><span><b>Move to full OLL</b><small>Recognize all 57 cases</small></span></summary>
-       <div class="lesson-content"><p>After the two-look approach feels familiar, learn the 57 full OLL cases. Group similar patterns, recognize the top-face shape first, and then confirm the side-sticker clues before executing an algorithm.</p><p>Practice recognition separately from execution: identify the case before you start turning.</p></div></details>
-      <details class="lesson-card"><summary><span class="lesson-number">04</span><span><b>How to study each case</b><small>Recognition → algorithm → recall</small></span></summary>
-       <div class="lesson-content"><ol><li>Study the top pattern and side clues.</li><li>Watch the algorithm slowly while saying the notation.</li><li>Repeat it without looking, then check the resulting top face.</li><li>Mix it with previously learned cases so recognition becomes automatic.</li></ol></div></details>
+     <div class="lesson-callout"><b>Recommended starting point: 2-Look OLL</b><p>Learn to orient the four edges first, then orient the four corners. These 10 algorithms cover every possible OLL case in two smaller steps.</p><div class="row" style="margin-top:10px"><a class="btn primary sm" href="#/practice?stage=oll&amp;set=two-look">Practise 2-Look OLL</a><span class="muted small">${OLL_DATA.summary().twoLookMastered}/10 mastered</span></div></div>
+     <div class="oll-two-look-grid">
+      <section class="oll-lesson-block"><div class="oll-block-head"><div><div class="kicker">LOOK 1</div><h3>Orient the edges</h3><p class="muted small">Make a yellow cross on the top face. Identify whether the yellow edges form a line, an L, or a dot.</p></div><span class="chip">3 cases</span></div>
+       <div class="oll-card-grid">${edges.map(ollCaseCard).join('')}</div></section>
+      <section class="oll-lesson-block"><div class="oll-block-head"><div><div class="kicker">LOOK 2</div><h3>Orient the corners</h3><p class="muted small">Keep the yellow cross on top. Use the corner pattern to identify H, Pi, headlights, chameleon, bowtie, Anti-Sune, or Sune.</p></div><span class="chip">7 cases</span></div>
+       <div class="oll-card-grid">${corners.map(ollCaseCard).join('')}</div></section>
      </div>
-     <div class="data-status"><b>Algorithm practice is not enabled yet.</b><p>The OLL lesson path is visible, but its 57 case diagrams, verified algorithms, and cube starting states have not been added to this repository yet. They will appear here once validated; no placeholder algorithms are being presented as real cases.</p></div>`;
+     <section class="oll-full-library">
+      <div class="oll-block-head"><div><div class="kicker">FULL OLL</div><h2>All 57 cases</h2><p class="muted small">Browse all 14 recognition groups. Each case includes a generated starting cube state and a checked algorithm.</p></div><span class="practice-total">${stats.tried}/57 tried</span></div>
+      <div class="library-toolbar"><input id="ollLearnSearch" type="search" placeholder="Search OLL number, group, or algorithm" aria-label="Search OLL cases"></div>
+      <div id="ollLearnGroups">${groupMarkup(OLL_DATA.groups())}</div>
+     </section>
+     <div class="data-status"><b>Verified case data loaded.</b><p>All 57 algorithms have generated starting states. Each state is checked to preserve the solved Cross/F2L, and applying its reference algorithm restores the cube.</p></div>`;
+    const groupHost=$('#ollLearnGroups',host);
+    const redraw=()=>{
+      const q=$('#ollLearnSearch',host).value.trim().toLowerCase();
+      const groups=OLL_DATA.groups().map(g=>({...g,items:g.items.filter(c=>!q||[c.name,c.id,c.algorithm,c.groupLabel,String(c.number)].join(' ').toLowerCase().includes(q))})).filter(g=>!q||g.items.length);
+      groupHost.innerHTML=groupMarkup(groups);
+      hydrateOLLCasePreviews(host);
+    };
+    $('#ollLearnSearch',host).oninput=redraw;
+    hydrateOLLCasePreviews(host);
   }
 
   function renderPLL() {
