@@ -45,7 +45,7 @@ const notationHTML = open => `<details class="fold nota" ${open ? 'open' : ''}><
   <p class="small muted" style="margin-top:8px">Clockwise and anticlockwise are judged by looking straight at the face being turned. The cyan arrow on the cube shows the direction. <b>x y z</b> turn the whole cube like R, U and F.</p></details>`;
 
 // ---------- router ----------
-const NAV = [['home', 'Home'], ['levels', 'Levels'], ['learn', 'Learn'], ['practice', 'Practice'], ['review', 'Review Mistakes'], ['progress', 'Progress'], ['settings', 'Settings']];
+const NAV = [['home', 'Home'], ['library', 'Library'], ['learn', 'Learn'], ['levels', 'Levels'], ['practice', 'Practice'], ['review', 'Review Mistakes'], ['progress', 'Progress'], ['settings', 'Settings']];
 function buildHeader() { $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}</a>`).join('');
   $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); }
 function parseHash() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [path, q] = h.split('?'); return { parts: path.split('/'), q: new URLSearchParams(q || '') }; }
@@ -53,31 +53,43 @@ function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */
   const { parts, q } = parseHash(), top = parts[0]; $('#nav').classList.remove('open');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
   window.scrollTo(0, 0);
-  try { ({ home: pHome, levels: pLevels, learn: pLearn, practice: pPractice, review: pReview, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); }
+  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, review: pReview, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); }
   catch (err) { console.error(err); app.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><p style="margin-top:12px"><a class="btn" href="#/home">Back to home</a></p></div>`; } }
 window.addEventListener('hashchange', route);
 const go = h => { location.hash = h; };
 
 // ---------- home ----------
-function pHome() {
-  const s = L.summary();
-  app.innerHTML = `<section class="hero"><h1>Master F2L, One Pair at a Time.</h1>
-    <p class="sub">Learn to recognize F2L cases, understand their solutions, and execute algorithms through interactive practice.</p>
-    <div class="row"><a class="btn primary" href="#/learn">Start learning</a><a class="btn" href="#/practice">Random practice</a></div></section>
-  <div class="card smart"><div><div class="mono small" style="color:var(--accent);letter-spacing:.08em">SMART PRACTICE</div><h3>Let the trainer choose your next case</h3>
-    <p class="muted small">Picked from your real accuracy, hints, speed and review schedule.</p></div><button class="btn primary" id="smartBtn">Smart Practice</button></div>
-  <div class="menu">
-   ${[['levels', 'Levels', ['Five steps from basic inserts to all 41 cases', 'Master 80% to unlock the next level', 'Replay any mastered case']],
-      ['learn', 'Learn F2L', ['Browse individual F2L cases', 'Study specific algorithms', 'Move explanations', 'Guided demonstrations']],
-      ['practice', 'Random Practice', ['A random verified case', 'Solution hidden', 'Enter the sequence yourself']],
-      ['review', 'Review Mistakes', ['Previously failed cases', 'Most-missed first', 'Retry difficult algorithms']],
-      ['progress', 'Progress', ['Mastered cases and accuracy', 'Solving times and hints', 'Learning statistics']],
-      ['timed', 'Timed Challenge', ['Execute under time pressure', 'Personal records', 'Compare with past attempts']]]
-     .map(([k, t, li]) => `<a class="card" href="#/${k}"><div class="k">${t.toUpperCase()}</div><h3>${t}</h3><ul>${li.map(x => `<li>${x}</li>`).join('')}</ul></a>`).join('')}
-  </div>
-  <div class="stat-row"><div class="stat"><b>Level ${s.level}</b><span>${s.mastered}/${s.total} cases mastered</span></div><div class="stat"><b>${pct(s.accuracy)}</b><span>Success rate (${s.successes}/${s.attempts})</span></div>
-   <div class="stat"><b>${s.attempts}</b><span>Attempts</span></div><div class="stat"><b>${s.streak}</b><span>Day streak</span></div></div>`;
-  $('#smartBtn').onclick = startSmart; }
+const CFOP_STAGES = [
+{id:'cross',name:'Cross',description:'Solve the four bottom cross edges.',available:false},
+{id:'f2l',name:'F2L',description:'Pair and insert all four corner-edge pairs.',available:true},
+{id:'oll',name:'OLL',description:'Orient the last layer.',available:false},
+{id:'pll',name:'PLL',description:'Permute the last layer to finish the cube.',available:false}
+];
+function pHome(){
+ const s=L.summary();
+ app.innerHTML=`<section class="hero"><div class="mono small" style="color:var(--accent)">CFOP TRAINER</div><h1>Master CFOP, one step at a time.</h1><p class="sub">Learn recognition and practise verified algorithms on an interactive cube.</p><div class="row"><a class="btn primary" href="#/learn">Start F2L learning</a><a class="btn" href="#/library">Explore library</a></div></section>
+ <section class="card"><h3>CFOP learning roadmap</h3><div class="grid">${CFOP_STAGES.map((st,i)=>`<article class="panel"><div class="mono small">0${i+1} / ${st.id.toUpperCase()}</div><h3>${st.name}</h3><p class="muted small">${st.description}</p>${st.available?`<p class="small">${s.coreMastered}/${s.coreTotal} standard cases mastered</p><div class="row"><a class="btn sm primary" href="#/learn">Learn</a><a class="btn sm" href="#/practice">Practice</a></div>`:'<span class="chip">Not available yet</span>'}</article>`).join('')}</div></section>
+ <div class="card smart"><div><div class="mono small" style="color:var(--accent)">SMART PRACTICE</div><h3>Let the trainer choose your next case</h3><p class="muted small">Based on accuracy, hints, speed and review schedule.</p></div><button class="btn primary" id="smartBtn">Smart Practice</button></div>
+ <div class="menu">${[['library','Algorithm Library','Browse verified cases.'],['learn','Learn','Study notation and guided demonstrations.'],['practice','Practice','Execute algorithms on the interactive cube.'],['review','Review Mistakes','Retry difficult cases.'],['progress','Progress','Track mastery and solving times.'],['levels','F2L Levels','Follow five structured F2L levels.']].map(([k,t,d])=>`<a class="card" href="#/${k}"><h3>${t}</h3><p class="muted small">${d}</p></a>`).join('')}</div>
+ <div class="stat-row"><div class="stat"><b>Level ${s.level}</b><span>${s.mastered}/${s.total} cases mastered</span></div><div class="stat"><b>${pct(s.accuracy)}</b><span>Success rate</span></div><div class="stat"><b>${s.attempts}</b><span>Attempts</span></div><div class="stat"><b>${s.streak}</b><span>Day streak</span></div></div>`;
+ $('#smartBtn').onclick=startSmart;
+}
+function pLibrary(){
+ app.innerHTML=`<h1 class="page-title">Algorithm Library</h1><p class="sub">Browse CFOP stages and verified algorithms.</p><div class="filters"><input id="librarySearch" type="search" placeholder="Search algorithms" aria-label="Search algorithms"><select id="libraryDifficulty" aria-label="Difficulty"><option value="">Any difficulty</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div><div class="row" style="margin:12px 0"><button class="btn sm" id="libraryExpand">Expand all</button><button class="btn sm" id="libraryCollapse">Collapse all</button><span class="muted small" id="libraryCount"></span></div><div id="libraryFolders"></div>`;
+ const search=$('#librarySearch'),difficulty=$('#libraryDifficulty'),host=$('#libraryFolders');
+ let expanded=new Set(['f2l']);
+ function render(){
+ const query=search.value.trim().toLowerCase(),diff=difficulty.value;
+ const cases=L.CASES.filter(c=>(!query||[c.name,c.id,c.alg.join(' '),c.note||''].join(' ').toLowerCase().includes(query))&&(!diff||c.difficulty===diff));
+ host.innerHTML=CFOP_STAGES.map(st=>st.available?`<details class="cat" data-stage="${st.id}" ${expanded.has(st.id)?'open':''}><summary>${st.name} <span class="muted small">(${cases.length})</span></summary><div style="padding:12px"><p class="muted small">${st.description}</p><div class="cases">${cases.map(caseCard).join('')||'<p class="muted">No cases match these filters.</p>'}</div></div></details>`:`<details class="cat"><summary>${st.name} <span class="muted small">Not available yet</span></summary><p class="muted small" style="padding:12px">No verified algorithms are included for this stage yet.</p></details>`).join('');
+ $('#libraryCount').textContent=cases.length+' cases';
+ $$('details[data-stage]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expanded.add(d.dataset.stage);else expanded.delete(d.dataset.stage);}));
+ }
+ search.oninput=render;difficulty.onchange=render;
+ $('#libraryExpand').onclick=()=>{$$('details',host).forEach(d=>d.open=true);expanded.add('f2l');};
+ $('#libraryCollapse').onclick=()=>{$$('details',host).forEach(d=>d.open=false);expanded.clear();};
+ render();
+}
 function startSmart() { const r = L.recommend(); if (!r) return toast('No verified cases available.'); nextReason = r.why; go(`/practice/run?case=${r.c.id}&mode=smart`); }
 
 // ---------- levels ----------
