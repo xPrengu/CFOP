@@ -134,7 +134,7 @@ function pLevels() { const s = L.summary(), cur = L.currentLevel();
      ${open ? '' : `<p class="small" style="color:var(--warn,#f5b94a)">Master ${prev.need} of ${prev.total} Level ${lv.n - 1} cases to unlock (${prev.mastered} so far).</p>`}
      <div class="row"><button class="btn primary sm" data-pl="${lv.n}" ${open ? '' : 'disabled'}>Practice this level</button><button class="btn sm" data-wl="${lv.n}">Watch &amp; learn</button></div>
      <details class="fold" style="margin-top:8px"><summary>${cs.length} cases${extras.length ? ` + ${extras.length} extra variants` : ''}</summary><div class="lvcases">${cs.concat(extras).map(c => `<a href="#/learn/case/${c.id}" class="lvc"><span>${esc(c.name)}</span>${masteryChip(c.id)}</a>`).join('')}</div></details></section>`; }).join('')}</div>`;
-  $$('[data-pl]').forEach(b => b.onclick = () => { pf.type = 'level'; pf.level = b.dataset.pl; startRandom(); });
+  $$('[data-pl]').forEach(b => b.onclick = () => { pf.stage = 'f2l'; pf.type = 'level'; pf.level = b.dataset.pl; startRandom(); });
   $$('[data-wl]').forEach(b => b.onclick = () => { LF.level = b.dataset.wl === '5' ? '' : b.dataset.wl; go('/learn'); }); }
 
 // ---------- learn ----------
@@ -687,7 +687,7 @@ function pPractice(parts, q) {
   }
   $$('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
   const modeOptions = [
-    ['random', 'Random', 'A random unlocked F2L case.'],
+    ['random', 'Random', 'A random available F2L case.'],
     ['level', 'By level', 'Focus on one learning level.'],
     ['mixed', 'Mixed', 'Cycle across unlocked levels.'],
     ['selected', 'Custom selection', 'Choose cases from A, B, and C.']
@@ -705,12 +705,12 @@ function pPractice(parts, q) {
       '<div class="practice-folder-content"><div class="practice-folder-actions"><button class="btn sm" type="button" data-select-group="' + key + '">Select all in ' + key + '</button></div>' +
       '<div class="practice-case-list">' + (list.map(c =>
         '<label class="practice-case-option"><input type="checkbox" data-case-select="' + c.id + '"' + (pf.selected.has(c.id) ? ' checked' : '') + '><span><b>' + esc(c.name) + '</b><small>' + esc(algText(c.alg)) + ' · Level ' + c.level + ' · ' + c.difficulty + '</small></span></label>'
-      ).join('') || '<p class="muted small">No unlocked cases in this group.</p>') + '</div></div></details>';
+      ).join('') || '<p class="muted small">No available cases in this group.</p>') + '</div></div></details>';
   }).join('');
   stageHost.innerHTML =
     '<section class="practice-config panel">' +
       '<div class="practice-section-heading"><div><div class="kicker">F2L · FIRST TWO LAYERS</div><h2>Choose how to practise</h2>' +
-      '<p class="muted small">The practice pool follows the same A/B/C learning folders used in Learn and Library.</p></div><span class="practice-total">' + unlocked.length + ' unlocked</span></div>' +
+      '<p class="muted small">The practice pool follows the same A/B/C learning folders used in Learn and Library.</p></div><span class="practice-total">' + unlocked.length + ' available</span></div>' +
       '<div class="practice-modes" id="practiceModes">' + modeOptions.map(([key,title,description]) =>
         '<button type="button" class="practice-mode ' + (pf.type === key ? 'on' : '') + '" data-mode="' + key + '" aria-pressed="' + (pf.type === key) + '"><b>' + title + '</b><small>' + description + '</small></button>'
       ).join('') + '</div>' +
@@ -729,18 +729,18 @@ function pPractice(parts, q) {
         '<div class="practice-custom-head"><div><b>Custom case list</b><small>Select cases inside the same A/B/C folders as the Library.</small></div><div class="row"><button class="btn sm" type="button" id="selectAllCases">Select all</button><button class="btn sm" type="button" id="clearCases">Clear</button></div></div>' +
         '<div class="practice-folders">' + groupMarkup + '</div>' +
       '</div>' +
-      '<div class="practice-summary"><div><b id="practiceCount">' + poolCases().length + ' cases available</b><small id="practiceDescription">Random practice draws from your unlocked F2L pool.</small></div><button class="btn primary" id="goRand" type="button">Start random F2L practice</button></div>' +
+      '<div class="practice-summary"><div><b id="practiceCount">' + poolCases().length + ' cases available</b><small id="practiceDescription">Random practice draws from all available F2L cases.</small></div><button class="btn primary" id="goRand" type="button">Start random F2L practice</button></div>' +
     '</section>' +
     '<div class="practice-shortcuts">' +
       '<button class="practice-shortcut" id="goSmart" type="button"><b>Smart Practice</b><small>Target cases that need more review.</small></button>' +
       (dueCount ? '<button class="practice-shortcut" id="goDue" type="button"><b>Review due (' + dueCount + ')</b><small>Return to cases scheduled for review.</small></button>' : '') +
       '<a class="practice-shortcut" href="#/timed"><b>Timed challenge</b><small>Test recall and execution under time pressure.</small></a>' +
-    '</div><p class="muted small practice-note">Only verified F2L cases that are unlocked in your current progression can enter the practice pool.</p>';
+    '</div><p class="muted small practice-note">All verified F2L cases are available. Choose a group, level, or custom case list.</p>';
 
   const descriptions = {
     random: 'Random cases from the selected F2L group and difficulty.',
-    level: 'Cases from the selected level, respecting your unlocked progression.',
-    mixed: 'Every unlocked level gets an equal chance to appear.',
+    level: 'Cases from the selected level, with no progression locks.',
+    mixed: 'Every level gets an equal chance to appear.',
     selected: 'Only the cases you checked in the A/B/C folders are included.'
   };
   const updateSummary = () => {
