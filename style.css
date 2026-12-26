@@ -654,3 +654,56 @@ body.fsp .hdr{display:none}
 .oll-progress-groups>div i{grid-column:1/-1;height:5px;border-radius:99px;background:#28323b;overflow:hidden}
 .oll-progress-groups>div i em{display:block;height:100%;border-radius:99px;background:var(--accent)}
 @media(max-width:560px){.oll-progress-groups{grid-template-columns:1fr}.oll-progress-panel .practice-section-heading>.row{width:100%}.oll-progress-panel .practice-section-heading>.row .btn{flex:1}}
+
+
+/* F2L Learn: structured stage lessons, matching OLL/PLL visual language */
+.f2l-method-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.f2l-method-card{display:flex;flex-direction:column;gap:9px}
+.f2l-method-card>p{font-size:13px;line-height:1.55}
+.f2l-step-checks{padding-left:18px;margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+.f2l-step-checks li+li{margin-top:5px}
+.f2l-method-progress{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);font-size:11px}
+.f2l-method-progress b{font:700 11px var(--mono)}
+.f2l-method-progress span{color:var(--muted)}
+.f2l-method-progress i{grid-column:1/-1;height:5px;border-radius:99px;background:#28323b;overflow:hidden}
+.f2l-method-progress i em{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.f2l-start-callout{display:grid;gap:12px}
+.f2l-start-callout p{margin-top:5px;max-width:760px}
+.f2l-start-callout .row{flex-wrap:wrap}
+.f2l-case-library{margin-top:18px}
+.f2l-learn-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.f2l-learn-filters input,.f2l-learn-filters select{min-width:0;width:100%}
+.f2l-case-groups .f2l-learn-group{margin:10px 0}
+.f2l-learn-group>summary{display:flex;align-items:center;gap:11px}
+.f2l-learn-group>summary>span:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
+.f2l-learn-group>summary>span:nth-child(2) b{font-size:14px}
+.f2l-learn-group>summary>span:nth-child(2) small{font-size:11px;color:var(--muted);line-height:1.4}
+.f2l-group-key{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:var(--panel2);color:var(--accent);font:800 14px var(--mono);flex:0 0 auto}
+.f2l-learn-group .cases{padding:12px}
+.f2l-learn-tabs{margin-top:18px}
+.oll-trainer.is-practice .oll-case-panel{display:flex;flex-direction:column}
+.oll-trainer.is-practice .oll-case-meta{order:0}
+.oll-trainer.is-practice #ollAlgorithmArea{order:1}
+.oll-trainer.is-practice .oll-task{order:2;margin-top:12px;padding-top:12px}
+.oll-trainer.is-practice .oll-demo-controls{order:3;margin-top:12px}
+.oll-trainer.is-practice #ollFeedback{order:4}
+.oll-trainer.is-practice .oll-next-row{order:5}
+.oll-trainer.is-practice .oll-cube-panel{order:2}
+.oll-trainer.is-practice .oll-case-panel{order:1}
+.oll-trainer.is-practice .oll-task input{font-size:16px}
+.oll-trainer.is-practice .oll-task .btn{min-height:48px}
+@media(max-width:760px){
+ .f2l-method-grid{grid-template-columns:1fr}
+ .f2l-learn-filters{grid-template-columns:1fr 1fr}
+ .f2l-learn-filters input{grid-column:1/-1}
+ .oll-trainer.is-practice .oll-trainer-grid{display:flex;flex-direction:column}
+ .oll-trainer.is-practice .oll-case-panel{order:1;width:100%}
+ .oll-trainer.is-practice .oll-cube-panel{order:2;width:100%}
+ .oll-trainer.is-practice .scene.oll-scene{height:180px}
+ .oll-trainer.is-practice .oll-scene .cube{--s:34px}
+}
+@media(max-width:420px){
+ .f2l-learn-filters{grid-template-columns:1fr}
+ .f2l-learn-filters input{grid-column:auto}
+ .f2l-method-card{padding:13px}
+}
