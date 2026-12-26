@@ -314,7 +314,7 @@ function startSmart() { const r = L.recommend(); if (!r) return toast('No verifi
 // ---------- levels ----------
 function pLevels() { const s = L.summary(), cur = L.currentLevel();
   app.innerHTML = `<section class="page-intro level-intro"><div><div class="home-mini-kicker">STRUCTURED F2L PATH</div><h1 class="page-title">Levels</h1><p class="sub">Move from basic inserts to advanced F2L patterns with five focused learning levels. Each level shows its required cases and your current mastery.</p><small class="level-rule-note">Mastery rule: ${L.settings().mastery.noHint} successful solves without hints.</small></div><a class="btn primary" href="#/practice?stage=f2l">Open F2L practice →</a></section>
-  <div class="stat-row level-summary"><div class="stat"><b>Level ${cur}</b><span>Current level</span></div><div class="stat"><b>${s.coreMastered}/${s.coreTotal}</b><span>Standard cases mastered</span></div><div class="stat"><b>${Math.round(s.completion * 100)}%</b><span>Library complete</span></div></div>
+  <div class="stat-row level-summary"><div class="stat"><b>Level ${cur}</b><span>Current level</span></div><div class="stat"><b>${s.coreMastered}/${s.coreTotal}</b><span>Standard cases mastered</span></div><div class="stat"><b>${Math.round(s.completion * 100)}%</b><span>F2L core completion</span></div></div>
   <div class="bar"><i style="width:${Math.round(s.completion * 100)}%"></i></div>
   <div class="levels">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), extras = L.levelExtras(lv.n);
     const cs = L.levelCases(lv.n);
