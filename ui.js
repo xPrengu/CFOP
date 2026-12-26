@@ -1218,7 +1218,9 @@ function pOLLPractice(q) {
     '<div class="practice-custom" id="ollCustom" style="display:'+(pf.ollType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom OLL case list</b><small>Select any combination of first-look edge cases and full OLL patterns.</small></div><div class="row"><button class="btn sm" id="ollSelectAll" type="button">Select all</button><button class="btn sm" id="ollClear" type="button">Clear</button></div></div><div class="practice-folders">'+edgeFolder+folders+'</div></div>'+
     '<div class="practice-summary"><div><b id="ollPoolCount">'+ollPracticePool().length+' cases available</b><small id="ollPoolDescription"></small></div><button class="btn primary" id="startOLL" type="button">Start interactive OLL practice</button></div></section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=oll"><b>Learn OLL</b><small>Study the 2-Look path, case patterns and algorithms before practice.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse the OLL cases and Focus Cube previews.</small></a></div>';
-  $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
+  const ollPracticePreview=OLL_DATA.allVerified()[0];
+  if(ollPracticePreview)mountPageCubePreview(app,{stage:'oll',context:'practice',anchor:'.practice-stage-nav',caseData:ollPracticePreview,state:ollPracticePreview.start,moves:ollPracticePreview.moves,badge:'OLL · '+String(ollPracticePreview.number).padStart(2,'0'),eyebrow:'PRACTICE PREVIEW',title:'See what an OLL challenge looks like',description:'The yellow stickers are not yet facing up. Inspect the pattern, then play the example before choosing your practice pool.',note:'A verified OLL sample · any equivalent valid solution is accepted.'});
+  $('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $$('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
@@ -1309,7 +1311,9 @@ function pPLLPractice(q) {
     '<div class="practice-custom" id="pllCustom" style="display:'+(pf.pllType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom PLL case list</b><small>Select any combination from the five permutation folders.</small></div><div class="row"><button class="btn sm" id="pllSelectAll" type="button">Select all</button><button class="btn sm" id="pllClear" type="button">Clear</button></div></div><div class="practice-folders">'+folders+'</div></div>'+
     '<div class="practice-summary"><div><b id="pllPoolCount">'+pllPracticePool().length+' cases available</b><small id="pllPoolDescription"></small></div><button class="btn primary" id="startPLL" type="button">Start interactive PLL practice</button></div></section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=pll"><b>Learn PLL</b><small>Study corner and edge permutation, then explore all 21 cases.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse PLL side patterns and Focus Cube previews.</small></a></div>';
-  $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
+  const pllPracticePreview=PLL_DATA.allVerified()[0];
+  if(pllPracticePreview)mountPageCubePreview(app,{stage:'pll',context:'practice',anchor:'.practice-stage-nav',caseData:pllPracticePreview,state:pllPracticePreview.start,moves:pllPracticePreview.moves,badge:'PLL · '+pllPracticePreview.shortName,eyebrow:'PRACTICE PREVIEW',title:'Inspect a last-layer permutation',description:'The top face is oriented; the side colours still need to move into place. Play a verified example, then choose the cases you want to practise.',note:'A verified PLL sample · final U alignment is accepted.'});
+  $('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $$('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
   $$('[data-pll-mode]').forEach(b=>b.onclick=()=>{
@@ -1354,7 +1358,9 @@ function pCrossPractice() {
       '<div class="practice-summary"><div><b>Ready for a new scramble?</b><small>20 random face turns · no prescribed solution</small></div><button class="btn primary" id="startCross" type="button">Start Cross challenge</button></div>'+
     '</section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=cross"><b>Review Cross lessons</b><small>Learn how to identify, position and insert each white edge.</small></a><a class="practice-shortcut" href="#/practice?stage=f2l"><b>Continue to F2L</b><small>Keep the solved Cross on the bottom while building pairs.</small></a></div>';
-  $$('[data-pstage]').forEach(b=>b.onclick=()=>go('/practice?stage='+b.dataset.pstage));
+  const crossPreviewCase={stage:'cross',name:'Solved white cross'};
+  mountPageCubePreview(app,{stage:'cross',context:'practice',anchor:'.practice-stage-nav',caseData:crossPreviewCase,state:E.solved(),moves:[],face:'D',badge:'CROSS · 4 EDGES',eyebrow:'PRACTICE PREVIEW',title:'Inspect the white-cross target',description:'White must face down, and each other sticker must match its side centre. Rotate the cube to inspect the target before starting a scramble.',note:'No fixed Cross algorithm · the state validator accepts any correct solution.'});
+  $('[data-pstage]').forEach(b=>b.onclick=()=>go('/practice?stage='+b.dataset.pstage));
   $('#startCross').onclick=startCrossChallenge;
 }
 function startCrossChallenge() {
@@ -1660,6 +1666,9 @@ function pPractice(parts, q) {
       (dueCount ? '<button class="practice-shortcut" id="goDue" type="button"><b>Review due (' + dueCount + ')</b><small>Return to cases scheduled for review.</small></button>' : '') +
       '<a class="practice-shortcut" href="#/timed"><b>Timed challenge</b><small>Test recall and execution under time pressure.</small></a>' +
     '</div><p class="muted small practice-note">All verified F2L cases are available. Choose a group, level, or custom case list.</p>';
+
+  const f2lPracticePreview=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0];
+  if(f2lPracticePreview)mountPageCubePreview(app,{stage:'f2l',context:'practice',anchor:'.practice-stage-nav',caseData:f2lPracticePreview,state:f2lPracticePreview.start,moves:f2lPracticePreview.alg,badge:'F2L · '+f2lPracticePreview.slot,eyebrow:'PRACTICE PREVIEW',title:'See a corner-edge pair being inserted',description:'Inspect the matching pair and target slot. Play a representative F2L example before building your own practice pool.',note:'Verified F2L example · '+f2lPracticePreview.name});
 
   const descriptions = {
     random: 'Random cases from the selected F2L group and difficulty.',
