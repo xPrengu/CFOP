@@ -75,19 +75,27 @@ function pHome(){
  $('#smartBtn').onclick=startSmart;
 }
 function pLibrary(){
- app.innerHTML=`<h1 class="page-title">Algorithm Library</h1><p class="sub">Browse CFOP stages and verified algorithms.</p><div class="filters"><input id="librarySearch" type="search" placeholder="Search algorithms" aria-label="Search algorithms"><select id="libraryDifficulty" aria-label="Difficulty"><option value="">Any difficulty</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div><div class="row" style="margin:12px 0"><button class="btn sm" id="libraryExpand">Expand all</button><button class="btn sm" id="libraryCollapse">Collapse all</button><span class="muted small" id="libraryCount"></span></div><div id="libraryFolders"></div>`;
+ app.innerHTML=`<div class="library-head"><div><div class="kicker">CFOP REFERENCE</div><h1 class="page-title">Algorithm Library</h1><p class="sub">Browse verified algorithms by CFOP stage and F2L learning group.</p></div><span class="library-total" id="libraryCount"></span></div>
+  <div class="library-toolbar"><input id="librarySearch" type="search" placeholder="Search case or algorithm" aria-label="Search algorithms"><select id="libraryDifficulty" aria-label="Difficulty"><option value="">All difficulties</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
+  <div class="row library-actions"><span class="muted small">Open a stage to explore its folders.</span><span class="row"><button class="btn sm" id="libraryExpand">Expand all</button><button class="btn sm" id="libraryCollapse">Collapse all</button></span></div><div id="libraryFolders"></div>`;
  const search=$('#librarySearch'),difficulty=$('#libraryDifficulty'),host=$('#libraryFolders');
- let expanded=new Set(['f2l']);
+ let expandedStages=new Set(['f2l']),expandedGroups=new Set();
  function render(){
- const query=search.value.trim().toLowerCase(),diff=difficulty.value;
- const cases=L.CASES.filter(c=>(!query||[c.name,c.id,c.alg.join(' '),c.note||''].join(' ').toLowerCase().includes(query))&&(!diff||c.difficulty===diff));
- host.innerHTML=CFOP_STAGES.map(st=>st.available?`<details class="cat" data-stage="${st.id}" ${expanded.has(st.id)?'open':''}><summary>${st.name} <span class="muted small">(${cases.length})</span></summary><div style="padding:12px"><p class="muted small">${st.description}</p><div class="cases">${cases.map(caseCard).join('')||'<p class="muted">No cases match these filters.</p>'}</div></div></details>`:`<details class="cat"><summary>${st.name} <span class="muted small">Not available yet</span></summary><p class="muted small" style="padding:12px">No verified algorithms are included for this stage yet.</p></details>`).join('');
- $('#libraryCount').textContent=cases.length+' cases';
- $$('details[data-stage]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expanded.add(d.dataset.stage);else expanded.delete(d.dataset.stage);}));
+  const query=search.value.trim().toLowerCase(),diff=difficulty.value;
+  const cases=L.CASES.filter(c=>(!query||[c.name,c.id,algText(c.alg),c.note||'',c.classId||''].join(' ').toLowerCase().includes(query))&&(!diff||c.difficulty===diff));
+  const pieces=['A','B','C'].map(k=>({key:k,list:cases.filter(c=>c.category===k)}));
+  const active=!!(query||diff);
+  const groups=pieces.filter(g=>g.list.length||!active).map(g=>`<details class="lib-group" data-group="${g.key}" ${expandedGroups.has(g.key)?'open':''}><summary><span class="group-mark">${g.key}</span><span class="group-name"><b>${L.CATEGORIES[g.key]}</b><small>${g.key==='A'?'Identify and prepare pieces':g.key==='B'?'Connect the corner and edge':'Insert the completed pair'}</small></span><span class="group-count">${g.list.length}</span></summary><div class="cases">${g.list.map(caseCard).join('')||'<p class="muted small">No cases in this folder match the current filters.</p>'}</div></details>`).join('');
+  host.innerHTML=`<details class="lib-stage" data-stage="f2l" ${expandedStages.has('f2l')?'open':''}><summary><span class="stage-index">01</span><span class="stage-name"><b>F2L</b><small>First two layers · pair and insert all four corner-edge pairs</small></span><span class="stage-count">${cases.length} cases</span></summary><div class="lib-stage-body">${groups||'<p class="muted">No cases match your search.</p>'}</div></details>
+   <div class="lib-stage-locked"><span class="stage-index">02</span><span class="stage-name"><b>OLL</b><small>Orient the last layer</small></span><span class="stage-count">57 algorithms</span><span class="muted small">Not loaded</span></div>
+   <div class="lib-stage-locked"><span class="stage-index">03</span><span class="stage-name"><b>PLL</b><small>Permute the last layer</small></span><span class="stage-count">21 algorithms</span><span class="muted small">Not loaded</span></div>`;
+  $('#libraryCount').textContent=`${cases.length} F2L cases`;
+  $$('details[data-stage]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedStages.add(d.dataset.stage);else expandedStages.delete(d.dataset.stage);}));
+  $$('details[data-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedGroups.add(d.dataset.group);else expandedGroups.delete(d.dataset.group);}));
  }
  search.oninput=render;difficulty.onchange=render;
- $('#libraryExpand').onclick=()=>{$$('details',host).forEach(d=>d.open=true);expanded.add('f2l');};
- $('#libraryCollapse').onclick=()=>{$$('details',host).forEach(d=>d.open=false);expanded.clear();};
+ $('#libraryExpand').onclick=()=>{$$('details',host).forEach(d=>d.open=true);expandedStages.add('f2l');['A','B','C'].forEach(k=>expandedGroups.add(k));};
+ $('#libraryCollapse').onclick=()=>{$$('details',host).forEach(d=>d.open=false);expandedStages.clear();expandedGroups.clear();};
  render();
 }
 function startSmart() { const r = L.recommend(); if (!r) return toast('No verified cases available.'); nextReason = r.why; go(`/practice/run?case=${r.c.id}&mode=smart`); }
@@ -114,10 +122,31 @@ function pLevels() { const s = L.summary(), cur = L.currentLevel();
 // ---------- learn ----------
 const LF = { q: '', diff: '', mastery: '', slot: '', level: '', sort: 'default' };
 const SLOT_NAMES = { FR: 'Front-right', FL: 'Front-left', BR: 'Back-right', BL: 'Back-left' };
+function cubeThumb(c) {
+  const st = Array.isArray(c.start) && c.start.length === 54 ? c.start : E.solved();
+  const project = p => [50 + 16 * p[0] - 16 * p[2], 48 + 9 * p[0] + 9 * p[2] - 18 * p[1]];
+  const faces = {
+    U: { normal: [0,1,0], corners: (x,y,z) => [[x-.32,1,z-.32],[x+.32,1,z-.32],[x+.32,1,z+.32],[x-.32,1,z+.32]] },
+    F: { normal: [0,0,1], corners: (x,y,z) => [[x-.32,y+.32,1],[x+.32,y+.32,1],[x+.32,y-.32,1],[x-.32,y-.32,1]] },
+    R: { normal: [1,0,0], corners: (x,y,z) => [[1,y+.32,z+.32],[1,y+.32,z-.32],[1,y-.32,z-.32],[1,y-.32,z+.32]] }
+  };
+  const draw = key => E.SLOTS.map((slot, i) => {
+    const f = faces[key]; if (slot.normal.some((v,j) => v !== f.normal[j])) return '';
+    const points = f.corners(...slot.pos).map(p => project(p).map(n => n.toFixed(1)).join(',')).join(' ');
+    const color = E.colorOfId(st[i]);
+    return `<polygon points="${points}" fill="var(--c${color})" stroke="#090c10" stroke-width="1.8" stroke-linejoin="round"/>`;
+  }).join('');
+  return `<svg class="case-cube-thumb" viewBox="0 0 100 94" role="img" aria-label="Cube preview for ${esc(c.name)}"><path d="M50 8 88 29 88 67 50 88 12 67 12 29Z" fill="#090d12" opacity=".42"/>${draw('U')}${draw('F')}${draw('R')}</svg>`;
+}
 function caseCard(c) { const s = L.caseStats(c.id), alts = c.algs.length - 1;
-  return `<a class="casecard" href="#/learn/case/${c.id}"><div class="row" style="justify-content:space-between"><strong>${esc(c.name)}</strong>${masteryChip(c.id)}</div>
-   <div class="alg">${esc(algText(c.alg))}</div><div class="muted small">${c.moves} moves \u00b7 ${SLOT_NAMES[c.slot] || c.slot} slot${s.attempts ? ' \u00b7 ' + pct(s.accuracy) + ' (' + s.successes + '/' + s.attempts + ')' : ''}</div>
-   <div class="chips">${diffChip(c.difficulty)}${c.core || c.level ? `<span class="chip">Level ${c.level}</span>` : ''}${L.caseUnlocked(c) ? '' : '<span class="chip bad">\ud83d\udd12 Locked</span>'}${c.tag === 'flowchart' ? '<span class="chip acc">From the flowchart</span>' : c.core ? `<span class="chip">Standard case ${c.classId}</span>` : `<span class="chip">Additional standard${c.classId ? ' \u00b7 same case as ' + c.classId : ''}</span>`}${alts > 0 ? `<span class="chip ok">+${alts} verified alternative${alts > 1 ? 's' : ''}</span>` : ''}${c.verified ? '' : '<span class="chip bad">Unverified: not playable</span>'}</div></a>`; }
+  return `<a class="casecard casecard-visual" href="#/learn/case/${c.id}">
+   <div class="casecard-head"><strong>${esc(c.name)}</strong>${masteryChip(c.id)}</div>
+   <div class="casecard-info"><div class="alg">${esc(algText(c.alg))}</div>
+    <div class="muted small case-meta">${c.moves} moves · ${SLOT_NAMES[c.slot] || c.slot} slot${s.attempts ? ' · ' + pct(s.accuracy) + ' (' + s.successes + '/' + s.attempts + ')' : ''}</div>
+    <div class="chips">${diffChip(c.difficulty)}${c.core || c.level ? `<span class="chip">Level ${c.level}</span>` : ''}${L.caseUnlocked(c) ? '' : '<span class="chip bad">🔒 Locked</span>'}${c.tag === 'flowchart' ? '<span class="chip acc">From the flowchart</span>' : c.core ? `<span class="chip">Standard case ${c.classId}</span>` : `<span class="chip">Additional standard${c.classId ? ' · same case as ' + c.classId : ''}</span>`}${alts > 0 ? `<span class="chip ok">+${alts} verified alternative${alts > 1 ? 's' : ''}</span>` : ''}${c.verified ? '' : '<span class="chip bad">Unverified: not playable</span>'}</div>
+   </div>
+   <div class="casecard-preview">${cubeThumb(c)}</div>
+  </a>`; }
 function libFilter() { const rank = c => { const s = L.caseStats(c.id); return s.attempts ? (s.accuracy - Math.min(.3, s.hints / (s.attempts * 10))) : 2; };
   let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || String(c.level) === LF.level) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
   if (LF.sort === 'weak') cs = cs.slice().sort((a, b) => rank(a) - rank(b));
