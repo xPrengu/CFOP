@@ -567,3 +567,81 @@ body.fsp .hdr{display:none}
  .case-cube-host .mini .cube{--s:22px}
  .casecard.casecard-visual{grid-template-columns:minmax(0,1fr) 88px;min-height:154px}
 }
+
+
+/* OLL learning, reference cards and cube trainer */
+.oll-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:10px}
+.oll-library-card .casecard-info{display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+.oll-library-card .casecard-info .alg{font-size:16px;line-height:1.45}
+.oll-pattern{display:inline-grid;grid-template-columns:repeat(3,12px);grid-template-rows:repeat(3,12px);gap:2px;padding:4px;border-radius:7px;border:1px solid var(--line);background:#0b0f13;flex:0 0 auto}
+.oll-pattern i{display:block;width:12px;height:12px;border-radius:2px;background:#343d47}
+.oll-pattern i.yellow{background:#f4c928;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.oll-two-look{border-color:var(--accent-d)}
+.oll-shape-group{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:9px 0;overflow:hidden}
+.oll-shape-group>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;padding:13px 15px}
+.oll-shape-group>summary::-webkit-details-marker{display:none}
+.oll-shape-group>summary>span{display:grid;gap:3px}
+.oll-shape-group>summary b{font-size:14px}
+.oll-shape-group>summary small{color:var(--muted);font-size:11px}
+.oll-shape-group>summary em{font:700 12px var(--mono);color:var(--muted);font-style:normal;white-space:nowrap}
+.oll-shape-group[open]>summary{border-bottom:1px solid var(--line)}
+.oll-block-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
+.oll-block-head h3,.oll-block-head h2{margin:0 0 5px}
+.oll-block-head p{max-width:650px}
+.oll-two-look-grid{display:grid;gap:12px;margin-top:14px}
+.oll-lesson-block{padding:15px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.oll-full-library{margin-top:22px}
+.oll-full-library .library-toolbar{margin-top:12px}
+.oll-trainer{display:grid;gap:13px}
+.oll-trainer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.oll-trainer-head h1{font-size:clamp(23px,4vw,32px);margin:0 0 4px}
+.oll-trainer-grid{display:grid;grid-template-columns:minmax(220px,.9fr) minmax(0,1.2fr);gap:14px;align-items:start}
+.oll-cube-panel,.oll-case-panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;min-width:0}
+.scene.oll-scene{height:265px;cursor:default;background:radial-gradient(circle at 50% 43%,#1a242d,#0c1014)}
+.oll-scene .cube{--s:47px}
+.oll-pattern-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.oll-case-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.oll-algorithm{margin:14px 0;padding:13px;border:1px solid var(--line);border-radius:10px;background:#0b1117;font:700 17px/1.55 var(--mono);overflow-wrap:anywhere}
+.oll-hidden-alg{margin:14px 0;padding:14px;border:1px dashed var(--line);border-radius:10px}
+.oll-hidden-alg p{margin-top:4px}
+.oll-demo-controls{display:flex;gap:8px;flex-wrap:wrap}
+.oll-demo-controls .btn{flex:1;min-width:110px}
+.oll-task{display:grid;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.oll-task>label{display:grid;gap:5px}
+.oll-task>label small{color:var(--muted);font-size:12px}
+.oll-task input{width:100%;min-height:48px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:600 15px var(--mono)}
+.oll-task .btn{width:100%}
+.oll-feedback{margin-top:10px;min-height:8px;font-size:13px;line-height:1.5}
+.oll-feedback.success{color:var(--mint)}
+.oll-feedback.error{color:var(--warn)}
+.oll-feedback.hint{color:var(--accent)}
+.oll-recognition-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.oll-choice{display:grid;gap:4px;text-align:left;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);cursor:pointer}
+.oll-choice b{font-size:13px}
+.oll-choice small{font-size:11px;color:var(--muted)}
+.oll-choice:disabled{opacity:.7;cursor:default}
+.oll-learning-note{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.oll-learning-note ol{padding-left:21px;margin:8px 0 13px}
+.oll-learning-note li+li{margin-top:6px}
+.oll-next-row{display:flex;justify-content:flex-end;margin-top:14px}
+.practice-task-select{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:9px}
+.practice-task-select>b{font-size:13px}
+.practice-task-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.practice-task-options button{display:grid;gap:5px;text-align:left;padding:11px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);cursor:pointer}
+.practice-task-options button.on{border-color:var(--accent);background:#10262c}
+.practice-task-options b{font-size:13px}
+.practice-task-options small{font-size:11px;line-height:1.35;color:var(--muted)}
+@media(max-width:680px){
+ .oll-card-grid{grid-template-columns:1fr;padding:8px}
+ .oll-trainer-grid{grid-template-columns:1fr}
+ .scene.oll-scene{height:220px}
+ .oll-scene .cube{--s:39px}
+ .oll-case-panel{padding:12px}
+ .oll-algorithm{font-size:15px}
+ .oll-pattern{grid-template-columns:repeat(3,10px);grid-template-rows:repeat(3,10px)}
+ .oll-pattern i{width:10px;height:10px}
+}
+@media(max-width:390px){
+ .practice-task-options{grid-template-columns:1fr}
+ .oll-demo-controls .btn{flex:1 1 100%}
+}
