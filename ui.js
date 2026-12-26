@@ -148,12 +148,6 @@ window.addEventListener('hashchange', route);
 const go = h => { location.hash = h; };
 
 // ---------- home ----------
-const CFOP_STAGES = [
-{id:'cross',name:'Cross',description:'Build a white cross on the bottom, with all four side colours matched.',available:true},
-{id:'f2l',name:'F2L',description:'Pair and insert all four corner-edge pairs.',available:true},
-{id:'oll',name:'OLL',description:'Orient the last layer with 2-Look and full OLL.',available:true},
-{id:'pll',name:'PLL',description:'Permute the last layer to finish the cube.',available:true}
-];
 function pHome(){
   const s=L.summary(), cross=CROSS_TRAINER.summary(), oll=OLL_DATA.summary(), pll=PLL_DATA.summary();
   const f2lCase=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0]||null;
@@ -166,7 +160,6 @@ function pHome(){
   ];
   const totalMastered=s.coreMastered+oll.mastered+pll.mastered, totalAlgorithms=s.coreTotal+oll.total+pll.total;
   const totalAttempts=s.attempts+cross.attempts+oll.attempts+pll.attempts;
-  const glyph=()=>'<span class="home-stage-glyph" aria-hidden="true">'+Array.from({length:9},()=>'<i></i>').join('')+'</span>';
   app.innerHTML=
     '<section class="home-hero">'+
       '<div class="home-intro">'+
