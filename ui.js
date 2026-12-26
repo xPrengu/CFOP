@@ -139,7 +139,7 @@ function buildHeader() { $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/$
   $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); }
 function parseHash() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [path, q] = h.split('?'); return { parts: path.split('/'), q: new URLSearchParams(q || '') }; }
 function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
-  const { parts, q } = parseHash(), top = parts[0]; $('#nav').classList.remove('open');
+  const { parts, q } = parseHash(), top = parts[0]; app.dataset.page=top; document.body.dataset.page=top; $('#nav').classList.remove('open');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
   window.scrollTo(0, 0);
   try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); }
@@ -354,6 +354,54 @@ function libBody() { const cs = libFilter(), small = !matchMedia('(min-width:981
   for (const k of ['A', 'B', 'C']) { const list = cs.filter(c => c.category === k); if (!list.length && active) continue;
     h += `<details class="cat" ${!small || first || active ? 'open' : ''}><summary>${k}: ${L.CATEGORIES[k]} <span class="muted small">(${list.length})</span></summary><div class="cases">${list.map(caseCard).join('') || '<p class="muted">No verified cases in this stage yet.</p>'}</div></details>`; if (list.length) first = false; }
   return h || '<p class="muted" style="margin-top:14px">No cases match these filters.</p>'; }
+
+function mountPageCubePreview(host,config) {
+  const anchor=host.querySelector(config.anchor||'.learn-stage-head');
+  if(!anchor||!config.caseData||!Array.isArray(config.state)||config.state.length!==54)return null;
+  const id='pageCubePreview-'+config.stage;
+  const section=document.createElement('section');
+  section.className='page-cube-preview page-cube-preview-'+config.stage+(config.context==='practice'?' is-practice':'');
+  const moves=Array.isArray(config.moves)?config.moves:[];
+  const algorithm=moves.length?esc(algText(moves)):'Rotate the cube to inspect the target state';
+  section.innerHTML=
+    '<div class="page-cube-art"><div class="page-cube-art-head"><span><i></i> INTERACTIVE CUBE PREVIEW</span><b>'+esc(config.badge||config.stage.toUpperCase())+'</b></div>'+
+    '<div class="page-cube-art-host" id="'+id+'" aria-label="Interactive 3D Rubik’s Cube. Drag to rotate."></div>'+
+    '<div class="page-cube-art-hint">Drag to rotate <i></i> Pinch or scroll to inspect</div></div>'+
+    '<div class="page-cube-art-copy"><div class="home-mini-kicker">'+esc(config.eyebrow||'STAGE PREVIEW')+'</div>'+
+    '<h3>'+esc(config.title||'Explore the cube state')+'</h3><p>'+esc(config.description||'Inspect the highlighted pieces before you begin.')+'</p>'+
+    '<div class="page-cube-art-alg">'+algorithm+'</div>'+
+    '<div class="row page-cube-art-actions"><button type="button" class="btn primary sm" id="'+id+'Play" '+(!moves.length?'disabled':'')+'>'+(moves.length?'Play example':'No fixed algorithm')+'</button><button type="button" class="btn sm" id="'+id+'Reset">Reset view</button></div>'+
+    '<small class="page-cube-art-note">'+esc(config.note||'Verified example state · shared CFOP cube engine')+'</small></div>';
+  anchor.insertAdjacentElement(config.placement||'afterend',section);
+  const view=mountCube($('#'+id,section),config.caseData,config.state,{mode:'focus'});
+  view.setYaw(-38,config.face==='D'?62:-28);
+  if(config.stage==='cross'){
+    view.caseRef=null;
+    view.setDecor({mode:'focus',corner:false,edge:true,slot:false,cornerIds:new Set(),edgeIds:new Set(E.CROSS.flatMap(pos=>E.cubieSlots(pos))),slotSlots:new Set(),labels:false});
+  }
+  const play=$('#'+id+'Play',section),reset=$('#'+id+'Reset',section);
+  let busy=false,cancelled=false,token=0;
+  play.onclick=async()=>{
+    if(!moves.length||busy||cancelled)return;
+    busy=true;const current=++token;play.disabled=true;play.textContent='Playing example…';
+    view.setState(config.state);
+    try{
+      for(const move of moves){
+        if(cancelled||current!==token)break;
+        await view.move(move,Math.max(220,Math.min(420,speedMs()*.55)));
+      }
+    }catch(error){console.warn('Stage preview interrupted:',error);}
+    if(!cancelled&&current===token){busy=false;play.disabled=false;play.textContent='Replay example';}
+  };
+  reset.onclick=()=>{
+    if(cancelled)return;
+    token++;busy=false;view.setState(config.state);view.setYaw(-38,config.face==='D'?62:-28);
+    play.disabled=!moves.length;play.textContent=moves.length?'Play example':'No fixed algorithm';
+  };
+  onLeave(()=>{cancelled=true;token++;});
+  return {view,section};
+}
+
 function pLearn(parts, q) {
   if (parts[1] === 'case') return pCase(parts[2]);
   if (parts[1] === 'oll') return pOLLCase(parts[2]);
@@ -408,7 +456,7 @@ function pLearn(parts, q) {
     '</div>'+
     '<section class="cross-concepts"><div><b>White cross solved</b><p class="muted small">All four cross edges are in their correct slots and side colours match their centres.</p></div><div><b>Not solved yet</b><p class="muted small">A white edge is flipped, in the wrong slot, or its side sticker does not match the adjacent centre.</p></div><div><b>Ready for F2L</b><p class="muted small">Keep the completed Cross on the bottom while pairing and inserting the four corner-edge pairs.</p></div></section>'+
     '<div class="row" style="justify-content:flex-end;margin-top:16px"><a class="btn primary" href="#/learn?stage=f2l">Continue to F2L →</a></div>';
-    const cube=mountCube($('#crossLearnCube',host),{stage:'cross',slot:null,side:'right'},E.solved(),{mode:'full',noDrag:true});
+    const cube=mountCube($('#crossLearnCube',host),{stage:'cross',slot:null,side:'right'},E.solved(),{mode:'full'});
     cube.setYaw(-38,62);
     cube.setDecor({mode:'full',cornerIds:new Set(),edgeIds:new Set(E.CROSS.flatMap(pos=>E.cubieSlots(pos))),slotSlots:new Set(),slot:false,labels:false});
   }
@@ -450,7 +498,9 @@ function pLearn(parts, q) {
       '<div class="row learn-controls"><span class="muted small" id="f2lFilterCount">'+verifiedTotal+' verified F2L cases</span><span class="row"><button class="btn sm" id="learnExpand">Expand all</button><button class="btn sm" id="learnCollapse">Collapse all</button></span></div>'+
       '<div id="learnBody" class="f2l-case-groups"></div></section>'
     );
-    $$('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
+    const f2lPreviewCase=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0];
+    if(f2lPreviewCase)mountPageCubePreview(host,{stage:'f2l',caseData:f2lPreviewCase,state:f2lPreviewCase.start,moves:f2lPreviewCase.alg,badge:'F2L · '+f2lPreviewCase.slot,eyebrow:'STAGE 02 · FIRST TWO LAYERS',title:'See a corner-edge pair come together',description:'The highlighted corner and edge belong together. Watch the verified example connect the pair and insert it into the correct slot.',note:'Representative verified F2L case · '+f2lPreviewCase.name});
+    $('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
     if(tab==='moves'){moveGuide($('#learnMoveBody',host));return;}
     let openGroups=new Set(['A']);
     const redraw=()=>{
@@ -506,6 +556,8 @@ function pLearn(parts, q) {
       <div id="ollLearnGroups">${groupMarkup(OLL_DATA.groups())}</div>
      </section>
      <div class="data-status"><b>Verified case data loaded.</b><p>All 57 algorithms have generated starting states. Each state is checked to preserve the solved Cross/F2L, and applying its reference algorithm restores the cube.</p></div>`;
+    const ollPreviewCase=OLL_DATA.allVerified()[0];
+    if(ollPreviewCase)mountPageCubePreview(host,{stage:'oll',caseData:ollPreviewCase,state:ollPreviewCase.start,moves:ollPreviewCase.moves,badge:'OLL · '+String(ollPreviewCase.number).padStart(2,'0'),eyebrow:'STAGE 03 · ORIENT LAST LAYER',title:'Watch the top face become one colour',description:'Inspect a generated OLL pattern, then play the verified algorithm to orient every yellow sticker while the solved first two layers stay intact.',note:'Verified OLL example · '+ollPreviewCase.name});
     const groupHost=$('#ollLearnGroups',host);
     const redraw=()=>{
       const q=$('#ollLearnSearch',host).value.trim().toLowerCase();
@@ -536,6 +588,8 @@ function pLearn(parts, q) {
       '<div class="library-toolbar"><input id="pllLearnSearch" type="search" placeholder="Search PLL name, group, or algorithm" aria-label="Search PLL cases"></div>'+
       '<div id="pllLearnGroups">'+groupMarkup(groups)+'</div></section>'+
     '<div class="data-status"><b>21 verified PLL cases loaded.</b><p>All starting states preserve the solved Cross, F2L and OLL. Applying each reference algorithm returns the cube to the solved state, with final U alignment accepted.</p></div>';
+    const pllPreviewCase=PLL_DATA.allVerified()[0];
+    if(pllPreviewCase)mountPageCubePreview(host,{stage:'pll',caseData:pllPreviewCase,state:pllPreviewCase.start,moves:pllPreviewCase.moves,badge:'PLL · '+pllPreviewCase.shortName,eyebrow:'STAGE 04 · PERMUTE LAST LAYER',title:'See the last layer move into place',description:'The top face is already oriented. Follow the side colours as the verified permutation places every last-layer piece into its matching position.',note:'Verified PLL example · '+pllPreviewCase.name});
     const groupHost=$('#pllLearnGroups',host);
     const redraw=()=>{
       const q=$('#pllLearnSearch',host).value.trim().toLowerCase();
