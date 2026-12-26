@@ -805,7 +805,7 @@ function mountTrainer(host, o) {
       const state=E.applySeq(c.start,T.entered),ok=OLL_DATA.isGoal(state,c);
       if(!ok){T.note=c.type==='two-look-edge'?'Orient all four top-layer edges while keeping F2L solved.':'Orient all nine top-face stickers while keeping F2L solved.';sfx.bad();return renderSide();}
       const time=T.timerStart!=null?Math.round(performance.now()-T.timerStart):null;
-      OLL_DATA.recordAttempt(c.id,{success:true,hinted:T.hintsUsed>0,task:'interactive',elapsedMs:performance.now()-T.t0});
+      OLL_DATA.recordAttempt(c.id,{success:true,hinted:T.hintsUsed>0||T.revealed,task:'interactive',elapsedMs:performance.now()-T.t0});
       const st=OLL_DATA.stats(c.id);
       T.result={ok:true,time,ev:{moves:T.entered.length,ref:alg().length,exact:false,merged:T.entered.length},ollStats:st};
       T.finalTime=time;stopTimer();sfx.ok();renderSide();return;
@@ -814,7 +814,7 @@ function mountTrainer(host, o) {
       const state=E.applySeq(c.start,T.entered),ok=PLL_DATA.isGoal(state,c);
       if(!ok){T.note='Keep the yellow top face oriented, then place every corner and edge above its matching side centre. A final U adjustment is accepted.';sfx.bad();return renderSide();}
       const time=T.timerStart!=null?Math.round(performance.now()-T.timerStart):null;
-      PLL_DATA.recordAttempt(c.id,{success:true,hinted:T.hintsUsed>0,task:'interactive',elapsedMs:performance.now()-T.t0});
+      PLL_DATA.recordAttempt(c.id,{success:true,hinted:T.hintsUsed>0||T.revealed,task:'interactive',elapsedMs:performance.now()-T.t0});
       T.result={ok:true,time,ev:{moves:T.entered.length,ref:alg().length,exact:false,merged:T.entered.length}};
       T.finalTime=time;stopTimer();sfx.ok();renderSide();return;
     }
@@ -843,7 +843,7 @@ function mountTrainer(host, o) {
     T._miss = T.entered.join(' ');
     if (isLastLayer) {
       const tracker=isPLL?PLL_DATA:OLL_DATA;
-      tracker.recordAttempt(c.id,{success:false,hinted:T.hintsUsed>0,task:'interactive',elapsedMs:performance.now()-T.t0});
+      tracker.recordAttempt(c.id,{success:false,hinted:T.hintsUsed>0||T.revealed,task:'interactive',elapsedMs:performance.now()-T.t0});
       return;
     }
     const exp = alg(), ev = L.evaluate(c, T.entered), time = T.timerStart != null ? Math.round(performance.now() - T.timerStart) : null;
