@@ -929,7 +929,7 @@ function mountTrainer(host, o) {
   renderSide(); return T; }
 
 // ---------- practice ----------
-const pf = { stage: 'f2l', cat: 'all', type: 'random', level: '1', selected: new Set(), ollType: 'two-look', ollGroup: 'dot', ollSelected: new Set(), lastOLL: null };
+const pf = { stage: 'f2l', cat: 'all', type: 'random', level: '1', selected: new Set(), ollType: 'two-look', ollGroup: 'dot', ollSelected: new Set(), lastOLL: null, pllType: 'two-look', pllGroup: 'edges', pllSelected: new Set(), lastPLL: null };
 function practiceStageCases() { return pf.stage === 'f2l' ? L.unlockedCases() : []; }
 function poolCases() {
   let p = practiceStageCases();
@@ -1018,7 +1018,7 @@ function pOLLPractice(q) {
       '<button type="button" data-pstage="cross" disabled><b>01</b><span>Cross<small>Not available</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll" class="on" aria-current="page"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
-      '<button type="button" data-pstage="pll" disabled><b>04</b><span>PLL<small>Coming next</small></span></button></div>'+
+      '<button type="button" data-pstage="pll" class="on" aria-current="page"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
     '<section class="practice-config panel"><div class="practice-section-heading"><div><div class="kicker">ORIENTATION OF THE LAST LAYER</div><h2>Choose your OLL case pool</h2><p class="muted small">Start with 2-Look OLL, then move on to the full 57-case set. Each case opens the same interactive cube trainer used by F2L.</p></div><span class="practice-total">57 verified</span></div>'+
     '<div class="practice-modes" id="ollPracticeModes">'+modeOptions.map(([k,t,d])=>'<button type="button" class="practice-mode '+(pf.ollType===k?'on':'')+'" data-oll-mode="'+k+'" aria-pressed="'+(pf.ollType===k)+'"><b>'+t+'</b><small>'+d+'</small></button>').join('')+'</div>'+
     '<div class="practice-filters" id="ollGroupFilter" style="display:'+(pf.ollType==='group'?'grid':'none')+'"><label class="practice-control"><b>OLL shape group</b><select id="ollGroupSelect"><option value="edges"'+(pf.ollGroup==='edges'?' selected':'')+'>Edge orientation (3 cases)</option>'+groups.map(g=>'<option value="'+g.id+'"'+(pf.ollGroup===g.id?' selected':'')+'>'+g.label+' ('+g.items.length+')</option>').join('')+'</select></label></div>'+
@@ -1053,14 +1053,105 @@ function pOLLPractice(q) {
   $('#startOLL').onclick=()=>startOLLPractice();
   updateOLLCount();
 }
+function pllPracticePool() {
+  if(pf.pllType==='two-look')return PLL_DATA.twoLookCases();
+  if(pf.pllType==='all')return PLL_DATA.cases.slice();
+  if(pf.pllType==='group')return PLL_DATA.groups().find(g=>g.id===pf.pllGroup)?.items||[];
+  return PLL_DATA.cases.filter(c=>pf.pllSelected.has(c.id));
+}
+function startPLLPractice(excludeId) {
+  let pool=pllPracticePool();
+  if(!pool.length)return toast('Choose at least one PLL case to practise.');
+  if(pool.length>1&&excludeId)pool=pool.filter(c=>c.id!==excludeId);
+  const c=pool[rand(pool.length)];pf.lastPLL=c.id;
+  const params=new URLSearchParams({case:c.id,set:pf.pllType});
+  if(pf.pllType==='group')params.set('group',pf.pllGroup);
+  if(pf.pllType==='selected')params.set('selected',[...pf.pllSelected].join(','));
+  go('/practice/pll?'+params.toString());
+}
+function runPLLPractice(q) {
+  const set=q.get('set');
+  if(set&&['two-look','all','group','selected'].includes(set))pf.pllType=set;
+  const group=q.get('group');
+  if(group&&PLL_DATA.groups().some(g=>g.id===group))pf.pllGroup=group;
+  if(pf.pllType==='selected'&&q.has('selected'))pf.pllSelected=new Set(q.get('selected').split(',').filter(id=>PLL_DATA.byId(id)?.verified));
+  const c=PLL_DATA.byId(q.get('case'));
+  if(!c||!c.verified)return go('/practice?stage=pll');
+  PLL_DATA.markSeen(c.id);
+  const trainerCase={...c,stage:'pll',slot:null,side:'right',difficulty:'Intermediate',level:5,tag:'pll',core:false,
+    alg:c.moves.slice(),algs:[{name:'Reference',moves:c.moves.slice(),ref:true}]};
+  app.innerHTML='<a class="back" href="#/practice?stage=pll&set='+encodeURIComponent(pf.pllType)+'">‹ PLL Practice</a><div id="tr"></div>';
+  mountTrainer($('#tr'),{c:trainerCase,tab:'practice',mode:'practice',stage:'pll',
+    reason:'Keep the yellow top and solved first two layers. Permute the last-layer corners and edges until the entire cube is solved; a final U adjustment is accepted.',
+    onNext:()=>startPLLPractice(c.id)});
+}
+function pPLLPractice(q) {
+  const requested=q&&q.get('set');
+  if(requested&&['two-look','all','group','selected'].includes(requested))pf.pllType=requested;
+  const requestedGroup=q&&q.get('group');
+  if(requestedGroup&&PLL_DATA.groups().some(g=>g.id===requestedGroup))pf.pllGroup=requestedGroup;
+  if(pf.pllType==='selected'&&q&&q.has('selected'))pf.pllSelected=new Set(q.get('selected').split(',').filter(id=>PLL_DATA.byId(id)?.verified));
+  const groups=PLL_DATA.groups(),cases=PLL_DATA.cases;
+  if(!['two-look','all','group','selected'].includes(pf.pllType))pf.pllType='two-look';
+  const twoLook=PLL_DATA.twoLookCases();
+  const options=[
+    ['two-look','2-Look PLL','6 cases · corners first, then edges'],
+    ['all','Full PLL','All 21 verified algorithms'],
+    ['group','By permutation group','Focus on edges, corners, or swaps'],
+    ['selected','Custom selection','Choose any combination of the 21 cases']
+  ];
+  const folders=groups.map(g=>'<details class="practice-folder" data-pll-folder="'+g.id+'"><summary><span class="practice-folder-key">'+g.label.slice(0,1)+'</span><span class="practice-folder-title"><b>'+g.label+'</b><small>'+g.items.length+' cases</small></span><span class="practice-folder-arrow">+</span></summary><div class="practice-folder-content"><div class="practice-folder-actions"><button class="btn sm" type="button" data-pll-select-group="'+g.id+'">Select all in group</button></div><div class="practice-case-list">'+g.items.map(c=>'<label class="practice-case-option"><input type="checkbox" data-pll-select="'+c.id+'"'+(pf.pllSelected.has(c.id)?' checked':'')+'><span><b>'+esc(c.name)+'</b><small>'+esc(algText(c.tokens))+' · '+c.moveCount+' moves</small></span></label>').join('')+'</div></div></details>').join('');
+  app.innerHTML=
+    '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING · STAGE 04</div><h1 class="page-title">PLL Practice</h1><p class="sub">Solve the displayed cube by turning its faces. The trainer checks the complete cube state and accepts a final U adjustment.</p></div><a class="btn sm" href="#/learn?stage=pll">Go to PLL Learn</a></div>'+
+    '<div class="practice-stage-nav" aria-label="CFOP practice stages">'+
+      '<button type="button" data-pstage="cross" disabled><b>01</b><span>Cross<small>Not available</small></span></button>'+
+      '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
+      '<button type="button" data-pstage="oll"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
+      '<button type="button" data-pstage="pll" class="on" aria-current="page"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
+    '<section class="practice-config panel"><div class="practice-section-heading"><div><div class="kicker">PERMUTATION OF THE LAST LAYER</div><h2>Choose your PLL case pool</h2><p class="muted small">Start with T/Y and Ua/Ub/H/Z, then expand to all 21 cases. Every case opens the same interactive trainer used by F2L and OLL.</p></div><span class="practice-total">21 verified</span></div>'+
+    '<div class="practice-modes" id="pllPracticeModes">'+options.map(([k,t,d])=>'<button type="button" class="practice-mode '+(pf.pllType===k?'on':'')+'" data-pll-mode="'+k+'" aria-pressed="'+(pf.pllType===k)+'"><b>'+t+'</b><small>'+d+'</small></button>').join('')+'</div>'+
+    '<div class="practice-filters" id="pllGroupFilter" style="display:'+(pf.pllType==='group'?'grid':'none')+'"><label class="practice-control"><b>Permutation group</b><select id="pllGroupSelect">'+groups.map(g=>'<option value="'+g.id+'"'+(pf.pllGroup===g.id?' selected':'')+'>'+g.label+' ('+g.items.length+')</option>').join('')+'</select></label></div>'+
+    '<div class="practice-custom" id="pllCustom" style="display:'+(pf.pllType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom PLL case list</b><small>Select any combination from the five permutation folders.</small></div><div class="row"><button class="btn sm" id="pllSelectAll" type="button">Select all</button><button class="btn sm" id="pllClear" type="button">Clear</button></div></div><div class="practice-folders">'+folders+'</div></div>'+
+    '<div class="practice-summary"><div><b id="pllPoolCount">'+pllPracticePool().length+' cases available</b><small id="pllPoolDescription"></small></div><button class="btn primary" id="startPLL" type="button">Start interactive PLL practice</button></div></section>'+
+    '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=pll"><b>Learn PLL</b><small>Study corner and edge permutation, then explore all 21 cases.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse PLL side patterns and Focus Cube previews.</small></a></div>';
+  $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
+  $$('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
+  $$('[data-pll-mode]').forEach(b=>b.onclick=()=>{
+    pf.pllType=b.dataset.pllMode;
+    $$('[data-pll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
+    $('#pllGroupFilter').style.display=pf.pllType==='group'?'grid':'none';
+    $('#pllCustom').style.display=pf.pllType==='selected'?'block':'none';
+    updatePLLCount();
+  });
+  $('#pllGroupSelect').onchange=e=>{pf.pllGroup=e.target.value;updatePLLCount();};
+  $$('[data-pll-select]').forEach(box=>box.onchange=()=>{if(box.checked)pf.pllSelected.add(box.dataset.pllSelect);else pf.pllSelected.delete(box.dataset.pllSelect);updatePLLCount();});
+  $$('[data-pll-select-group]').forEach(button=>button.onclick=()=>{
+    const g=groups.find(x=>x.id===button.dataset.pllSelectGroup);
+    if(g)g.items.forEach(c=>pf.pllSelected.add(c.id));
+    $$('[data-pll-select]').forEach(box=>{if(g&&g.items.some(c=>c.id===box.dataset.pllSelect))box.checked=true;});
+    updatePLLCount();
+  });
+  $('#pllSelectAll').onclick=()=>{cases.forEach(c=>pf.pllSelected.add(c.id));$$('[data-pll-select]').forEach(box=>box.checked=true);updatePLLCount();};
+  $('#pllClear').onclick=()=>{pf.pllSelected.clear();$$('[data-pll-select]').forEach(box=>box.checked=false);updatePLLCount();};
+  function updatePLLCount(){
+    const pool=pllPracticePool();$('#pllPoolCount').textContent=pool.length+' cases available';
+    $('#pllPoolDescription').textContent=pf.pllType==='two-look'?'T and Y for corners, followed by Ua, Ub, H and Z for edges.':pf.pllType==='all'?'All 21 verified PLL cases.':pf.pllType==='group'?'Cases in the '+(groups.find(g=>g.id===pf.pllGroup)?.label||'selected')+' group.':'Your custom PLL case selection.';
+    $('#startPLL').disabled=!pool.length;
+    $('#startPLL').textContent='Start interactive PLL practice';
+  }
+  $('#startPLL').onclick=()=>startPLLPractice();
+  updatePLLCount();
+}
 function pPractice(parts, q) {
   if (parts[1] === 'run') return runPractice(q);
   if (parts[1] === 'oll') return runOLLPractice(q);
+  if (parts[1] === 'pll') return runPLLPractice(q);
   const requestedStage = (q.get('stage') || pf.stage || 'f2l').toLowerCase();
   pf.stage = ['cross', 'f2l', 'oll', 'pll'].includes(requestedStage) ? requestedStage : 'f2l';
   const unlocked = L.unlockedCases();
   const dueCount = L.dueCases().length;
   if (pf.stage === 'oll') return pOLLPractice(q);
+  if (pf.stage === 'pll') return pPLLPractice(q);
   app.innerHTML =
     '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING</div><h1 class="page-title">Practice</h1>' +
     '<p class="sub">Choose a CFOP stage, then practise the same case groups and algorithms you study in Learn.</p></div>' +
@@ -1081,7 +1172,8 @@ function pPractice(parts, q) {
     return;
   }
   $$('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
-  $$('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
+  $('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
+  $('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
   const modeOptions = [
     ['random', 'Random', 'A random available F2L case.'],
     ['level', 'By level', 'Focus on one learning level.'],
