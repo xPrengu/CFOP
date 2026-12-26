@@ -167,25 +167,21 @@ function pLibrary(){
 function startSmart() { const r = L.recommend(); if (!r) return toast('No verified cases available.'); nextReason = r.why; go(`/practice/run?case=${r.c.id}&mode=smart`); }
 
 // ---------- levels ----------
-function lockedToast(c) { const n = Math.min(4, c.level || 1), p = L.levelProgress(n - 1); toast(`Locked: master ${p.need} of ${p.total} Level ${n - 1} cases to unlock Level ${n}.`); }
 function pLevels() { const s = L.summary(), cur = L.currentLevel();
   app.innerHTML = `<h1 class="page-title">Levels</h1><p class="sub">Five focused steps from basic inserts to advanced F2L. All five levels are available; use their case groups to guide your practice. A case is mastered after ${L.settings().mastery.noHint} solves without hints.</p>
   <div class="stat-row"><div class="stat"><b>Level ${cur}</b><span>Current level</span></div><div class="stat"><b>${s.coreMastered}/${s.coreTotal}</b><span>Standard cases mastered</span></div><div class="stat"><b>${Math.round(s.completion * 100)}%</b><span>Library complete</span></div></div>
-  <section class="panel oll-progress-panel" style="margin:18px 0"><div class="practice-section-heading"><div><div class="kicker">STAGE 03 · OLL</div><h2>Last-layer orientation</h2><p class="muted small">Progress is saved separately from F2L and shared by Learn, Library and Practice.</p></div><div class="row"><a class="btn sm" href="#/learn?stage=oll">Learn OLL</a><a class="btn sm primary" href="#/practice?stage=oll">Practise OLL</a></div></div><div class="stat-row" style="margin-top:12px"><div class="stat"><b>${oll.mastered}/57</b><span>Full OLL mastered</span></div><div class="stat"><b>${oll.tried}/57</b><span>Full OLL tried</span></div><div class="stat"><b>${oll.twoLookMastered}/10</b><span>2-Look OLL mastered</span></div><div class="stat"><b>${pct(oll.accuracy)}</b><span>OLL success rate</span></div></div><div class="oll-progress-groups">${OLL_DATA.groups().map(g=>{const mastered=g.items.filter(c=>OLL_DATA.stats(c.id).mastery==='Mastered').length;return '<div><span>'+esc(g.label)+'</span><b>'+mastered+'/'+g.items.length+'</b><i><em style="width:'+(mastered/Math.max(1,g.items.length)*100)+'%"></em></i></div>';}).join('')}</div></section>
-  <section class="panel oll-progress-panel" style="margin:18px 0"><div class="practice-section-heading"><div><div class="kicker">STAGE 03 · OLL</div><h2>Last-layer orientation</h2><p class="muted small">OLL mastery is tracked separately, using the same cases in Learn, Library and Practice.</p></div><div class="row"><a class="btn sm" href="#/learn?stage=oll">Learn OLL</a><a class="btn sm primary" href="#/practice?stage=oll">Practise OLL</a></div></div><div class="stat-row" style="margin-top:12px"><div class="stat"><b>${oll.mastered}/57</b><span>Full OLL mastered</span></div><div class="stat"><b>${oll.tried}/57</b><span>Full OLL tried</span></div><div class="stat"><b>${oll.twoLookMastered}/10</b><span>2-Look OLL mastered</span></div><div class="stat"><b>${pct(oll.accuracy)}</b><span>OLL success rate</span></div></div><div class="oll-progress-groups">${OLL_DATA.groups().map(g=>{const mastered=g.items.filter(c=>OLL_DATA.stats(c.id).mastery==='Mastered').length;return '<div><span>'+esc(g.label)+'</span><b>'+mastered+'/'+g.items.length+'</b><i><em style="width:'+(mastered/Math.max(1,g.items.length)*100)+'%"></em></i></div>';}).join('')}</div></section>
   <div class="bar"><i style="width:${Math.round(s.completion * 100)}%"></i></div>
-  <div class="levels">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), open = L.levelUnlocked(lv.n), extras = L.levelExtras(lv.n), prev = lv.n > 1 ? L.levelProgress(lv.n - 1) : null;
+  <div class="levels">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), extras = L.levelExtras(lv.n);
     const cs = L.levelCases(lv.n);
-    return `<section class="lvl ${open ? '' : 'locked'} ${p.complete ? 'done' : ''}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="mono small" style="color:var(--accent);letter-spacing:.08em">LEVEL ${lv.n}</div><h3>${lv.name}</h3></div>
-      <span class="chip ${p.complete ? 'ok' : open ? 'acc' : 'bad'}">${p.complete ? 'Complete' : 'Available'}</span></div>
+    return `<section class="lvl ${p.complete ? 'done' : ''}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="mono small" style="color:var(--accent);letter-spacing:.08em">LEVEL ${lv.n}</div><h3>${lv.name}</h3></div>
+      <span class="chip ${p.complete ? 'ok' : 'acc'}">${p.complete ? 'Complete' : 'Available'}</span></div>
      <p class="muted small">${lv.blurb}</p>
      <div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div>
      <p class="small"><b>${p.mastered}</b> of ${p.total} cases mastered${lv.n < 5 ? ` \u00b7 ${p.need} needed to complete this level` : ''}</p>
-     ${open ? '' : `<p class="small" style="color:var(--warn,#f5b94a)">Master ${prev.need} of ${prev.total} Level ${lv.n - 1} cases to unlock (${prev.mastered} so far).</p>`}
-     <div class="row"><button class="btn primary sm" data-pl="${lv.n}" ${open ? '' : 'disabled'}>Practice this level</button><button class="btn sm" data-wl="${lv.n}">Watch &amp; learn</button></div>
      <details class="fold" style="margin-top:8px"><summary>${cs.length} cases${extras.length ? ` + ${extras.length} extra variants` : ''}</summary><div class="lvcases">${cs.concat(extras).map(c => `<a href="#/learn/case/${c.id}" class="lvc"><span>${esc(c.name)}</span>${masteryChip(c.id)}</a>`).join('')}</div></details></section>`; }).join('')}</div>`;
   $$('[data-pl]').forEach(b => b.onclick = () => { pf.stage = 'f2l'; pf.type = 'level'; pf.level = b.dataset.pl; startRandom(); });
   $$('[data-wl]').forEach(b => b.onclick = () => { LF.level = b.dataset.wl === '5' ? '' : b.dataset.wl; go('/learn'); }); }
+
 
 // ---------- learn ----------
 const LF = { q: '', diff: '', mastery: '', slot: '', level: '', sort: 'default' };
@@ -580,7 +576,7 @@ function mountTrainer(host, o) {
     $('#wN').onclick = () => { T.playing = false; stepFwd(); };
     $('#wPlay').onclick = play;
     $('#wS').onchange = e => { L.settings().speed = e.target.value; L.save(); };
-    const tp = $('#toPractice'); if (tp) tp.onclick = () => { if (!L.caseUnlocked(c)) return lockedToast(c); T.playing = false; restart(); };
+    const tp = $('#toPractice'); if (tp) tp.onclick = () => { T.playing = false; restart(); };
     const j = Math.max(T.shown, 0); mountMini('#baB', stateAfter(c, a, j)); mountMini('#baA', stateAfter(c, a, j + 1));
     if (!T.busy && !T.playing && T.step < a.length) view.showArrow(a[T.step]); else if (!T.busy) view.showArrow(null);
     caption(T.shown < 0 ? 'Start' : `After move <b>${T.step}</b> of ${a.length}`); }
@@ -850,7 +846,7 @@ function pOLLPractice(q) {
     '<div class="practice-custom" id="ollCustom" style="display:'+(pf.ollType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom OLL case list</b><small>Choose any combination from the edge and shape folders.</small></div><div class="row"><button class="btn sm" id="ollSelectAll" type="button">Select all</button><button class="btn sm" id="ollClear" type="button">Clear</button></div></div><div class="practice-folders">'+edgeFolder+folders+'</div></div>'+
     '<div class="practice-summary"><div><b id="ollPoolCount">'+ollPracticePool().length+' cases available</b><small id="ollPoolDescription"></small></div><button class="btn primary" id="startOLL" type="button">Start OLL practice</button></div></section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=oll"><b>Learn OLL</b><small>Study edge orientation and corner orientation before practising.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse the OLL patterns and reference algorithms.</small></a></div>';
-  $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
+  $$$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
     pf.ollType=b.dataset.ollMode;
     $$('[data-oll-mode]').forEach(x=>x.classList.toggle('on',x===b));
@@ -908,12 +904,12 @@ function pPractice(parts, q) {
       '<a class="btn primary" href="#/learn?stage=' + pf.stage + '">Open ' + names[pf.stage] + ' lessons</a></section>';
     return;
   }
-  $('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
-  $('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
+  $$('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
+  $$('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
   const modeOptions = [
     ['random', 'Random', 'A random available F2L case.'],
     ['level', 'By level', 'Focus on one learning level.'],
-    ['mixed', 'Mixed', 'Cycle across unlocked levels.'],
+    ['mixed', 'Mixed', 'Cycle across all levels.'],
     ['selected', 'Custom selection', 'Choose cases from A, B, and C.']
   ];
   const catOptions = [
@@ -946,7 +942,7 @@ function pPractice(parts, q) {
           '<option value="' + d + '"' + (L.settings().difficulty === d ? ' selected' : '') + '>' + (d === 'All' ? 'All difficulties' : d) + '</option>'
         ).join('') + '</select></label>' +
         '<label class="practice-control" id="practiceLevel" style="display:' + (pf.type === 'level' ? 'grid' : 'none') + '"><b>Level</b><select id="fLevel">' + [1,2,3,4,5].map(n =>
-          '<option value="' + n + '"' + (String(n) === pf.level ? ' selected' : '') + (L.levelUnlocked(n) ? '' : ' disabled') + '>Level ' + n + ': ' + L.LEVELS[n-1].name + (L.levelUnlocked(n) ? '' : ' · Locked') + '</option>'
+          '<option value="' + n + '"' + (String(n) === pf.level ? ' selected' : '') +  + '>Level ' + n + ': ' + L.LEVELS[n-1].name +  + '</option>'
         ).join('') + '</select></label>' +
       '</div>' +
       '<div class="practice-custom" id="practiceCustom" style="display:' + (pf.type === 'selected' ? 'block' : 'none') + '">' +
@@ -1021,7 +1017,7 @@ function pPractice(parts, q) {
   updateSummary();
 }
 
-function runPractice(q) { const c = L.byId(q.get('case')), mode = q.get('mode') || 'random'; if (!c || !c.verified) return go('/practice'); if (!L.caseUnlocked(c)) { lockedToast(c); return go('/levels'); }
+function runPractice(q) { const c = L.byId(q.get('case')), mode = q.get('mode') || 'random'; if (!c || !c.verified) return go('/practice');
   app.innerHTML = `<a class="back" href="#/practice">\u2039 Practice</a><div id="tr"></div>`;
   mountTrainer($('#tr'), { c, tab: 'practice', mode: 'practice', reason: mode === 'smart' ? nextReason : mode === 'due' ? 'This case is due for review from your own rating.' : mode === 'retry' ? 'You chose to retry this case from your mistakes.' : '',
     onNext: () => mode === 'smart' ? startSmart() : mode === 'retry' ? go('/practice') : mode === 'due' ? (L.dueCases().length ? go(`/practice/run?case=${L.dueCases()[0].id}&mode=due`) : go('/practice')) : startRandom() }); }
@@ -1031,7 +1027,7 @@ let timedAll = false;
 function timedPool() { const v = L.unlockedCases(); return timedAll ? v : v.filter(c => L.caseStats(c.id).successes >= 1); }
 function startTimed() { const p = timedPool(); if (!p.length) return; const q = p.length > 1 ? p.filter(c => c.id !== lastRandom) : p; const c = q[rand(q.length)]; lastRandom = c.id; go(`/timed/run?case=${c.id}`); }
 function pTimed(parts, q) {
-  if (parts[1] === 'run') { const c = L.byId(q.get('case')); if (!c) return go('/timed'); if (!L.caseUnlocked(c)) { lockedToast(c); return go('/levels'); }
+  if (parts[1] === 'run') { const c = L.byId(q.get('case')); if (!c) return go('/timed');
     app.innerHTML = `<a class="back" href="#/timed">\u2039 Timed challenge</a><div id="tr"></div>`;
     return void mountTrainer($('#tr'), { c, tab: 'practice', mode: 'timed', onNext: startTimed }); }
   const at = L.db().attempts.filter(a => a.timed), ok = at.filter(a => a.success && a.time != null), times = ok.map(a => a.time), best = times.length ? Math.min(...times) : null;
@@ -1092,9 +1088,10 @@ function pProgress() { const s = L.summary(), cs = L.verifiedCases().map(c => ({
   <div class="stat-row">${st('Level ' + s.level, 'Current level', `<a href="#/levels">See all levels</a>`)}${st(Math.round(s.completion * 100) + '%', 'Completion', `${s.mastered} of ${s.total} standard cases mastered`)}${st(ratio(ft.ok, ft.n), 'First-attempt accuracy', `${ft.ok} solved first try out of ${ft.n}`)}${st(ratio(s.successes, s.attempts), 'Overall success rate', `${s.successes} successful out of ${s.attempts} attempts`)}
    ${st(s.okNoHint, 'Solved without hints', `of ${s.successes} successful`)}${st(s.okHint, 'Solved with hints', `of ${s.successes} successful`)}${st(fmt(s.avgTime), 'Average solving time', 'successful timed attempts')}${st(fmt(s.bestTime), 'Best solving time', '')}
    ${st(s.attempts, 'Total practice attempts', `${s.hints} hint${s.hints === 1 ? '' : 's'} used`)}${st(s.due, 'Due for review', 'from your own ratings')}${st(s.streak, 'Day streak', '')}</div>
+  <section class="panel oll-progress-panel" style="margin:18px 0"><div class="practice-section-heading"><div><div class="kicker">STAGE 03 · OLL</div><h2>Last-layer orientation</h2><p class="muted small">OLL mastery is tracked separately, using the same cases in Learn, Library and Practice.</p></div><div class="row"><a class="btn sm" href="#/learn?stage=oll">Learn OLL</a><a class="btn sm primary" href="#/practice?stage=oll">Practise OLL</a></div></div><div class="stat-row" style="margin-top:12px"><div class="stat"><b>${oll.mastered}/57</b><span>Full OLL mastered</span></div><div class="stat"><b>${oll.tried}/57</b><span>Full OLL tried</span></div><div class="stat"><b>${oll.twoLookMastered}/10</b><span>2-Look OLL mastered</span></div><div class="stat"><b>${pct(oll.accuracy)}</b><span>OLL success rate</span></div></div><div class="oll-progress-groups">${OLL_DATA.groups().map(g=>{const mastered=g.items.filter(c=>OLL_DATA.stats(c.id).mastery==='Mastered').length;return '<div><span>'+esc(g.label)+'</span><b>'+mastered+'/'+g.items.length+'</b><i><em style="width:'+(mastered/Math.max(1,g.items.length)*100)+'%"></em></i></div>';}).join('')}</div></section>
   <div class="bar"><i style="width:${Math.round(s.completion * 100)}%"></i></div>
   <p class="muted small" style="margin-top:8px">${s.attempts < 10 ? `Only ${s.attempts} attempt${s.attempts === 1 ? '' : 's'} so far, so percentages can swing a lot. ` : ''}A case is Mastered after ${masteryRule(m)}. One good run is never enough.</p>
-  <div class="panel" style="margin-top:20px"><h3>Levels</h3><div class="lvmini">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), o = L.levelUnlocked(lv.n); return `<a href="#/levels" class="lm ${o ? '' : 'locked'}"><b>L${lv.n}</b><span>${lv.name}</span><div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div><small>${p.mastered + '/' + p.total + ' mastered'}</small></a>`; }).join('')}</div></div>
+  <div class="panel" style="margin-top:20px"><h3>Levels</h3><div class="lvmini">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n); return `<a href="#/levels" class="lm"><b>L${lv.n}</b><span>${lv.name}</span><div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div><small>${p.mastered + '/' + p.total + ' mastered'}</small></a>`; }).join('')}</div></div>
   <div class="panel"><h3>Recent performance</h3><p class="small">${s.recent.n ? `Last ${s.recent.n} attempt${s.recent.n === 1 ? '' : 's'}: <b>${s.recent.ok}</b> solved, <b>${s.recent.noHint}</b> without hints.` : 'No attempts yet.'}</p>
    <h3 style="margin-top:14px">Weakest cases</h3>${s.weakest.length ? `<div class="lvcases">${s.weakest.map(x => `<a class="lvc" href="#/learn/case/${x.c.id}"><span>${esc(x.c.name)}</span><span class="muted small">${pct(x.s.accuracy)} (${x.s.successes}/${x.s.attempts})${x.s.hints ? ' \u00b7 ' + x.s.hints + ' hints' : ''}</span></a>`).join('')}</div>` : '<p class="muted small">Weak cases show here once you have practised a few.</p>'}</div>
   <div class="panel" style="margin-top:20px"><h3>Improvement over time</h3><p class="muted small" style="margin-bottom:8px">Rolling accuracy over the last 5 attempts.</p>${chartSVG(L.history())}</div>
