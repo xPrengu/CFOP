@@ -17,12 +17,12 @@ const Logic = (() => {
   // ---------- storage ----------
   const KEY = 'f2l-trainer.v1';
   const DEFAULTS = { v: 1, settings: { speed: 'normal', view: 'focus', sound: false, timer: false, difficulty: 'All', hints: true,
-      mastery: { successes: 3, noHint: 3, accuracy: 0, window: 5 }, livePreview: true, turnMin: 30, guideSeen: false, unlockAll: false, levelsV2: true }, attempts: [], recog: [], seen: {}, cards: {} };
+      mastery: { successes: 3, noHint: 3, accuracy: 0, window: 5 }, livePreview: true, turnMin: 30, guideSeen: false, levelsV2: true }, attempts: [], recog: [], seen: {}, cards: {} };
   let mem = null; const store = (() => { try { const t = '__t'; localStorage.setItem(t, t); localStorage.removeItem(t); return localStorage; } catch (e) { return null; } })();
   function load() { if (mem) return mem; let d = null;
     try { d = JSON.parse(store && store.getItem(KEY)); } catch (e) { d = null; }
     mem = Object.assign({}, JSON.parse(JSON.stringify(DEFAULTS)), d || {});
-    mem.settings = Object.assign({}, DEFAULTS.settings, mem.settings || {}); mem.settings.mastery = Object.assign({}, DEFAULTS.settings.mastery, mem.settings.mastery || {});
+    mem.settings = Object.assign({}, DEFAULTS.settings, mem.settings || {}); delete mem.settings.unlockAll; mem.settings.mastery = Object.assign({}, DEFAULTS.settings.mastery, mem.settings.mastery || {});
     // levels update: the old default mastery rule (3 solves, 2 without hints, 80%) becomes "3 solves without hints"; custom rules are kept
     if (!mem.settings.levelsV2) { const m = mem.settings.mastery; if (m.successes === 3 && m.noHint === 2 && m.accuracy === 80 && m.window === 5) mem.settings.mastery = Object.assign({}, DEFAULTS.settings.mastery); mem.settings.levelsV2 = true; }
     return mem; }
