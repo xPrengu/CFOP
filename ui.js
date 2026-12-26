@@ -1065,7 +1065,7 @@ function pOLLPractice(q) {
     '<div class="practice-custom" id="ollCustom" style="display:'+(pf.ollType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom OLL case list</b><small>Select any combination of first-look edge cases and full OLL patterns.</small></div><div class="row"><button class="btn sm" id="ollSelectAll" type="button">Select all</button><button class="btn sm" id="ollClear" type="button">Clear</button></div></div><div class="practice-folders">'+edgeFolder+folders+'</div></div>'+
     '<div class="practice-summary"><div><b id="ollPoolCount">'+ollPracticePool().length+' cases available</b><small id="ollPoolDescription"></small></div><button class="btn primary" id="startOLL" type="button">Start interactive OLL practice</button></div></section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=oll"><b>Learn OLL</b><small>Study the 2-Look path, case patterns and algorithms before practice.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse the OLL cases and Focus Cube previews.</small></a></div>';
-  $('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
+  $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
@@ -1156,7 +1156,7 @@ function pPLLPractice(q) {
     '<div class="practice-custom" id="pllCustom" style="display:'+(pf.pllType==='selected'?'block':'none')+'"><div class="practice-custom-head"><div><b>Custom PLL case list</b><small>Select any combination from the five permutation folders.</small></div><div class="row"><button class="btn sm" id="pllSelectAll" type="button">Select all</button><button class="btn sm" id="pllClear" type="button">Clear</button></div></div><div class="practice-folders">'+folders+'</div></div>'+
     '<div class="practice-summary"><div><b id="pllPoolCount">'+pllPracticePool().length+' cases available</b><small id="pllPoolDescription"></small></div><button class="btn primary" id="startPLL" type="button">Start interactive PLL practice</button></div></section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn?stage=pll"><b>Learn PLL</b><small>Study corner and edge permutation, then explore all 21 cases.</small></a><a class="practice-shortcut" href="#/library"><b>Algorithm Library</b><small>Browse PLL side patterns and Focus Cube previews.</small></a></div>';
-  $('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
+  $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
   $$('[data-pll-mode]').forEach(b=>b.onclick=()=>{
@@ -1348,7 +1348,7 @@ function pPractice(parts, q) {
       '<a class="btn primary" href="#/learn?stage=' + pf.stage + '">Open ' + names[pf.stage] + ' lessons</a></section>';
     return;
   }
-  $('[data-pstage="cross"]').forEach(b => b.onclick = () => go('/practice?stage=cross'));
+  $$('[data-pstage="cross"]').forEach(b => b.onclick = () => go('/practice?stage=cross'));
   $('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
   $$('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
   $$('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
