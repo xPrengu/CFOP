@@ -57,7 +57,7 @@ const PLL_DATA = (() => {
     const meta=GROUP_META[group];
     return {id:'pll-'+name.toLowerCase(),name:name+' Perm',shortName:name,number:DEFINITIONS.findIndex(x=>x[0]===name)+1,
       group,groupLabel:meta.label,description:meta.description,algorithm,tokens,moves,moveCount:tokens.length,start,final,
-      pattern:topSidePattern(start),verified,error,twoLook:TWO_LOOK.has(name),twoLookOrder:TWO_LOOK_ORDER.indexOf(name),
+      pattern:topSidePattern(start),verified,error,twoLook:TWO_LOOK.has(name),twoLookStage:['T','Y'].includes(name)?'corners':['Ua','Ub','H','Z'].includes(name)?'edges':null,twoLookOrder:TWO_LOOK_ORDER.indexOf(name),
       stage:'pll',source:'J Perm 3x3 PLL reference'};
   }
   const cases=DEFINITIONS.map(makeCase);
