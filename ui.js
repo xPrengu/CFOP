@@ -1350,8 +1350,8 @@ function pPractice(parts, q) {
   }
   $$('[data-pstage="cross"]').forEach(b => b.onclick = () => go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
-  $('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
-  $('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
+  $$('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
+  $$('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
   const modeOptions = [
     ['random', 'Random', 'A random available F2L case.'],
     ['level', 'By level', 'Focus on one learning level.'],
