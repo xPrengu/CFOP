@@ -485,7 +485,7 @@ function mountTrainer(host, o) {
   const c = o.c, mode = o.mode, isOLL = o.stage === 'oll', n0 = () => alg().length;
   const T = { algIdx: 0, entered: [], hintLog: [], hintsUsed: 0, revealed: false, result: null, step: 0, shown: -1, playing: false, busy: false, tab: o.tab, dead: false,
     session: String(Date.now()) + Math.random().toString(36).slice(2, 6), t0: performance.now(), timerStart: mode === 'timed' ? performance.now() : null, finalTime: null,
-    compare: false, preview: true, locked: true, gesture: false, showGuide: false, undoRestart: null, note: '', showRef: !!isOLL, viewMode: prefs().view, front: prefs().front, ref: prefs().ref };
+    compare: false, preview: true, locked: true, gesture: false, showGuide: false, undoRestart: null, note: '', showRef: false, viewMode: prefs().view, front: prefs().front, ref: prefs().ref };
   const alg = () => c.algs[T.algIdx].moves;
   const hidden = () => mode !== 'learn' && !T.revealed && !(T.result && T.result.ok);
   host.innerHTML = `<div id="fsTop"></div><div id="trHead"></div><div class="trainer"><div class="cubepanel"><div class="cwrap"><div id="cubeHost"></div><div class="lg"><span><i class="a"></i>CORNER</span><span><i class="b"></i>EDGE</span><span><i class="c"></i>${isOLL ? "TOP LAYER" : "TARGET SLOT"}</span></div><div class="cube-caption" id="cap"></div><button class="pipbtn" id="pipGo" aria-label="Back to the cube"></button><button class="pipx" id="pipX" aria-label="Hide mini cube">\u2715</button></div><div class="lockrow" id="lockRow"></div><div class="cpbar">
