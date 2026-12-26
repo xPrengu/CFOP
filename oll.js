@@ -101,16 +101,25 @@ const OLL_DATA = (() => {
       elapsedMs:Number(result.elapsedMs)||0,ts:Date.now()});save();
   }
   function stats(id){
-    const a=load().attempts.filter(x=>x.caseId===id),ok=a.filter(x=>x.success),noHint=ok.filter(x=>!x.hinted);
-    return {attempts:a.length,successes:ok.length,failures:a.length-ok.length,noHintSuccesses:noHint.length,
+    const a=load().attempts.filter(x=>x.caseId===id);
+    const recall=a.filter(x=>x.task!=='recognition'),recognition=a.filter(x=>x.task==='recognition');
+    const recallOK=recall.filter(x=>x.success),noHint=recallOK.filter(x=>!x.hinted);
+    const recognitionOK=recognition.filter(x=>x.success);
+    return {attempts:a.length,successes:recallOK.length,failures:recall.length-recallOK.length,noHintSuccesses:noHint.length,
+      algorithmAttempts:recall.length,algorithmAccuracy:recall.length?recallOK.length/recall.length:null,
+      recognitionAttempts:recognition.length,recognitionSuccesses:recognitionOK.length,
+      recognitionAccuracy:recognition.length?recognitionOK.length/recognition.length:null,
       mastery:noHint.length>=3?'Mastered':a.length?'Learning':'Not Started',last:a.length?a[a.length-1].ts:load().seen[id]||null,
-      accuracy:a.length?ok.length/a.length:null};
+      accuracy:recall.length?recallOK.length/recall.length:null};
   }
   function summary(){
     const items=cases.map(c=>stats(c.id)),mastered=items.filter(x=>x.mastery==='Mastered').length;
     const tried=items.filter(x=>x.attempts>0).length,attempts=load().attempts.filter(x=>cases.some(c=>c.id===x.caseId));
+    const recall=attempts.filter(x=>x.task!=='recognition'),recognition=attempts.filter(x=>x.task==='recognition');
     const edge=edgeCases.map(c=>stats(c.id));
-    return {total:cases.length,mastered,tried,attempts:attempts.length,accuracy:attempts.length?attempts.filter(x=>x.success).length/attempts.length:null,
+    return {total:cases.length,mastered,tried,attempts:attempts.length,
+      accuracy:recall.length?recall.filter(x=>x.success).length/recall.length:null,
+      recognitionAttempts:recognition.length,recognitionAccuracy:recognition.length?recognition.filter(x=>x.success).length/recognition.length:null,
       twoLookMastered:twoLookCases().filter(c=>stats(c.id).mastery==='Mastered').length,
       twoLookTotal:twoLookCases().length,edgeCases:edgeCases.length};
   }
