@@ -249,7 +249,7 @@ function pLearn(parts, q) {
       return [key,{all:all.length,standard:standard.length,mastered}];
     }));
     const steps=[
-      {key:'A',title:'Find and prepare',subtitle:'Identify the matching corner and edge',body:'Locate a corner and the edge that share its three colours. Bring both pieces into the top layer while keeping the Cross and any solved pairs intact.',checks:['Identify the target slot from its two side centres.','Find the corner and matching edge by colour, not by where they happen to sit.','Check each piece’s orientation before pairing.']},
+      {key:'A',title:'Find and prepare',subtitle:'Identify the matching corner and edge',body:'Locate a corner and the edge that share the two side colours of the target slot. Bring both pieces into the top layer while keeping the Cross and any solved pairs intact.',checks:['Identify the target slot from its two side centres.','Find the corner and matching edge by colour, not by where they happen to sit.','Check each piece’s orientation before pairing.']},
       {key:'B',title:'Set up the pair',subtitle:'Connect the pieces in the correct orientation',body:'Position the corner and edge above their target slot. Join them into a pair without twisting the corner or blocking the slot.',checks:['Use U turns to line the pieces up.','Join the pieces so their shared colours match.','If they are separated or misoriented, set them up before inserting.']},
       {key:'C',title:'Insert the pair',subtitle:'Place the connected pair into its slot',body:'Open the target slot, move the pair into position, then close the slot. Protect the Cross and all pairs you have already solved.',checks:['Confirm the pair is above the matching front/right or front/left slot.','Open the slot before moving the pair down.','Check that the pair is solved and the earlier work is preserved.']}
     ];
@@ -435,7 +435,7 @@ function mountOLLCaseTrainer(host,c,opts={}) {
     const retryHint=!success&&task==='recall'?' You can correct the sequence and check this same case again.':'';
     setFeedback((success?'<b>Correct.</b> ':'<b>Not solved yet.</b> ')+message+retryHint+'<div class="muted small" style="margin-top:5px">'+taskCount+' '+taskLabel+' · '+st.mastery+' algorithm mastery</div>',success?'success':'error');
     const check=$('#ollCheck',host);if(check)check.disabled=lockAfterResult;
-    $('[data-oll-choice]',host).forEach(btn=>btn.disabled=lockAfterResult);
+    $$('[data-oll-choice]',host).forEach(btn=>btn.disabled=lockAfterResult);
   }
   if(isPractice&&task==='recall'){
     $('#ollCheck',host).onclick=()=>{
@@ -452,7 +452,7 @@ function mountOLLCaseTrainer(host,c,opts={}) {
     while(choices.length<3&&alternatives.length){const index=Math.floor(Math.random()*alternatives.length);choices.push(alternatives.splice(index,1)[0]);}
     choices.push(c);choices.sort(()=>Math.random()-.5);
     $('#ollRecognitionOptions',host).innerHTML=choices.map(x=>'<button class="oll-choice" type="button" data-oll-choice="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+esc(x.groupLabel)+'</small></button>').join('');
-    $$('[data-oll-choice]',host).forEach(btn=>btn.onclick=()=>{
+    $$$('[data-oll-choice]',host).forEach(btn=>btn.onclick=()=>{
       const correct=btn.dataset.ollChoice===c.id;
       finishAttempt(correct,correct?'You matched the top pattern to the correct case.':'The correct case is '+c.name+'. Compare its top-face pattern and side stickers.');
       if(!revealed)showAlgorithm();
@@ -914,9 +914,9 @@ function pOLLPractice(q) {
     $('#ollCustom').style.display=pf.ollType==='selected'?'block':'none';
     updateOLLCount();
   });
-  $('[data-oll-task]').forEach(b=>b.onclick=()=>{
+  $$('[data-oll-task]').forEach(b=>b.onclick=()=>{
     pf.ollTask=b.dataset.ollTask;
-    $('[data-oll-task]').forEach(x=>x.classList.toggle('on',x===b));
+    $$('[data-oll-task]').forEach(x=>x.classList.toggle('on',x===b));
     updateOLLCount();
   });
   $('#ollGroupSelect').onchange=e=>{pf.ollGroup=e.target.value;updateOLLCount();};
