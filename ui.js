@@ -965,7 +965,7 @@ function pOLLPractice(q) {
     const group=groups.find(g=>g.id===btn.dataset.ollSelectGroup);
     const groupCases=btn.dataset.ollSelectGroup==='edges'?edges:(group?group.items:[]);
     groupCases.forEach(c=>pf.ollSelected.add(c.id));
-    $('[data-oll-select]').forEach(box=>{if(groupCases.some(c=>c.id===box.dataset.ollSelect))box.checked=true;});
+    $$('[data-oll-select]').forEach(box=>{if(groupCases.some(c=>c.id===box.dataset.ollSelect))box.checked=true;});
     updateOLLCount();
   });
   $('#ollSelectAll').onclick=()=>{edges.concat(cases).forEach(c=>pf.ollSelected.add(c.id));$$('[data-oll-select]').forEach(box=>box.checked=true);updateOLLCount();};
