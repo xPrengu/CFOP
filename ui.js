@@ -386,19 +386,19 @@ function mountPageCubePreview(host,config) {
   let busy=false,cancelled=false,token=0;
   play.onclick=async()=>{
     if(!moves.length||busy||cancelled)return;
-    busy=true;const current=++token;play.disabled=true;play.textContent='Playing example…';
-    view.setState(config.state);
+    busy=true;const current=++token;play.disabled=true;reset.disabled=true;play.textContent='Playing example…';
+    setCube(view,config.state);
     try{
       for(const move of moves){
         if(cancelled||current!==token)break;
         await view.move(move,Math.max(220,Math.min(420,speedMs()*.55)));
       }
     }catch(error){console.warn('Stage preview interrupted:',error);}
-    if(!cancelled&&current===token){busy=false;play.disabled=false;play.textContent='Replay example';}
+    if(!cancelled&&current===token){busy=false;play.disabled=false;reset.disabled=false;play.textContent='Replay example';}
   };
   reset.onclick=()=>{
-    if(cancelled)return;
-    token++;busy=false;view.setState(config.state);view.setYaw(-38,config.face==='D'?62:-28);
+    if(cancelled||busy)return;
+    token++;setCube(view,config.state);view.setYaw(-38,config.face==='D'?62:-28);
     play.disabled=!moves.length;play.textContent=moves.length?'Play example':'No fixed algorithm';
   };
   onLeave(()=>{cancelled=true;token++;});
