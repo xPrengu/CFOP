@@ -130,23 +130,106 @@ function libBody() { const cs = libFilter(), small = !matchMedia('(min-width:981
   return h || '<p class="muted" style="margin-top:14px">No cases match these filters.</p>'; }
 function pLearn(parts, q) {
   if (parts[1] === 'case') return pCase(parts[2]);
-  const tab = q.get('tab') === 'moves' ? 'moves' : 'cases', slots = [...new Set(L.CASES.map(c => c.slot))];
+  const stageValue = (q.get('stage') || 'f2l').toLowerCase();
+  const stage = ['f2l', 'oll', 'pll'].includes(stageValue) ? stageValue : 'f2l';
+  const tab = q.get('tab') === 'moves' ? 'moves' : 'cases';
+  const slots = [...new Set(L.CASES.map(c => c.slot))];
   const opt = (v, t, cur) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`;
-  app.innerHTML = `<h1 class="page-title">Learn F2L</h1>
-   <div class="tabs" style="margin-top:16px"><button class="${tab === 'cases' ? 'on' : ''}" data-t="cases">Cases</button><button class="${tab === 'moves' ? 'on' : ''}" data-t="moves">Move guide</button></div>
-   ${tab === 'cases' ? `<div class="filters"><input id="lfQ" type="search" placeholder="Search cases" value="${esc(LF.q)}" aria-label="Search cases">
-    <select id="lfD" aria-label="Difficulty">${opt('', 'Any difficulty', LF.diff)}${['Beginner', 'Intermediate', 'Advanced'].map(d => opt(d, d, LF.diff)).join('')}</select>
-    <select id="lfM" aria-label="Mastery">${opt('', 'Any mastery', LF.mastery)}${['Not Started', 'Learning', 'Practicing', 'Mastered'].map(d => opt(d, d, LF.mastery)).join('')}</select>
-    <select id="lfL" aria-label="Level">${opt('', 'Any level', LF.level)}${[1, 2, 3, 4].map(n => opt(String(n), 'Level ' + n + ': ' + L.LEVELS[n - 1].name, LF.level)).join('')}</select>
-    <select id="lfS" aria-label="Target slot">${opt('', 'Any slot', LF.slot)}${slots.map(k => opt(k, SLOT_NAMES[k] + ' slot', LF.slot)).join('')}</select>
-    <select id="lfO" aria-label="Sort">${opt('default', 'Sort: stage order', LF.sort)}${opt('weak', 'Sort: weakest first', LF.sort)}${opt('recent', 'Sort: recently practised', LF.sort)}${opt('moves', 'Sort: fewest moves', LF.sort)}</select></div>` : ''}<div id="learnBody"></div>`;
-  $$('.tabs button').forEach(b => b.onclick = () => go('/learn' + (b.dataset.t === 'moves' ? '?tab=moves' : '')));
-  if (tab === 'moves') return moveGuide($('#learnBody'));
-  const redraw = () => { $('#learnBody').innerHTML = libBody(); };
-  $('#lfQ').oninput = e => { LF.q = e.target.value; redraw(); }; $('#lfD').onchange = e => { LF.diff = e.target.value; redraw(); }; $('#lfM').onchange = e => { LF.mastery = e.target.value; redraw(); };
-  $('#lfL').onchange = e => { LF.level = e.target.value; redraw(); }; $('#lfS').onchange = e => { LF.slot = e.target.value; redraw(); }; $('#lfO').onchange = e => { LF.sort = e.target.value; redraw(); };
-  redraw(); }
+  const coreTotal = L.CASES.filter(c => c.core && c.verified).length;
+  const coreMastered = L.CASES.filter(c => c.core && c.verified && L.masteryStatus(c.id) === 'Mastered').length;
+  const verifiedTotal = L.verifiedCases().length;
 
+  app.innerHTML = `<div class="learn-head">
+    <div><div class="kicker">THE CFOP METHOD</div><h1 class="page-title">Learn CFOP</h1>
+      <p class="sub">Follow the method in order, understand each stage, and learn the algorithms with guided practice.</p></div>
+    <a class="btn sm" href="#/library">Open Library</a>
+   </div>
+   <div class="stage-switch" role="tablist" aria-label="CFOP stages">
+    <button type="button" data-stage="f2l" class="${stage === 'f2l' ? 'on' : ''}" aria-selected="${stage === 'f2l'}"><b>01</b><span>F2L<small>First two layers</small></span><em>${coreMastered}/${coreTotal}</em></button>
+    <button type="button" data-stage="oll'" class="${stage === 'oll' ? 'on' : ''}" aria-selected="${stage === 'oll'}"><b>02</b><span>OLL<small>Orient last layer</small></span><em>57 cases</em></button>
+    <button type="button" data-stage="pll" class="${stage === 'pll' ? 'on' : ''}" aria-selected="${stage === 'pll'}"><b>03</b><span>PLL<small>Permute last layer</small></span><em>21 cases</em></button>
+   </div>
+   <div id="learnStage"></div>`;
+
+  $$('[data-stage]').forEach(b => b.onclick = () => go('/learn?stage=' + b.dataset.stage));
+  const host = $('#learnStage');
+
+  function renderF2L() {
+    host.innerHTML = `<section class="learn-stage-head">
+      <div><div class="kicker">STAGE 01 · FIRST TWO LAYERS</div><h2>Build F2L one pair at a time</h2>
+      <p class="muted">Match a corner with its edge, form a pair, then insert it into the correct slot. Work through the groups from A to C.</p></div>
+      <div class="learn-progress"><b>${coreMastered}/${coreTotal}</b><span>standard cases mastered</span><div class="bar"><i style="width:${coreTotal ? coreMastered / coreTotal * 100 : 0}%"></i></div></div>
+     </section>
+     <div class="tabs" style="margin-top:16px"><button class="${tab === 'cases' ? 'on' : ''}" data-t="cases">Case lessons</button><button class="${tab === 'moves' ? 'on' : ''}" data-t="moves">Move guide</button></div>
+     ${tab === 'cases' ? `<div class="filters"><input id="lfQ" type="search" placeholder="Search name, case ID, or algorithm" value="${esc(LF.q)}" aria-label="Search cases">
+      <select id="lfD" aria-label="Difficulty">${opt('', 'Any difficulty', LF.diff)}${['Beginner', 'Intermediate', 'Advanced'].map(d => opt(d, d, LF.diff)).join('')}</select>
+      <select id="lfM" aria-label="Mastery">${opt('', 'Any mastery', LF.mastery)}${['Not Started', 'Learning', 'Practicing', 'Mastered'].map(d => opt(d, d, LF.mastery)).join('')}</select>
+      <select id="lfL" aria-label="Level">${opt('', 'Any level', LF.level)}${[1, 2, 3, 4].map(n => opt(String(n), 'Level ' + n + ': ' + L.LEVELS[n - 1].name, LF.level)).join('')}</select>
+      <select id="lfS" aria-label="Target slot">${opt('', 'Any slot', LF.slot)}${slots.map(k => opt(k, SLOT_NAMES[k] + ' slot', LF.slot)).join('')}</select>
+      <select id="lfO" aria-label="Sort">${opt('default', 'Sort: stage order', LF.sort)}${opt('weak', 'Sort: weakest first', LF.sort)}${opt('recent', 'Sort: recently practised', LF.sort)}${opt('moves', 'Sort: fewest moves', LF.sort)}</select></div>
+      <div class="row learn-controls"><span class="muted small">${verifiedTotal} verified F2L cases in the database · grouped by learning stage</span>
+       <span class="row"><button class="btn sm" id="learnExpand">Expand all</button><button class="btn sm" id="learnCollapse">Collapse all</button></span></div>
+      <div id="learnBody"></div>` : `<div id="learnMoveBody"></div>`}`;
+
+    $$('.tabs button', host).forEach(b => b.onclick = () => go('/learn?stage=f2l' + (b.dataset.t === 'moves' ? '&tab=moves' : '')));
+    if (tab === 'moves') return moveGuide($('#learnMoveBody', host));
+
+    const redraw = () => { $('#learnBody', host).innerHTML = libBody(); };
+    $('#lfQ', host).oninput = e => { LF.q = e.target.value; redraw(); };
+    $('#lfD', host).onchange = e => { LF.diff = e.target.value; redraw(); };
+    $('#lfM', host).onchange = e => { LF.mastery = e.target.value; redraw(); };
+    $('#lfL', host).onchange = e => { LF.level = e.target.value; redraw(); };
+    $('#lfS', host).onchange = e => { LF.slot = e.target.value; redraw(); };
+    $('#lfO', host).onchange = e => { LF.sort = e.target.value; redraw(); };
+    $('#learnExpand', host).onclick = () => $$('.cat', $('#learnBody', host)).forEach(d => d.open = true);
+    $('#learnCollapse', host).onclick = () => $$('.cat', $('#learnBody', host)).forEach(d => d.open = false);
+    redraw();
+  }
+
+  function renderOLL() {
+    host.innerHTML = `<section class="learn-stage-head">
+      <div><div class="kicker">STAGE 02 · ORIENTATION OF THE LAST LAYER</div><h2>OLL: make the top face one colour</h2>
+      <p class="muted">OLL changes the orientation of the last-layer pieces while keeping the solved first two layers intact. Learn the two-look approach first, then move to full OLL.</p></div>
+      <div class="learn-progress"><b>0/57</b><span>full OLL algorithms loaded</span><div class="bar"><i style="width:0%"></i></div></div>
+     </section>
+     <div class="lesson-callout"><b>Prerequisite</b><p>Finish the Cross and all four F2L pairs first. The bottom two layers should remain solved before you begin OLL.</p></div>
+     <div class="lesson-grid">
+      <details class="lesson-card" open><summary><span class="lesson-number">01</span><span><b>Understand the goal</b><small>Orientation is not permutation</small></span></summary>
+       <div class="lesson-content"><p>Look only at the stickers on the top face. The goal is to make all four top-layer edges and all four top-layer corners show the top colour.</p><p>The side colours may still look mixed after OLL. That is expected: OLL orients the last layer; PLL will place those pieces in their final positions.</p></div></details>
+      <details class="lesson-card"><summary><span class="lesson-number">02</span><span><b>Learn 2-Look OLL</b><small>Orient edges, then orient corners</small></span></summary>
+       <div class="lesson-content"><ol><li><b>Edge orientation:</b> inspect the four top-layer edge stickers. Learn the dot, L-shape, and line patterns, then orient them to form the top cross.</li><li><b>Corner orientation:</b> keep the top cross intact and orient the four corners until the entire top face is solved.</li></ol><p class="muted small">The 2-look method reduces the recognition load while you build consistency.</p></div></details>
+      <details class="lesson-card"><summary><span class="lesson-number">03</span><span><b>Move to full OLL</b><small>Recognize all 57 cases</small></span></summary>
+       <div class="lesson-content"><p>After the two-look approach feels familiar, learn the 57 full OLL cases. Group similar patterns, recognize the top-face shape first, and then confirm the side-sticker clues before executing an algorithm.</p><p>Practice recognition separately from execution: identify the case before you start turning.</p></div></details>
+      <details class="lesson-card"><summary><span class="lesson-number">04</span><span><b>How to study each case</b><small>Recognition → algorithm → recall</small></span></summary>
+       <div class="lesson-content"><ol><li>Study the top pattern and side clues.</li><li>Watch the algorithm slowly while saying the notation.</li><li>Repeat it without looking, then check the resulting top face.</li><li>Mix it with previously learned cases so recognition becomes automatic.</li></ol></div></details>
+     </div>
+     <div class="data-status"><b>Algorithm practice is not enabled yet.</b><p>The OLL lesson path is visible, but its 57 case diagrams, verified algorithms, and cube starting states have not been added to this repository yet. They will appear here once validated; no placeholder algorithms are being presented as real cases.</p></div>`;
+  }
+
+  function renderPLL() {
+    host.innerHTML = `<section class="learn-stage-head">
+      <div><div class="kicker">STAGE 03 · PERMUTATION OF THE LAST LAYER</div><h2>PLL: put every last-layer piece in its place</h2>
+      <p class="muted">Once the entire top face is oriented, PLL moves the last-layer pieces into their correct positions to finish the solve.</p></div>
+      <div class="learn-progress"><b>0/21</b><span>full PLL algorithms loaded</span><div class="bar"><i style="width:0%"></i></div></div>
+     </section>
+     <div class="lesson-callout"><b>Prerequisite</b><p>Complete OLL first: the top face should be one colour, while the side colours may still be out of order.</p></div>
+     <div class="lesson-grid">
+      <details class="lesson-card" open><summary><span class="lesson-number">01</span><span><b>Understand the goal</b><small>Position, not orientation</small></span></summary>
+       <div class="lesson-content"><p>Keep the top face oriented. Your task is to move the corners and edges around the last layer until every side matches its centre.</p><p>Use the side stickers to recognize which pieces need to move. Do not judge the case from the top face alone.</p></div></details>
+      <details class="lesson-card"><summary><span class="lesson-number">02</span><span><b>Learn 2-Look PLL</b><small>Permute corners, then edges</small></span></summary>
+       <div class="lesson-content"><ol><li><b>Corner permutation:</b> identify whether the corners are already placed, need an adjacent swap, or need a diagonal swap.</li><li><b>Edge permutation:</b> identify the remaining edge cycle or swap pattern. Learn the common U, H, and Z edge-permutation patterns.</li></ol><p class="muted small">This breaks the last-layer permutation into two smaller recognition tasks.</p></div></details>
+      <details class="lesson-card"><summary><span class="lesson-number">03</span><span><b>Move to full PLL</b><small>Recognize all 21 cases</small></span></summary>
+       <div class="lesson-content"><p>After 2-Look PLL is reliable, learn all 21 full PLL cases. Use the complete side pattern, recognize the case, and choose one algorithm you can execute consistently.</p></div></details>
+      <details class="lesson-card"><summary><span class="lesson-number">04</span><span><b>How to study each case</b><small>Spot the pattern before turning</small></span></summary>
+       <div class="lesson-content"><ol><li>Find matching blocks and headlights on the side faces.</li><li>Identify which pieces are cycling or swapping.</li><li>Execute the algorithm, then use U turns only to align the solved faces when needed.</li><li>Mix cases during practice so you learn recognition, not just move sequences.</li></ol></div></details>
+     </div>
+     <div class="data-status"><b>Algorithm practice is not enabled yet.</b><p>The PLL lesson path is visible, but its 21 case diagrams, verified algorithms, and cube starting states have not been added to this repository yet. They will appear here once validated; no placeholder algorithms are being presented as real cases.</p></div>`;
+  }
+
+  if (stage === 'f2l') renderF2L();
+  else if (stage === 'oll') renderOLL();
+  else renderPLL();
+}
 // ---------- move guide ----------
 const MOVE_FACES = [['U', 'Up'], ['D', 'Down'], ['R', 'Right'], ['L', 'Left'], ['F', 'Front'], ['B', 'Back'], ['x', 'Rotate x'], ['y', 'Rotate y'], ['z', 'Rotate z']];
 function moveGuide(host) {
