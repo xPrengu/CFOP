@@ -150,8 +150,8 @@ function pLibrary(){
     if(active&&!list.length)return '';
     return `<details class="lib-group" data-oll-group="${g.id}" ${expandedOLLGroups.has(g.id)?'open':''}><summary><span class="group-mark">${g.label.slice(0,1)}</span><span class="group-name"><b>${g.label}</b><small>${g.description}</small></span><span class="group-count">${list.length}/${g.items.length}</span></summary><div class="cases oll-card-grid">${list.map(ollCaseCard).join('')||'<p class="muted small">No cases match the current search.</p>'}</div></details>`;
   }).join('');
-  host.innerHTML=`<details class="lib-stage" data-stage="f2l" ${expandedStages.has('f2l')?'open':''}><summary><span class="stage-index">01</span><span class="stage-name"><b>F2L</b><small>First two layers · pair and insert all four corner-edge pairs</small></span><span class="stage-count">${cases.length} cases</span></summary><div class="lib-stage-body">${f2lGroups||'<p class="muted">No F2L cases match your search.</p>'}</div></details>
-   <details class="lib-stage" data-stage="oll" ${expandedStages.has('oll')?'open':''}><summary><span class="stage-index">02</span><span class="stage-name"><b>OLL</b><small>Orient the last layer · 14 recognition groups</small></span><span class="stage-count">${ollCases.length}/57</span></summary><div class="lib-stage-body">${twoLookMarkup}${shapeGroups}</div></details>
+  host.innerHTML=`<details class="lib-stage" data-stage="f2l" ${expandedStages.has('f2l')?'open':''}><summary><span class="stage-index">02</span><span class="stage-name"><b>F2L</b><small>First two layers · pair and insert all four corner-edge pairs</small></span><span class="stage-count">${cases.length} cases</span></summary><div class="lib-stage-body">${f2lGroups||'<p class="muted">No F2L cases match your search.</p>'}</div></details>
+   <details class="lib-stage" data-stage="oll" ${expandedStages.has('oll')?'open':''}><summary><span class="stage-index">03</span><span class="stage-name"><b>OLL</b><small>Orient the last layer · 14 recognition groups</small></span><span class="stage-count">${ollCases.length}/57</span></summary><div class="lib-stage-body">${twoLookMarkup}${shapeGroups}</div></details>
    <div class="lib-stage-locked"><span class="stage-index">03</span><span class="stage-name"><b>PLL</b><small>Permute the last layer</small></span><span class="stage-count">21 algorithms</span><span class="muted small">Coming next</span></div>`;
   $('#libraryCount').textContent=`${cases.length} F2L · ${ollCases.length} OLL`;
   $$('details[data-stage]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedStages.add(d.dataset.stage);else expandedStages.delete(d.dataset.stage);}));
@@ -233,9 +233,9 @@ function pLearn(parts, q) {
     <a class="btn sm" href="#/library">Open Library</a>
    </div>
    <div class="stage-switch" role="tablist" aria-label="CFOP stages">
-    <button type="button" data-stage="f2l" class="${stage === 'f2l' ? 'on' : ''}" aria-selected="${stage === 'f2l'}"><b>01</b><span>F2L<small>First two layers</small></span><em>${coreMastered}/${coreTotal}</em></button>
-    <button type="button" data-stage="oll" class="${stage === 'oll' ? 'on' : ''}" aria-selected="${stage === 'oll'}"><b>02</b><span>OLL<small>Orient last layer</small></span><em>${OLL_DATA.summary().mastered}/57 mastered</em></button>
-    <button type="button" data-stage="pll" class="${stage === 'pll' ? 'on' : ''}" aria-selected="${stage === 'pll'}"><b>03</b><span>PLL<small>Permute last layer</small></span><em>21 cases</em></button>
+    <button type="button" data-stage="f2l" class="${stage === 'f2l' ? 'on' : ''}" aria-selected="${stage === 'f2l'}"><b>02</b><span>F2L<small>First two layers</small></span><em>${coreMastered}/${coreTotal}</em></button>
+    <button type="button" data-stage="oll" class="${stage === 'oll' ? 'on' : ''}" aria-selected="${stage === 'oll'}"><b>03</b><span>OLL<small>Orient last layer</small></span><em>${OLL_DATA.summary().mastered}/57 mastered</em></button>
+    <button type="button" data-stage="pll" class="${stage === 'pll' ? 'on' : ''}" aria-selected="${stage === 'pll'}"><b>04</b><span>PLL<small>Permute last layer</small></span><em>21 cases</em></button>
    </div>
    <div id="learnStage"></div>`;
 
@@ -244,7 +244,7 @@ function pLearn(parts, q) {
 
   function renderF2L() {
     host.innerHTML = `<section class="learn-stage-head">
-      <div><div class="kicker">STAGE 01 · FIRST TWO LAYERS</div><h2>Build F2L one pair at a time</h2>
+      <div><div class="kicker">STAGE 02 · FIRST TWO LAYERS</div><h2>Build F2L one pair at a time</h2>
       <p class="muted">Match a corner with its edge, form a pair, then insert it into the correct slot. Work through the groups from A to C.</p></div>
       <div class="learn-progress"><b>${coreMastered}/${coreTotal}</b><span>standard cases mastered</span><div class="bar"><i style="width:${coreTotal ? coreMastered / coreTotal * 100 : 0}%"></i></div></div>
      </section>
@@ -281,7 +281,7 @@ function pLearn(parts, q) {
     const corners=OLL_DATA.cases.filter(c=>c.twoLookStep===2);
     const groupMarkup=groups=>groups.map(g=>`<details class="oll-shape-group" data-oll-learn-group="${g.id}" ${g.id==='oclL'?'open':''}><summary><span><b>${g.label}</b><small>${g.description}</small></span><em>${g.items.length} cases</em></summary><div class="oll-card-grid">${g.items.map(ollCaseCard).join('')}</div></details>`).join('');
     host.innerHTML=`<section class="learn-stage-head">
-      <div><div class="kicker">STAGE 02 · ORIENTATION OF THE LAST LAYER</div><h2>OLL: orient the last layer</h2>
+      <div><div class="kicker">STAGE 03 · ORIENTATION OF THE LAST LAYER</div><h2>OLL: orient the last layer</h2>
       <p class="muted">Keep the Cross and all four F2L pairs solved. OLL turns every yellow last-layer sticker upward; the side colours may still be out of position until PLL.</p></div>
       <div class="learn-progress"><b>${stats.mastered}/57</b><span>full OLL cases mastered</span><div class="bar"><i style="width:${stats.mastered/57*100}%"></i></div></div>
      </section>
@@ -311,7 +311,7 @@ function pLearn(parts, q) {
 
   function renderPLL() {
     host.innerHTML = `<section class="learn-stage-head">
-      <div><div class="kicker">STAGE 03 · PERMUTATION OF THE LAST LAYER</div><h2>PLL: put every last-layer piece in its place</h2>
+      <div><div class="kicker">STAGE 04 · PERMUTATION OF THE LAST LAYER</div><h2>PLL: put every last-layer piece in its place</h2>
       <p class="muted">Once the entire top face is oriented, PLL moves the last-layer pieces into their correct positions to finish the solve.</p></div>
       <div class="learn-progress"><b>0/21</b><span>full PLL algorithms loaded</span><div class="bar"><i style="width:0%"></i></div></div>
      </section>
@@ -826,9 +826,8 @@ function runOLLPractice(q) {
 function pOLLPractice(q) {
   const requested=q&&q.get('set');
   if(requested&&['two-look','all','group','selected'].includes(requested))pf.ollType=requested;
-  const cases=OLL_DATA.cases,edges=OLL_DATA.edgeCases,groups=OLL_DATA.groups(),twoLook=OLL_DATA.twoLookCases();
+  const cases=OLL_DATA.cases,edges=OLL_DATA.edgeCases,groups=OLL_DATA.groups();
   if(!['two-look','all','group','selected'].includes(pf.ollType))pf.ollType='two-look';
-  const selectedPool=twoLook.concat(cases).filter((c,i,a)=>a.findIndex(x=>x.id===c.id)===i&&pf.ollSelected.has(c.id));
   const modeOptions=[
     ['two-look','2-Look OLL','10 cases · orient edges, then corners'],
     ['all','Full OLL','All 57 verified algorithms'],
