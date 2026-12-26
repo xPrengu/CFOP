@@ -38,6 +38,23 @@ function mountCube(host, c, st, o = {}) {
 const setCube = (view, st) => { view.decor.slotSlots = new Set(E.targetPositions(st, view.caseRef.slot)); view.setState(st); };
 const stateAfter = (c, moves, n) => E.applySeq(c.start, moves.slice(0, n));
 
+let caseCubeObserver = null;
+function hydrateCaseCubePreviews(root) {
+  const nodes = $$('[data-cube-case]', root || document);
+  const mountOne = node => {
+    if (!node || !node.isConnected || node.dataset.mounted === '1') return;
+    const c = L.byId(node.dataset.cubeCase);
+    if (!c || !Array.isArray(c.start) || c.start.length !== 54) return;
+    node.dataset.mounted = '1';
+    mountCube(node, c, c.start, { mini: true, mode: 'full' });
+    node.classList.add('cube-ready');
+  };
+  if (typeof IntersectionObserver === 'undefined') { nodes.forEach(mountOne); return; }
+  if (!caseCubeObserver) caseCubeObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => { if (entry.isIntersecting) { caseCubeObserver.unobserve(entry.target); mountOne(entry.target); } });
+  }, { rootMargin: '220px 0px' });
+  nodes.forEach(node => { if (node.dataset.mounted !== '1') caseCubeObserver.observe(node); });
+}
 // ---------- notation guide ----------
 const notationHTML = open => `<details class="fold nota" ${open ? 'open' : ''}><summary>How to read the moves</summary>
   <p class="small" style="margin-top:8px"><b>U D R L F B</b> are the faces: Up, Down, Right, Left, Front, Back. A letter on its own turns that face a quarter turn clockwise.</p>
@@ -91,7 +108,8 @@ function pLibrary(){
    <div class="lib-stage-locked"><span class="stage-index">03</span><span class="stage-name"><b>PLL</b><small>Permute the last layer</small></span><span class="stage-count">21 algorithms</span><span class="muted small">Not loaded</span></div>`;
   $('#libraryCount').textContent=`${cases.length} F2L cases`;
   $$('details[data-stage]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedStages.add(d.dataset.stage);else expandedStages.delete(d.dataset.stage);}));
-  $$('details[data-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedGroups.add(d.dataset.group);else expandedGroups.delete(d.dataset.group);}));
+  $('details[data-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedGroups.add(d.dataset.group);else expandedGroups.delete(d.dataset.group);}));
+  hydrateCaseCubePreviews(host);
  }
  search.oninput=render;difficulty.onchange=render;
  $('#libraryExpand').onclick=()=>{$$('details',host).forEach(d=>d.open=true);expandedStages.add('f2l');['A','B','C'].forEach(k=>expandedGroups.add(k));};
@@ -122,31 +140,21 @@ function pLevels() { const s = L.summary(), cur = L.currentLevel();
 // ---------- learn ----------
 const LF = { q: '', diff: '', mastery: '', slot: '', level: '', sort: 'default' };
 const SLOT_NAMES = { FR: 'Front-right', FL: 'Front-left', BR: 'Back-right', BL: 'Back-left' };
-function cubeThumb(c) {
-  const st = Array.isArray(c.start) && c.start.length === 54 ? c.start : E.solved();
-  const project = p => [50 + 16 * p[0] - 16 * p[2], 48 + 9 * p[0] + 9 * p[2] - 18 * p[1]];
-  const faces = {
-    U: { normal: [0,1,0], corners: (x,y,z) => [[x-.32,1,z-.32],[x+.32,1,z-.32],[x+.32,1,z+.32],[x-.32,1,z+.32]] },
-    F: { normal: [0,0,1], corners: (x,y,z) => [[x-.32,y+.32,1],[x+.32,y+.32,1],[x+.32,y-.32,1],[x-.32,y-.32,1]] },
-    R: { normal: [1,0,0], corners: (x,y,z) => [[1,y+.32,z+.32],[1,y+.32,z-.32],[1,y-.32,z-.32],[1,y-.32,z+.32]] }
-  };
-  const draw = key => E.SLOTS.map((slot, i) => {
-    const f = faces[key]; if (slot.normal.some((v,j) => v !== f.normal[j])) return '';
-    const points = f.corners(...slot.pos).map(p => project(p).map(n => n.toFixed(1)).join(',')).join(' ');
-    const color = E.colorOfId(st[i]);
-    return `<polygon points="${points}" fill="var(--c${color})" stroke="#090c10" stroke-width="1.8" stroke-linejoin="round"/>`;
-  }).join('');
-  return `<svg class="case-cube-thumb" viewBox="0 0 100 94" role="img" aria-label="Cube preview for ${esc(c.name)}"><path d="M50 8 88 29 88 67 50 88 12 67 12 29Z" fill="#090d12" opacity=".42"/>${draw('U')}${draw('F')}${draw('R')}</svg>`;
+function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1;
+  return '<a class="casecard casecard-visual" href="#/learn/case/' + c.id + '">' +
+    '<div class="casecard-head"><strong>' + esc(c.name) + '</strong>' + masteryChip(c.id) + '</div>' +
+    '<div class="casecard-info"><div class="alg">' + esc(algText(c.alg)) + '</div>' +
+    '<div class="muted small case-meta">' + c.moves + ' moves · ' + (SLOT_NAMES[c.slot] || c.slot) + ' slot' +
+      (st.attempts ? ' · ' + pct(st.accuracy) + ' (' + st.successes + '/' + st.attempts + ')' : '') + '</div>' +
+    '<div class="chips">' + diffChip(c.difficulty) +
+      (c.core || c.level ? '<span class="chip">Level ' + c.level + '</span>' : '') +
+      (L.caseUnlocked(c) ? '' : '<span class="chip bad">🔒 Locked</span>') +
+      (c.tag === 'flowchart' ? '<span class="chip acc">From the flowchart</span>' : c.core ? '<span class="chip">Standard case ' + c.classId + '</span>' : '<span class="chip">Additional standard' + (c.classId ? ' · same case as ' + c.classId : '') + '</span>') +
+      (alts > 0 ? '<span class="chip ok">+' + alts + ' verified alternative' + (alts > 1 ? 's' : '') + '</span>' : '') +
+      (c.verified ? '' : '<span class="chip bad">Unverified: not playable</span>') + '</div></div>' +
+    '<div class="casecard-preview"><div class="case-cube-host" data-cube-case="' + c.id + '" aria-hidden="true"></div></div>' +
+    '</a>';
 }
-function caseCard(c) { const s = L.caseStats(c.id), alts = c.algs.length - 1;
-  return `<a class="casecard casecard-visual" href="#/learn/case/${c.id}">
-   <div class="casecard-head"><strong>${esc(c.name)}</strong>${masteryChip(c.id)}</div>
-   <div class="casecard-info"><div class="alg">${esc(algText(c.alg))}</div>
-    <div class="muted small case-meta">${c.moves} moves · ${SLOT_NAMES[c.slot] || c.slot} slot${s.attempts ? ' · ' + pct(s.accuracy) + ' (' + s.successes + '/' + s.attempts + ')' : ''}</div>
-    <div class="chips">${diffChip(c.difficulty)}${c.core || c.level ? `<span class="chip">Level ${c.level}</span>` : ''}${L.caseUnlocked(c) ? '' : '<span class="chip bad">🔒 Locked</span>'}${c.tag === 'flowchart' ? '<span class="chip acc">From the flowchart</span>' : c.core ? `<span class="chip">Standard case ${c.classId}</span>` : `<span class="chip">Additional standard${c.classId ? ' · same case as ' + c.classId : ''}</span>`}${alts > 0 ? `<span class="chip ok">+${alts} verified alternative${alts > 1 ? 's' : ''}</span>` : ''}${c.verified ? '' : '<span class="chip bad">Unverified: not playable</span>'}</div>
-   </div>
-   <div class="casecard-preview">${cubeThumb(c)}</div>
-  </a>`; }
 function libFilter() { const rank = c => { const s = L.caseStats(c.id); return s.attempts ? (s.accuracy - Math.min(.3, s.hints / (s.attempts * 10))) : 2; };
   let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || String(c.level) === LF.level) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
   if (LF.sort === 'weak') cs = cs.slice().sort((a, b) => rank(a) - rank(b));
@@ -203,7 +211,7 @@ function pLearn(parts, q) {
     $$('.tabs button', host).forEach(b => b.onclick = () => go('/learn?stage=f2l' + (b.dataset.t === 'moves' ? '&tab=moves' : '')));
     if (tab === 'moves') return moveGuide($('#learnMoveBody', host));
 
-    const redraw = () => { $('#learnBody', host).innerHTML = libBody(); };
+    const redraw = () => { const body = $('#learnBody', host); body.innerHTML = libBody(); hydrateCaseCubePreviews(body); };
     $('#lfQ', host).oninput = e => { LF.q = e.target.value; redraw(); };
     $('#lfD', host).onchange = e => { LF.diff = e.target.value; redraw(); };
     $('#lfM', host).onchange = e => { LF.mastery = e.target.value; redraw(); };
