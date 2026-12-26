@@ -281,7 +281,7 @@ function pLearn(parts, q) {
    </div>
    <div id="learnStage"></div>`;
 
-  $('[data-stage]').forEach(b => b.onclick = () => go('/learn?stage=' + b.dataset.stage));
+  $$('[data-stage]').forEach(b => b.onclick = () => go('/learn?stage=' + b.dataset.stage));
   const crossStageTab=$('[data-stage="cross"]'); if(crossStageTab) { crossStageTab.classList.toggle('on',stage==='cross'); crossStageTab.setAttribute('aria-selected',String(stage==='cross')); }
   const host = $('#learnStage');
 
