@@ -62,7 +62,7 @@ const notationHTML = open => `<details class="fold nota" ${open ? 'open' : ''}><
   <p class="small muted" style="margin-top:8px">Clockwise and anticlockwise are judged by looking straight at the face being turned. The cyan arrow on the cube shows the direction. <b>x y z</b> turn the whole cube like R, U and F.</p></details>`;
 
 // ---------- router ----------
-const NAV = [['home', 'Home'], ['library', 'Library'], ['learn', 'Learn'], ['levels', 'Levels'], ['practice', 'Practice'], ['review', 'Review Mistakes'], ['progress', 'Progress'], ['settings', 'Settings']];
+const NAV = [['home', 'Home'], ['library', 'Library'], ['learn', 'Learn'], ['levels', 'Levels'], ['practice', 'Practice'], ['progress', 'Progress'], ['settings', 'Settings']];
 function buildHeader() { $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}</a>`).join('');
   $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); }
 function parseHash() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [path, q] = h.split('?'); return { parts: path.split('/'), q: new URLSearchParams(q || '') }; }
@@ -70,7 +70,7 @@ function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */
   const { parts, q } = parseHash(), top = parts[0]; $('#nav').classList.remove('open');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
   window.scrollTo(0, 0);
-  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, review: pReview, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); }
+  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); }
   catch (err) { console.error(err); app.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><p style="margin-top:12px"><a class="btn" href="#/home">Back to home</a></p></div>`; } }
 window.addEventListener('hashchange', route);
 const go = h => { location.hash = h; };
@@ -87,7 +87,7 @@ function pHome(){
  app.innerHTML=`<section class="hero"><div class="mono small" style="color:var(--accent)">CFOP TRAINER</div><h1>Master CFOP, one step at a time.</h1><p class="sub">Learn recognition and practise verified algorithms on an interactive cube.</p><div class="row"><a class="btn primary" href="#/learn">Start F2L learning</a><a class="btn" href="#/library">Explore library</a></div></section>
  <section class="card"><h3>CFOP learning roadmap</h3><div class="grid">${CFOP_STAGES.map((st,i)=>`<article class="panel"><div class="mono small">0${i+1} / ${st.id.toUpperCase()}</div><h3>${st.name}</h3><p class="muted small">${st.description}</p>${st.available?`<p class="small">${s.coreMastered}/${s.coreTotal} standard cases mastered</p><div class="row"><a class="btn sm primary" href="#/learn">Learn</a><a class="btn sm" href="#/practice">Practice</a></div>`:'<span class="chip">Not available yet</span>'}</article>`).join('')}</div></section>
  <div class="card smart"><div><div class="mono small" style="color:var(--accent)">SMART PRACTICE</div><h3>Let the trainer choose your next case</h3><p class="muted small">Based on accuracy, hints, speed and review schedule.</p></div><button class="btn primary" id="smartBtn">Smart Practice</button></div>
- <div class="menu">${[['library','Algorithm Library','Browse verified cases.'],['learn','Learn','Study notation and guided demonstrations.'],['practice','Practice','Execute algorithms on the interactive cube.'],['review','Review Mistakes','Retry difficult cases.'],['progress','Progress','Track mastery and solving times.'],['levels','F2L Levels','Follow five structured F2L levels.']].map(([k,t,d])=>`<a class="card" href="#/${k}"><h3>${t}</h3><p class="muted small">${d}</p></a>`).join('')}</div>
+ <div class="menu">${[['library','Algorithm Library','Browse verified cases.'],['learn','Learn','Study notation and guided demonstrations.'],['practice','Practice','Execute algorithms on the interactive cube.'],['progress','Progress','Track mastery and solving times.'],['levels','F2L Levels','Follow five structured F2L levels.']].map(([k,t,d])=>`<a class="card" href="#/${k}"><h3>${t}</h3><p class="muted small">${d}</p></a>`).join('')}</div>
  <div class="stat-row"><div class="stat"><b>Level ${s.level}</b><span>${s.mastered}/${s.total} cases mastered</span></div><div class="stat"><b>${pct(s.accuracy)}</b><span>Success rate</span></div><div class="stat"><b>${s.attempts}</b><span>Attempts</span></div><div class="stat"><b>${s.streak}</b><span>Day streak</span></div></div>`;
  $('#smartBtn').onclick=startSmart;
 }
@@ -108,7 +108,7 @@ function pLibrary(){
    <div class="lib-stage-locked"><span class="stage-index">03</span><span class="stage-name"><b>PLL</b><small>Permute the last layer</small></span><span class="stage-count">21 algorithms</span><span class="muted small">Not loaded</span></div>`;
   $('#libraryCount').textContent=`${cases.length} F2L cases`;
   $$('details[data-stage]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedStages.add(d.dataset.stage);else expandedStages.delete(d.dataset.stage);}));
-  $('details[data-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedGroups.add(d.dataset.group);else expandedGroups.delete(d.dataset.group);}));
+  $$('details[data-group]',host).forEach(d=>d.addEventListener('toggle',()=>{if(d.open)expandedGroups.add(d.dataset.group);else expandedGroups.delete(d.dataset.group);}));
   hydrateCaseCubePreviews(host);
  }
  search.oninput=render;difficulty.onchange=render;
@@ -121,16 +121,16 @@ function startSmart() { const r = L.recommend(); if (!r) return toast('No verifi
 // ---------- levels ----------
 function lockedToast(c) { const n = Math.min(4, c.level || 1), p = L.levelProgress(n - 1); toast(`Locked: master ${p.need} of ${p.total} Level ${n - 1} cases to unlock Level ${n}.`); }
 function pLevels() { const s = L.summary(), cur = L.currentLevel();
-  app.innerHTML = `<h1 class="page-title">Levels</h1><p class="sub">Five steps from basic inserts to all 41 standard F2L cases. A case is mastered after ${L.settings().mastery.noHint} solves without hints. Master 80% of a level to unlock the next.</p>
+  app.innerHTML = `<h1 class="page-title">Levels</h1><p class="sub">Five focused steps from basic inserts to advanced F2L. All five levels are available; use their case groups to guide your practice. A case is mastered after ${L.settings().mastery.noHint} solves without hints.</p>
   <div class="stat-row"><div class="stat"><b>Level ${cur}</b><span>Current level</span></div><div class="stat"><b>${s.coreMastered}/${s.coreTotal}</b><span>Standard cases mastered</span></div><div class="stat"><b>${Math.round(s.completion * 100)}%</b><span>Library complete</span></div></div>
   <div class="bar"><i style="width:${Math.round(s.completion * 100)}%"></i></div>
   <div class="levels">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), open = L.levelUnlocked(lv.n), extras = L.levelExtras(lv.n), prev = lv.n > 1 ? L.levelProgress(lv.n - 1) : null;
     const cs = L.levelCases(lv.n);
     return `<section class="lvl ${open ? '' : 'locked'} ${p.complete ? 'done' : ''}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="mono small" style="color:var(--accent);letter-spacing:.08em">LEVEL ${lv.n}</div><h3>${lv.name}</h3></div>
-      <span class="chip ${p.complete ? 'ok' : open ? 'acc' : 'bad'}">${p.complete ? 'Complete' : open ? 'Unlocked' : '\ud83d\udd12 Locked'}</span></div>
+      <span class="chip ${p.complete ? 'ok' : open ? 'acc' : 'bad'}">${p.complete ? 'Complete' : 'Available'}</span></div>
      <p class="muted small">${lv.blurb}</p>
      <div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div>
-     <p class="small"><b>${p.mastered}</b> of ${p.total} cases mastered${lv.n < 5 ? ` \u00b7 ${p.need} needed to unlock Level ${lv.n + 1}` : ''}</p>
+     <p class="small"><b>${p.mastered}</b> of ${p.total} cases mastered${lv.n < 5 ? ` \u00b7 ${p.need} needed to complete this level` : ''}</p>
      ${open ? '' : `<p class="small" style="color:var(--warn,#f5b94a)">Master ${prev.need} of ${prev.total} Level ${lv.n - 1} cases to unlock (${prev.mastered} so far).</p>`}
      <div class="row"><button class="btn primary sm" data-pl="${lv.n}" ${open ? '' : 'disabled'}>Practice this level</button><button class="btn sm" data-wl="${lv.n}">Watch &amp; learn</button></div>
      <details class="fold" style="margin-top:8px"><summary>${cs.length} cases${extras.length ? ` + ${extras.length} extra variants` : ''}</summary><div class="lvcases">${cs.concat(extras).map(c => `<a href="#/learn/case/${c.id}" class="lvc"><span>${esc(c.name)}</span>${masteryChip(c.id)}</a>`).join('')}</div></details></section>`; }).join('')}</div>`;
@@ -800,7 +800,7 @@ function pPractice(parts, q) {
 function runPractice(q) { const c = L.byId(q.get('case')), mode = q.get('mode') || 'random'; if (!c || !c.verified) return go('/practice'); if (!L.caseUnlocked(c)) { lockedToast(c); return go('/levels'); }
   app.innerHTML = `<a class="back" href="#/practice">\u2039 Practice</a><div id="tr"></div>`;
   mountTrainer($('#tr'), { c, tab: 'practice', mode: 'practice', reason: mode === 'smart' ? nextReason : mode === 'due' ? 'This case is due for review from your own rating.' : mode === 'retry' ? 'You chose to retry this case from your mistakes.' : '',
-    onNext: () => mode === 'smart' ? startSmart() : mode === 'retry' ? go('/review') : mode === 'due' ? (L.dueCases().length ? go(`/practice/run?case=${L.dueCases()[0].id}&mode=due`) : go('/practice')) : startRandom() }); }
+    onNext: () => mode === 'smart' ? startSmart() : mode === 'retry' ? go('/practice') : mode === 'due' ? (L.dueCases().length ? go(`/practice/run?case=${L.dueCases()[0].id}&mode=due`) : go('/practice')) : startRandom() }); }
 
 // ---------- timed ----------
 let timedAll = false;
@@ -828,7 +828,7 @@ function pMistake(q) { const at = L.db().attempts, i = +q.get('i'), a = at[i], c
   const fw = a.firstWrong, isRef = !a.algName || a.algName === 'Reference', exp = a.expected, got = a.submitted, s = L.caseStats(c.id);
   const none = { what: 'No move was expected here.', corner: '', edge: '', why: 'The reference was already finished.' }, info = exp[fw] ? L.stepInfo(c, exp, fw, isRef) : none, mine = got[fw] ? L.stepInfo(c, got, fw, false) : none;
   const L2 = Math.max(exp.length, got.length), row = (arr, other, lab) => `<div><span class="lab">${lab}</span>${Array.from({ length: L2 }, (_, k) => arr[k] ? `<span class="m ${k === fw ? 'x' : other[k] === arr[k] ? 'ok' : 'x'}">${nice(arr[k])}</span>` : '').join('')}</div>`;
-  app.innerHTML = `<a class="back" href="#/review">\u2039 Review Mistakes</a><h1 class="page-title" style="font-size:26px">${esc(c.name)}</h1>
+  app.innerHTML = `<a class="back" href="#/review">\u2039 Practice history</a><h1 class="page-title" style="font-size:26px">${esc(c.name)}</h1>
    <p class="muted small">${new Date(a.ts).toLocaleString()} \u00b7 ${s.attempts} attempt${s.attempts > 1 ? 's' : ''} on this case \u00b7 ${a.hints || 0} hint${a.hints === 1 ? '' : 's'} \u00b7 ${a.time != null ? fmt(a.time) : 'untimed'}</p>
    <div class="panel"><div class="cmp">${row(got, exp, 'Yours')}${row(exp, got, 'Expected')}</div>
     <p style="margin-top:10px">First incorrect move: <b>position ${fw + 1}</b>. You entered <b class="mono">${nice(got[fw] || '?')}</b>; expected <b class="mono">${nice(exp[fw] || '?')}</b>.</p></div>
@@ -841,9 +841,9 @@ function pMistake(q) { const at = L.db().attempts, i = +q.get('i'), a = at[i], c
     mountCube($('#mmE'), c, se, { mini: true, mode: L.settings().view }); mountCube($('#mmY'), c, sy, { mini: true, mode: L.settings().view }); };
   $$('#mmSeg button').forEach(b => b.onclick = () => { $$('#mmSeg button').forEach(x => x.classList.toggle('on', x === b)); draw(b.dataset.k); }); draw('at'); }
 function pReview(parts, q) { if (parts && parts[1] === 'mistake') return pMistake(q); const r = L.mistakeReport();
-  if (!r.any) { app.innerHTML = `<h1 class="page-title">Review Mistakes</h1><div class="panel" style="margin-top:18px"><h3>No attempts yet</h3><p class="muted">Every failed submission is saved here with the first wrong move, so you can see patterns and retry. Try a practice case first.</p><p style="margin-top:12px"><a class="btn primary" href="#/practice">Start practising</a></p></div>`; return; }
+  if (!r.any) { app.innerHTML = `<h1 class="page-title">Practice history</h1><div class="panel" style="margin-top:18px"><h3>No attempts yet</h3><p class="muted">Every failed submission is saved here with the first wrong move, so you can see patterns and retry. Try a practice case first.</p><p style="margin-top:12px"><a class="btn primary" href="#/practice">Start practising</a></p></div>`; return; }
   const acc = s => pct(s.accuracy);
-  app.innerHTML = `<h1 class="page-title">Review Mistakes</h1><p class="sub">Cases that need the most attention, sorted by what the numbers say, not by when you last saw them.</p>
+  app.innerHTML = `<h1 class="page-title">Practice history</h1><p class="sub">Cases that need the most attention, sorted by what the numbers say, not by when you last saw them.</p>
    ${r.patterns.length ? `<div class="panel" style="margin-top:18px"><h3>Patterns in your mistakes</h3>${r.patterns.slice(0, 3).map(p => `<p style="margin-top:6px">You swapped <b class="mono">${nice(p.pair.split(' / ')[0])}</b> and <b class="mono">${nice(p.pair.split(' / ')[1])}</b> ${p.n} time${p.n > 1 ? 's' : ''}.</p>`).join('')}
      <p class="muted small" style="margin-top:8px">Same face, wrong direction is the most common slip. Watch for the tick (\u2032) in the box before you submit.</p>
      <p style="margin-top:12px"><button class="btn sm primary" id="patBtn">Practise a case that uses ${nice(r.patterns[0].pair.split(' / ')[0][0])}</button></p></div>` : ''}
@@ -870,7 +870,7 @@ function pProgress() { const s = L.summary(), cs = L.verifiedCases().map(c => ({
    ${st(s.attempts, 'Total practice attempts', `${s.hints} hint${s.hints === 1 ? '' : 's'} used`)}${st(s.due, 'Due for review', 'from your own ratings')}${st(s.streak, 'Day streak', '')}</div>
   <div class="bar"><i style="width:${Math.round(s.completion * 100)}%"></i></div>
   <p class="muted small" style="margin-top:8px">${s.attempts < 10 ? `Only ${s.attempts} attempt${s.attempts === 1 ? '' : 's'} so far, so percentages can swing a lot. ` : ''}A case is Mastered after ${masteryRule(m)}. One good run is never enough.</p>
-  <div class="panel" style="margin-top:20px"><h3>Levels</h3><div class="lvmini">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), o = L.levelUnlocked(lv.n); return `<a href="#/levels" class="lm ${o ? '' : 'locked'}"><b>L${lv.n}</b><span>${lv.name}</span><div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div><small>${o ? p.mastered + '/' + p.total + ' mastered' : '\ud83d\udd12 locked'}</small></a>`; }).join('')}</div></div>
+  <div class="panel" style="margin-top:20px"><h3>Levels</h3><div class="lvmini">${L.LEVELS.map(lv => { const p = L.levelProgress(lv.n), o = L.levelUnlocked(lv.n); return `<a href="#/levels" class="lm ${o ? '' : 'locked'}"><b>L${lv.n}</b><span>${lv.name}</span><div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div><small>${p.mastered + '/' + p.total + ' mastered'}</small></a>`; }).join('')}</div></div>
   <div class="panel"><h3>Recent performance</h3><p class="small">${s.recent.n ? `Last ${s.recent.n} attempt${s.recent.n === 1 ? '' : 's'}: <b>${s.recent.ok}</b> solved, <b>${s.recent.noHint}</b> without hints.` : 'No attempts yet.'}</p>
    <h3 style="margin-top:14px">Weakest cases</h3>${s.weakest.length ? `<div class="lvcases">${s.weakest.map(x => `<a class="lvc" href="#/learn/case/${x.c.id}"><span>${esc(x.c.name)}</span><span class="muted small">${pct(x.s.accuracy)} (${x.s.successes}/${x.s.attempts})${x.s.hints ? ' \u00b7 ' + x.s.hints + ' hints' : ''}</span></a>`).join('')}</div>` : '<p class="muted small">Weak cases show here once you have practised a few.</p>'}</div>
   <div class="panel" style="margin-top:20px"><h3>Improvement over time</h3><p class="muted small" style="margin-bottom:8px">Rolling accuracy over the last 5 attempts.</p>${chartSVG(L.history())}</div>
@@ -887,14 +887,14 @@ function pSettings() { const st = L.settings(), m = st.mastery;
    <label class="f">Default cube display<select id="sView"><option value="focus" ${st.view === 'focus' ? 'selected' : ''}>Focus Cube</option><option value="full" ${st.view === 'full' ? 'selected' : ''}>Full Cube</option></select></label>
    <label class="f">Default difficulty<select id="sDiff">${['All', 'Beginner', 'Intermediate', 'Advanced'].map(d => `<option ${st.difficulty === d ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
    <label class="f">Turn sensitivity<select id="sTurn">${[[22, 'Easy (short drags count)'], [30, 'Normal'], [42, 'Firm (longer drags needed)']].map(([v, t]) => `<option value="${v}" ${(st.turnMin || 30) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-   ${sw('sUnlock', 'Unlock all levels', st.unlockAll, 'Skip the 80% rule and practise any case right away.')}${sw('sSound', 'Sound effects', st.sound, 'Short tones for moves, right and wrong answers.')}${sw('sTimer', 'Manual practice timer', st.timer, 'Adds a Start timer button to practice. Off by default so learning stays unhurried.')}${sw('sHints', 'Hints available', st.hints, 'Turn off to practise without hints or the reveal button.')}
+   ${sw('sSound', 'Sound effects', st.sound, 'Short tones for moves, right and wrong answers.')}${sw('sTimer', 'Manual practice timer', st.timer, 'Adds a Start timer button to practice. Off by default so learning stays unhurried.')}${sw('sHints', 'Hints available', st.hints, 'Turn off to practise without hints or the reveal button.')}
    <div class="card"><h3>Mastery requirements</h3><p class="muted small" style="margin-bottom:10px">A case is Mastered when these are met (an accuracy of 0 means it is ignored). Default: 3 solves without hints.</p><div class="form">
     <label class="f">Successful attempts<input type="number" min="1" max="20" id="mS" value="${m.successes}"></label><label class="f">...of which without hints<input type="number" min="0" max="20" id="mH" value="${m.noHint}"></label>
     <label class="f">Recent accuracy (%)<input type="number" min="0" max="100" id="mA" value="${m.accuracy}"></label><label class="f">Recent attempts counted<input type="number" min="1" max="20" id="mW" value="${m.window}"></label></div></div>
    <div class="card"><h3>Your data</h3><p class="muted small" style="margin-bottom:10px">Everything is stored in this browser only.</p><div class="row"><button class="btn" id="sExport">Export progress (JSON)</button><button class="btn danger" id="sReset">Reset all progress</button></div></div></div>`;
   const bind = (id, fn, ev = 'onchange') => { $('#' + id)[ev] = fn; };
   bind('sSpeed', e => { st.speed = e.target.value; L.save(); }); bind('sView', e => { st.view = e.target.value; L.save(); }); bind('sDiff', e => { st.difficulty = e.target.value; L.save(); }); bind('sTurn', e => { st.turnMin = +e.target.value; L.save(); });
-  bind('sUnlock', e => { st.unlockAll = e.target.checked; L.save(); }); bind('sSound', e => { st.sound = e.target.checked; L.save(); if (st.sound) sfx.ok(); }); bind('sTimer', e => { st.timer = e.target.checked; L.save(); }); bind('sHints', e => { st.hints = e.target.checked; L.save(); });
+  bind('sSound', e => { st.sound = e.target.checked; L.save(); if (st.sound) sfx.ok(); }); bind('sTimer', e => { st.timer = e.target.checked; L.save(); }); bind('sHints', e => { st.hints = e.target.checked; L.save(); });
   const num = (id, key, lo, hi) => bind(id, e => { const v = Math.max(lo, Math.min(hi, parseInt(e.target.value, 10) || lo)); e.target.value = v; m[key] = v; L.save(); });
   num('mS', 'successes', 1, 20); num('mH', 'noHint', 0, 20); num('mA', 'accuracy', 0, 100); num('mW', 'window', 1, 20);
   bind('sExport', () => { const json = L.exportJSON(); let dl = false;
