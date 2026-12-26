@@ -258,6 +258,7 @@ function libBody() { const cs = libFilter(), small = !matchMedia('(min-width:981
 function pLearn(parts, q) {
   if (parts[1] === 'case') return pCase(parts[2]);
   if (parts[1] === 'oll') return pOLLCase(parts[2]);
+  if (parts[1] === 'pll') return pPLLCase(parts[2]);
   const stageValue = (q.get('stage') || 'f2l').toLowerCase();
   const stage = ['f2l', 'oll', 'pll'].includes(stageValue) ? stageValue : 'f2l';
   const tab = q.get('tab') === 'moves' ? 'moves' : 'cases';
@@ -275,7 +276,7 @@ function pLearn(parts, q) {
    <div class="stage-switch" role="tablist" aria-label="CFOP stages">
     <button type="button" data-stage="f2l" class="${stage === 'f2l' ? 'on' : ''}" aria-selected="${stage === 'f2l'}"><b>02</b><span>F2L<small>First two layers</small></span><em>${coreMastered}/${coreTotal}</em></button>
     <button type="button" data-stage="oll" class="${stage === 'oll' ? 'on' : ''}" aria-selected="${stage === 'oll'}"><b>03</b><span>OLL<small>Orient last layer</small></span><em>${OLL_DATA.summary().mastered}/57 mastered</em></button>
-    <button type="button" data-stage="pll" class="${stage === 'pll' ? 'on' : ''}" aria-selected="${stage === 'pll'}"><b>04</b><span>PLL<small>Permute last layer</small></span><em>21 cases</em></button>
+    <button type="button" data-stage="pll" class="${stage === 'pll' ? 'on' : ''}" aria-selected="${stage === 'pll'}"><b>04</b><span>PLL<small>Permute last layer</small></span><em>${PLL_DATA.summary().mastered}/21 mastered</em></button>
    </div>
    <div id="learnStage"></div>`;
 
@@ -388,23 +389,33 @@ function pLearn(parts, q) {
   }
 
   function renderPLL() {
-    host.innerHTML = `<section class="learn-stage-head">
-      <div><div class="kicker">STAGE 04 · PERMUTATION OF THE LAST LAYER</div><h2>PLL: put every last-layer piece in its place</h2>
-      <p class="muted">Once the entire top face is oriented, PLL moves the last-layer pieces into their correct positions to finish the solve.</p></div>
-      <div class="learn-progress"><b>0/21</b><span>full PLL algorithms loaded</span><div class="bar"><i style="width:0%"></i></div></div>
-     </section>
-     <div class="lesson-callout"><b>Prerequisite</b><p>Complete OLL first: the top face should be one colour, while the side colours may still be out of order.</p></div>
-     <div class="lesson-grid">
-      <details class="lesson-card" open><summary><span class="lesson-number">01</span><span><b>Understand the goal</b><small>Position, not orientation</small></span></summary>
-       <div class="lesson-content"><p>Keep the top face oriented. Your task is to move the corners and edges around the last layer until every side matches its centre.</p><p>Use the side stickers to recognize which pieces need to move. Do not judge the case from the top face alone.</p></div></details>
-      <details class="lesson-card"><summary><span class="lesson-number">02</span><span><b>Learn 2-Look PLL</b><small>Permute corners, then edges</small></span></summary>
-       <div class="lesson-content"><ol><li><b>Corner permutation:</b> identify whether the corners are already placed, need an adjacent swap, or need a diagonal swap.</li><li><b>Edge permutation:</b> identify the remaining edge cycle or swap pattern. Learn the common U, H, and Z edge-permutation patterns.</li></ol><p class="muted small">This breaks the last-layer permutation into two smaller recognition tasks.</p></div></details>
-      <details class="lesson-card"><summary><span class="lesson-number">03</span><span><b>Move to full PLL</b><small>Recognize all 21 cases</small></span></summary>
-       <div class="lesson-content"><p>After 2-Look PLL is reliable, learn all 21 full PLL cases. Use the complete side pattern, recognize the case, and choose one algorithm you can execute consistently.</p></div></details>
-      <details class="lesson-card"><summary><span class="lesson-number">04</span><span><b>How to study each case</b><small>Spot the pattern before turning</small></span></summary>
-       <div class="lesson-content"><ol><li>Find matching blocks and headlights on the side faces.</li><li>Identify which pieces are cycling or swapping.</li><li>Execute the algorithm, then use U turns only to align the solved faces when needed.</li><li>Mix cases during practice so you learn recognition, not just move sequences.</li></ol></div></details>
-     </div>
-     <div class="data-status"><b>Algorithm practice is not enabled yet.</b><p>The PLL lesson path is visible, but its 21 case diagrams, verified algorithms, and cube starting states have not been added to this repository yet. They will appear here once validated; no placeholder algorithms are being presented as real cases.</p></div>`;
+    const stats=PLL_DATA.summary(),groups=PLL_DATA.groups(),twoLook=PLL_DATA.twoLookCases();
+    const cornerCases=twoLook.filter(c=>c.twoLookStage==='corners');
+    const edgeCases=twoLook.filter(c=>c.twoLookStage==='edges');
+    const groupMarkup=list=>list.map(g=>'<details class="oll-shape-group pll-learn-group" data-pll-learn-group="'+g.id+'" '+(g.id==='edges'?'open':'')+'><summary><span><b>'+g.label+'</b><small>'+g.description+'</small></span><em>'+g.items.length+' cases</em></summary><div class="oll-card-grid pll-card-grid">'+g.items.map(pllCaseCard).join('')+'</div></details>').join('');
+    host.innerHTML='<section class="learn-stage-head">'+
+      '<div><div class="kicker">STAGE 04 · PERMUTATION OF THE LAST LAYER</div><h2>PLL: put every last-layer piece in its place</h2>'+
+      '<p class="muted">OLL has already made the top face one colour. PLL moves the top-layer corners and edges into their correct positions so all six sides match their centres.</p></div>'+
+      '<div class="learn-progress"><b>'+stats.mastered+'/21</b><span>full PLL cases mastered</span><div class="bar"><i style="width:'+(stats.mastered/21*100)+'%"></i></div><small class="muted">'+stats.tried+'/21 cases practised</small></div>'+
+    '</section>'+
+    '<div class="lesson-callout"><b>Recommended starting point: 2-Look PLL</b><p>First permute the corners using T or Y. Then permute the edges using Ua, Ub, H or Z. These six algorithms are enough to solve every PLL in two smaller steps.</p><div class="row" style="margin-top:10px"><a class="btn primary sm" href="#/practice?stage=pll&set=two-look">Practise 2-Look PLL</a><span class="muted small">'+stats.twoLookMastered+'/6 mastered</span></div></div>'+
+    '<div class="oll-two-look-grid">'+
+      '<section class="oll-lesson-block"><div class="oll-block-head"><div><div class="kicker">LOOK 1</div><h3>Permute the corners</h3><p class="muted small">Keep yellow on top. Use T-perm for an adjacent corner swap or Y-perm for a diagonal corner swap.</p></div><span class="chip">2 cases</span></div><div class="oll-card-grid pll-card-grid">'+cornerCases.map(pllCaseCard).join('')+'</div></section>'+
+      '<section class="oll-lesson-block"><div class="oll-block-head"><div><div class="kicker">LOOK 2</div><h3>Permute the edges</h3><p class="muted small">After the corners are placed, identify the edge cycle or swap: Ua, Ub, H or Z.</p></div><span class="chip">4 cases</span></div><div class="oll-card-grid pll-card-grid">'+edgeCases.map(pllCaseCard).join('')+'</div></section>'+
+    '</div>'+
+    '<section class="oll-full-library"><div class="oll-block-head"><div><div class="kicker">FULL PLL</div><h2>All 21 cases</h2><p class="muted small">Use the side stickers, matching blocks and headlights to recognize the permutation. Every case includes a real starting cube state.</p></div><span class="practice-total">'+stats.tried+'/21 tried</span></div>'+
+      '<div class="library-toolbar"><input id="pllLearnSearch" type="search" placeholder="Search PLL name, group, or algorithm" aria-label="Search PLL cases"></div>'+
+      '<div id="pllLearnGroups">'+groupMarkup(groups)+'</div></section>'+
+    '<div class="data-status"><b>21 verified PLL cases loaded.</b><p>All starting states preserve the solved Cross, F2L and OLL. Applying each reference algorithm returns the cube to the solved state, with final U alignment accepted.</p></div>';
+    const groupHost=$('#pllLearnGroups',host);
+    const redraw=()=>{
+      const q=$('#pllLearnSearch',host).value.trim().toLowerCase();
+      const filtered=PLL_DATA.groups().map(g=>({...g,items:g.items.filter(c=>[c.name,c.id,c.algorithm,c.groupLabel,c.shortName].join(' ').toLowerCase().includes(q))})).filter(g=>!q||g.items.length);
+      groupHost.innerHTML=groupMarkup(filtered);
+      hydratePLLCasePreviews(host);
+    };
+    $('#pllLearnSearch',host).oninput=redraw;
+    hydratePLLCasePreviews(host);
   }
 
   if (stage === 'f2l') renderF2L();
