@@ -147,7 +147,7 @@ function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */
   const restoreF2LScroll = !!(previous && previous.parts[0] === 'learn' && previous.parts[1] === 'case' && top === 'learn' && parts[1] !== 'case' && (q.get('stage') || 'f2l') === 'f2l');
   lastRoute = { parts: parts.slice(), q: new URLSearchParams(q) };
   app.dataset.page=top; document.body.dataset.page=top; $('#nav').classList.remove('open');
-  $('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
   window.scrollTo(0, 0);
   try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); if (restoreF2LScroll) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, f2lOverviewScrollY))); }
   catch (err) { console.error(err); app.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><p style="margin-top:12px"><a class="btn" href="#/home">Back to home</a></p></div>`; } }
@@ -574,8 +574,8 @@ function pLearn(parts, q) {
     );
     const f2lPreviewCase=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0];
     if(f2lPreviewCase)mountPageCubePreview(host,{stage:'f2l',caseData:f2lPreviewCase,state:f2lPreviewCase.start,moves:f2lPreviewCase.alg,badge:'F2L · '+f2lPreviewCase.slot,eyebrow:'STAGE 02 · FIRST TWO LAYERS',title:'See a corner-edge pair come together',description:'The highlighted corner and edge belong together. Watch the verified example connect the pair and insert it into the correct slot.',note:'Representative verified F2L case · '+f2lPreviewCase.name});
-    $('[data-f2l-order-start]',host).forEach(button=>button.onclick=()=>openF2LOrder(button.dataset.f2lOrderStart,button.dataset.resume==='1'));
-    $('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
+    $$('[data-f2l-order-start]',host).forEach(button=>button.onclick=()=>openF2LOrder(button.dataset.f2lOrderStart,button.dataset.resume==='1'));
+    $$('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
     if(tab==='moves'){moveGuide($('#learnMoveBody',host));return;}
     let openGroups=new Set(['A']);
     const redraw=()=>{
