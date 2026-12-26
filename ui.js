@@ -394,7 +394,7 @@ function mountOLLCaseTrainer(host,c,opts={}) {
   let revealed=!isPractice,answered=false,busy=false,choices=[],animationToken=0;
   const stat=OLL_DATA.stats(c.id),groupText=c.groupLabel||'2-Look edge orientation';
   const algMarkup=()=>'<div class="oll-algorithm">'+esc(algText(c.tokens))+'</div>';
-  host.innerHTML='<div class="oll-trainer">'+
+  host.innerHTML='<div class="oll-trainer '+(isPractice?'is-practice':'is-learn')+' '+(task==='recognition'?'is-recognition':'is-recall')+'">'+
     '<div class="oll-trainer-head"><div><div class="kicker">'+(isPractice?'OLL PRACTICE':'OLL CASE LESSON')+'</div><h1>'+esc(c.name)+'</h1><p class="muted small">'+esc(groupText)+' · '+c.moveCount+' moves</p></div>'+
     '<span class="chip '+(stat.mastery==='Mastered'?'ok':stat.attempts?'acc':'')+'">'+stat.mastery+'</span></div>'+
     '<div class="oll-trainer-grid"><div class="oll-cube-panel"><div id="ollCaseCube"></div><div class="oll-pattern-row"><span class="muted small">Top-face recognition</span>'+ollPatternHTML(c)+'</div></div>'+
@@ -425,14 +425,17 @@ function mountOLLCaseTrainer(host,c,opts={}) {
   const reveal=$('#ollReveal',host);
   if(reveal)reveal.onclick=()=>{showAlgorithm();setFeedback('<b>Algorithm revealed.</b> Try saying the sequence and replaying it.','hint');};
   function finishAttempt(success,message){
-    if(answered)return;answered=true;
+    if(answered)return;
+    const lockAfterResult=success||task==='recognition';
+    if(lockAfterResult)answered=true;
     OLL_DATA.recordAttempt(c.id,{success:success,hinted:revealed,task:task,elapsedMs:performance.now()-started});
     const st=OLL_DATA.stats(c.id);
     const taskCount=task==='recognition'?st.recognitionSuccesses:st.successes;
     const taskLabel=task==='recognition'?'recognition answers correct':'algorithm solves';
-    setFeedback((success?'<b>Correct.</b> ':'<b>Not solved yet.</b> ')+message+'<div class="muted small" style="margin-top:5px">'+taskCount+' '+taskLabel+' · '+st.mastery+' algorithm mastery</div>',success?'success':'error');
-    const check=$('#ollCheck',host);if(check)check.disabled=true;
-    $$('[data-oll-choice]',host).forEach(btn=>btn.disabled=true);
+    const retryHint=!success&&task==='recall'?' You can correct the sequence and check this same case again.':'';
+    setFeedback((success?'<b>Correct.</b> ':'<b>Not solved yet.</b> ')+message+retryHint+'<div class="muted small" style="margin-top:5px">'+taskCount+' '+taskLabel+' · '+st.mastery+' algorithm mastery</div>',success?'success':'error');
+    const check=$('#ollCheck',host);if(check)check.disabled=lockAfterResult;
+    $('[data-oll-choice]',host).forEach(btn=>btn.disabled=lockAfterResult);
   }
   if(isPractice&&task==='recall'){
     $('#ollCheck',host).onclick=()=>{
@@ -442,9 +445,10 @@ function mountOLLCaseTrainer(host,c,opts={}) {
       const success=!!normalized&&E.isGoal(final)&&OLL_DATA.topOriented(normalized.state);
       finishAttempt(success,success?'The yellow top face is completely oriented and the first two layers remain solved.':'The cube does not yet have a fully oriented top face with the first two layers preserved.');
     };
+    $('#ollAnswer',host).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#ollCheck',host).click();}};
   }
   if(isPractice&&task==='recognition'){
-    const pool=opts.pool||OLL_DATA.cases,alternatives=[...new Map(pool.concat(OLL_DATA.cases).filter(x=>x.id!==c.id).map(x=>[x.id,x])).values()];
+    const pool=opts.pool||OLL_DATA.cases,choicePool=pool.length>=4?pool:OLL_DATA.cases,alternatives=choicePool.filter(x=>x.id!==c.id);
     while(choices.length<3&&alternatives.length){const index=Math.floor(Math.random()*alternatives.length);choices.push(alternatives.splice(index,1)[0]);}
     choices.push(c);choices.sort(()=>Math.random()-.5);
     $('#ollRecognitionOptions',host).innerHTML=choices.map(x=>'<button class="oll-choice" type="button" data-oll-choice="'+x.id+'"><b>'+esc(x.name)+'</b><small>'+esc(x.groupLabel)+'</small></button>').join('');
@@ -850,19 +854,34 @@ function startOLLPractice(excludeId) {
   if(pool.length>1&&excludeId)pool=pool.filter(c=>c.id!==excludeId);
   const c=pool[rand(pool.length)];
   pf.lastOLL=c.id;
-  go('/practice/oll?case='+encodeURIComponent(c.id)+'&task='+encodeURIComponent(pf.ollTask));
+  const params=new URLSearchParams({case:c.id,task:pf.ollTask,set:pf.ollType});
+  if(pf.ollType==='group')params.set('group',pf.ollGroup);
+  if(pf.ollType==='selected')params.set('selected',[...pf.ollSelected].join(','));
+  go('/practice/oll?'+params.toString());
 }
 function runOLLPractice(q) {
+  const set=q.get('set');
+  if(set&&['two-look','all','group','selected'].includes(set))pf.ollType=set;
+  const group=q.get('group');
+  if(group&&OLL_DATA.groups().some(g=>g.id===group))pf.ollGroup=group;
+  if(pf.ollType==='selected'&&q.has('selected'))pf.ollSelected=new Set(q.get('selected').split(',').filter(id=>OLL_DATA.byId(id)?.verified));
+  const task=q.get('task')==='recognition'?'recognition':'recall';
+  pf.ollTask=task;
   const c=OLL_DATA.byId(q.get('case'));
   if(!c||!c.verified)return go('/practice?stage=oll');
   OLL_DATA.markSeen(c.id);
-  const task=q.get('task')==='recognition'?'recognition':'recall';
-  app.innerHTML='<a class="back" href="#/practice?stage=oll">‹ OLL Practice</a><div id="ollPracticeTrainer"></div>';
-  mountOLLCaseTrainer($('#ollPracticeTrainer'),c,{mode:'practice',task,pool:ollPracticePool(),onNext:()=>startOLLPractice(c.id)});
+  const pool=ollPracticePool();
+  app.innerHTML='<a class="back" href="#/practice?stage=oll&set='+encodeURIComponent(pf.ollType)+'">‹ OLL Practice</a><div id="ollPracticeTrainer"></div>';
+  mountOLLCaseTrainer($('#ollPracticeTrainer'),c,{mode:'practice',task,pool,onNext:()=>startOLLPractice(c.id)});
 }
 function pOLLPractice(q) {
   const requested=q&&q.get('set');
   if(requested&&['two-look','all','group','selected'].includes(requested))pf.ollType=requested;
+  const requestedGroup=q&&q.get('group');
+  if(requestedGroup&&OLL_DATA.groups().some(g=>g.id===requestedGroup))pf.ollGroup=requestedGroup;
+  if(pf.ollType==='selected'&&q&&q.has('selected'))pf.ollSelected=new Set(q.get('selected').split(',').filter(id=>OLL_DATA.byId(id)?.verified));
+  const requestedTask=q&&q.get('task');
+  if(requestedTask==='recall'||requestedTask==='recognition')pf.ollTask=requestedTask;
   const cases=OLL_DATA.cases,edges=OLL_DATA.edgeCases,groups=OLL_DATA.groups();
   if(!['two-look','all','group','selected'].includes(pf.ollType))pf.ollType='two-look';
   const modeOptions=[
@@ -895,9 +914,10 @@ function pOLLPractice(q) {
     $('#ollCustom').style.display=pf.ollType==='selected'?'block':'none';
     updateOLLCount();
   });
-  $$('[data-oll-task]').forEach(b=>b.onclick=()=>{
+  $('[data-oll-task]').forEach(b=>b.onclick=()=>{
     pf.ollTask=b.dataset.ollTask;
-    $$('[data-oll-task]').forEach(x=>x.classList.toggle('on',x===b));
+    $('[data-oll-task]').forEach(x=>x.classList.toggle('on',x===b));
+    updateOLLCount();
   });
   $('#ollGroupSelect').onchange=e=>{pf.ollGroup=e.target.value;updateOLLCount();};
   $$('[data-oll-select]').forEach(box=>box.onchange=()=>{if(box.checked)pf.ollSelected.add(box.dataset.ollSelect);else pf.ollSelected.delete(box.dataset.ollSelect);updateOLLCount();});
