@@ -20,6 +20,7 @@
   ];
   const SLOT_ROTATIONS = {FR:0,FL:1,BR:3,BL:2};
   const SLOT_NAMES = {FR:'Front right',FL:'Front left',BR:'Back right',BL:'Back left'};
+  const FRONT_ROTATIONS = {F:0,R:1,B:2,L:3};
   const CORE_CASES = L.coreCases().filter(c => c.verified && c.slot === 'FR');
   const CASE_INDEX = new Map();
   const COLORS = {white:'#f7f9fc',a:'#52c8e8',b:'#f0a35b'};
@@ -38,6 +39,11 @@
     const target = rotateY(E.FACE_NORMALS[color],q);
     return E.FACE_NORMALS.findIndex(n => vecKey(n) === vecKey(target));
   }
+  function physicalSlotToCanonical(slot,q) {
+    const target=rotateY(E.SLOT_DEFS[slot].corner,q);
+    return Object.keys(E.SLOT_DEFS).find(key=>vecKey(E.SLOT_DEFS[key].corner)===vecKey(target));
+  }
+  function expectedRightFace(q) { return faceOfNormal(rotateY(FACE_VECS.R,q)); }
   function faceList(pos) {
     return FACE_ORDER.split('').filter(face => {
       const n = FACE_VECS[face];
@@ -224,33 +230,67 @@
   const SIGNATURE_SELF_TEST=runSignatureSelfTest();
   if(SIGNATURE_SELF_TEST.failures.length)console.warn('Real Cube F2L self-test failed:',SIGNATURE_SELF_TEST.failures);
 
+  function runOrientationSelfTest(){
+    const failures=[];
+    const expected=[
+      {front:'F',right:'R',q:0,canonical:'FR'},
+      {front:'R',right:'B',q:1,canonical:'BR'},
+      {front:'B',right:'L',q:2,canonical:'BL'},
+      {front:'L',right:'F',q:3,canonical:'FL'}
+    ];
+    expected.forEach(test=>{
+      if(FRONT_ROTATIONS[test.front]!==test.q)failures.push(test.front+': front-center rotation mismatch');
+      if(expectedRightFace(test.q)!==test.right)failures.push(test.front+': right-center adjacency mismatch');
+      if(physicalSlotToCanonical('FR',test.q)!==test.canonical)failures.push(test.front+': physical FR slot mapping mismatch');
+      const normalizeQ=SLOT_ROTATIONS[test.canonical];
+      if((test.q+normalizeQ)%4!==0)failures.push(test.front+': slot normalization rotation mismatch');
+      const mapped=pairColorIds(test.canonical).map(color=>rotateColor(color,normalizeQ)).sort((a,b)=>a-b);
+      const base=pairColorIds('FR').sort((a,b)=>a-b);
+      if(mapped.join(',')!==base.join(','))failures.push(test.front+': center color pair normalization mismatch');
+    });
+    return {orientations:expected.length,failures};
+  }
+  const ORIENTATION_SELF_TEST=runOrientationSelfTest();
+
+  if(ORIENTATION_SELF_TEST.failures.length)console.warn('Real Cube center orientation self-test failed:',ORIENTATION_SELF_TEST.failures);
+
   function positionOptions(list,value) {
     return list.map(p=>'<option value="'+p.name+'"'+(p.name===value?' selected':'')+'>'+p.name+'</option>').join('');
   }
-  function modelFor(slot) {
-    return {slot:slot||'FR',cornerPos:null,edgePos:null,whiteFace:null,cornerAFace:null,edgeAFace:null};
+  function modelFor(physicalSlot,orientationQ,frontCenterFace,rightCenterFace) {
+    const physical=physicalSlot||'FR',q=Number.isInteger(orientationQ)?orientationQ:null;
+    return {
+      physicalSlot:physical,slot:q===null?physical:physicalSlotToCanonical(physical,q),
+      orientationQ:q,frontCenterFace:frontCenterFace||null,rightCenterFace:rightCenterFace||null,
+      cornerPos:null,edgePos:null,whiteFace:null,cornerAFace:null,edgeAFace:null
+    };
   }
   function progressStep(model) {
-    if(!model.cornerPos)return 0;
-    if(!model.edgePos)return 1;
-    if(!model.whiteFace)return 2;
-    if(!model.cornerAFace)return 3;
-    if(!model.edgeAFace)return 4;
-    return 5;
+    if(!model.frontCenterFace)return 0;
+    if(!model.rightCenterFace)return 1;
+    if(!model.cornerPos)return 2;
+    if(!model.edgePos)return 3;
+    if(!model.whiteFace)return 4;
+    if(!model.cornerAFace)return 5;
+    if(!model.edgeAFace)return 6;
+    return 7;
   }
   function resultHTML(model) {
     const match=findMatch(model),facts=pairFacts(model);
+    const frontColor=E.COLOR_NAMES[E.FACE_LETTERS.indexOf(model.frontCenterFace)];
+    const rightColor=E.COLOR_NAMES[E.FACE_LETTERS.indexOf(model.rightCenterFace)];
+    const centerSummary='<div class="rc-result-facts"><span>Front: '+esc(frontColor)+'</span><span>Right: '+esc(rightColor)+'</span></div>';
     if(!match){
       return '<div class="ov rc-result rc-result-warn">'+
         '<div class="rc-result-eyebrow">NO EXACT MATCH</div>'+
-        '<b>Check the A stickers</b>'+
-        '<span>The corner and edge A stickers may not be the same real color. Undo or restart and check them again.</span>'+
+        '<b>Pair not recognized</b>'+centerSummary+
+        '<span>Check the selected front and right centers, then confirm A marks the same physical color on both pieces. Use Undo to correct the last tap.</span>'+
       '</div>';
     }
     const c=match.case;
     return '<div class="ov rc-result rc-result-good">'+
       '<div class="rc-result-eyebrow">MATCH FOUND · '+esc(c.classId||c.id)+'</div>'+
-      '<b class="rc-result-name">'+esc(c.name)+'</b>'+
+      '<b class="rc-result-name">'+esc(c.name)+'</b>'+centerSummary+
       '<div class="rc-algorithm-block"><small>REFERENCE SOLUTION</small><div class="rc-alg">'+esc(c.alg.join(' '))+'</div></div>'+
       '<div class="rc-result-facts"><span>'+(facts.connected?'Already connected':'Not connected')+'</span><span>White faces '+facts.whiteDirection+'</span></div>'+
       '<a class="btn primary" href="#/learn/case/'+encodeURIComponent(c.id)+'">Study case</a>'+
@@ -263,15 +303,17 @@
       const link=document.createElement('link');
       link.id='realCubeTapStyles';
       link.rel='stylesheet';
-      link.href='./real-cube.css?v=real-cube-tap-workspace-20261227';
+      link.href='./real-cube.css?v=center-orientation-blue-front-green-back-20261227';
       document.head.appendChild(link);
     }
-    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null;
+    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F';
     const slotKeys=Object.keys(SLOT_NAMES);
     const stepCopy=[
-      ['Tap a corner piece','Select any visible sticker on the corner.'],
-      ['Tap an edge piece','Select any visible sticker on the edge.'],
-      ['Tap its white sticker','Rotate the cube to expose the white face, then tap it.'],
+      ['Choose your FRONT center','Keep yellow on top. Rotate the virtual cube and tap the center color facing you on your real cube.'],
+      ['Choose your RIGHT center','Tap the center color on the right side of your real cube. The trainer checks that the centers are adjacent.'],
+      ['Tap a corner piece','Select the location of the corner in your real cube.'],
+      ['Tap an edge piece','Select the location of its matching edge in your real cube.'],
+      ['Tap the white sticker','Rotate the cube to expose the white sticker on that corner.'],
       ['Mark color A on the corner','Tap either non-white sticker on the selected corner.'],
       ['Find A on the edge','Tap the edge sticker with the same real color.'],
       ['Pair identified','The matching F2L case is ready.']
@@ -297,6 +339,7 @@
     const top=host.querySelector('#fsTop');
     view=new CubeView(cube,{yaw:-38,drag:scene});
     view.setYaw(-38,-28);
+    cameraFrontFace='F';
     view.turnOn=false;
     view.locked=false;
     view.frontMode=false;
@@ -305,8 +348,8 @@
     top.innerHTML=
       '<div class="cross-fs-head rc-real-head">'+
         '<button class="fsback" id="rcExit" type="button" aria-label="Exit Real Cube">‹</button>'+
-        '<div class="cross-fs-title"><b>REAL CUBE · F2L</b><small>Tap the pair on the virtual cube</small></div>'+
-        '<div class="cross-fs-metrics"><div><b id="rcProgress">0/5</b><small>INPUTS</small></div></div>'+
+        '<div class="cross-fs-title"><b>REAL CUBE · F2L</b><small>Match your center colors, then tap the pair</small></div>'+
+        '<div class="cross-fs-metrics"><div><b id="rcProgress">0/7</b><small>INPUTS</small></div></div>'+
       '</div>';
     top.querySelector('#rcExit').addEventListener('click',()=>{location.hash='#/home';});
 
@@ -315,8 +358,8 @@
       return p?p.pos:null;
     }
     function currentColorMap(){
-      const out={};
-      for(let id=0;id<54;id++)out[id]='#303943';
+      const out={},centers=new Set(E.FACE_NORMALS.map(n=>E.slotAt(n,n)));
+      for(let id=0;id<54;id++)if(!centers.has(id))out[id]='#303943';
       const cp=selectedPosition(model.cornerPos,CORNERS);
       const ep=selectedPosition(model.edgePos,EDGES);
       if(cp)E.cubieSlots(cp).forEach(id=>out[id]='#46515c');
@@ -335,6 +378,8 @@
       return out;
     }
     function markerLabel(name,face){
+      if(name===model.frontCenterFace)return 'F';
+      if(name===model.rightCenterFace)return 'R';
       if(name===model.cornerPos){
         if(face===model.whiteFace)return 'W';
         if(face===model.cornerAFace)return 'A';
@@ -365,25 +410,33 @@
         el.classList.toggle('rc-mark-w',label==='W');
         el.classList.toggle('rc-mark-a',label==='A');
         el.classList.toggle('rc-mark-b',label==='B');
+        el.classList.toggle('rc-center-front',label==='F');
+        el.classList.toggle('rc-center-right',label==='R');
         el.textContent=label;
         el.setAttribute('role','button');
         el.setAttribute('aria-label',name+' '+face+(label?' marked '+label:' sticker'));
         el.title=name+' · '+face;
       });
     }
+    function syncOrientationCamera(){
+      const target=model.frontCenterFace||'F';
+      if(target===cameraFrontFace)return;
+      const camera=CubeView.REF_CAM[target]||CubeView.REF_CAM.F;
+      view.setYaw(camera[0],camera[1]);
+      cameraFrontFace=target;
+    }
     function renderPrompt(){
       const step=progressStep(model);
-      if(step===5){
+      if(step===7){
         overlay.innerHTML=resultHTML(model);
         return;
       }
-      const copy=stepCopy[step];
-      const heading=notice||copy[0];
-      const subtitle=notice?'Tap the highlighted piece or sticker for this step.':copy[1];
+      const copy=stepCopy[step],heading=notice||copy[0];
+      const subtitle=notice?'Check the highlighted center or sticker and try again.':copy[1];
       overlay.innerHTML=
         '<div class="ov rc-prompt">'+
-          '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 5</b><span class="rc-progress-dots">'+
-            [0,1,2,3,4].map(i=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
+          '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 7</b><span class="rc-progress-dots">'+
+            Array.from({length:7},(_,i)=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
           '</span></div>'+
           '<strong>'+esc(heading)+'</strong>'+
           '<small>'+esc(subtitle)+'</small>'+
@@ -391,34 +444,31 @@
     }
     function renderTools(){
       tools.innerHTML=
-        slotKeys.map(key=>'<button type="button" class="tb rc-slot-tool '+(model.slot===key?'on':'')+'" data-slot="'+key+'" aria-pressed="'+(model.slot===key)+'" title="'+SLOT_NAMES[key]+'"><b>'+key+'</b><span>Slot</span></button>').join('')+
+        slotKeys.map(key=>'<button type="button" class="tb rc-slot-tool '+(model.physicalSlot===key?'on':'')+'" data-slot="'+key+'" aria-pressed="'+(model.physicalSlot===key)+'" title="'+SLOT_NAMES[key]+'"><b>'+key+'</b><span>Slot</span></button>').join('')+
         '<span class="rc-tool-divider"></span>'+
         '<button type="button" class="tb rc-action-tool" data-action="undo" '+(history.length?'':'disabled')+' aria-label="Undo last tap" title="Undo last tap"><b>↶</b><span>Undo</span></button>'+
         '<button type="button" class="tb rc-action-tool" data-action="reset" '+(progressStep(model)?'':'disabled')+' aria-label="Reset pair" title="Reset pair"><b>↻</b><span>Reset</span></button>';
       tools.querySelectorAll('[data-slot]').forEach(button=>{
         button.addEventListener('click',()=>{
-          model=modelFor(button.dataset.slot);
+          model=modelFor(button.dataset.slot,model.orientationQ,model.frontCenterFace,model.rightCenterFace);
           history=[];
           notice='';
           update();
         });
       });
-      const undo=tools.querySelector('[data-action="undo"]');
-      const reset=tools.querySelector('[data-action="reset"]');
-      undo.addEventListener('click',()=>{
+      tools.querySelector('[data-action="undo"]').addEventListener('click',()=>{
         if(!history.length)return;
-        model=history.pop();
-        notice='';
-        update();
+        model=history.pop();notice='';update();
       });
-      reset.addEventListener('click',resetPair);
+      tools.querySelector('[data-action="reset"]').addEventListener('click',resetPair);
     }
     function update(){
       if(!alive)return;
+      syncOrientationCamera();
       decorateCube();
       const step=progressStep(model);
       const progress=top.querySelector('#rcProgress');
-      if(progress)progress.textContent=step+'/5';
+      if(progress)progress.textContent=step+'/7';
       renderTools();
       renderPrompt();
       const resetResult=overlay.querySelector('[data-action="reset"]');
@@ -431,7 +481,7 @@
       update();
     }
     function resetPair(){
-      model=modelFor(model.slot);
+      model=modelFor(model.physicalSlot);
       history=[];
       notice='';
       update();
@@ -441,31 +491,48 @@
       renderPrompt();
     }
     function onStickerTap(index,event){
-      if(!alive||dragged||progressStep(model)===5)return;
+      if(!alive||dragged||progressStep(model)===7)return;
       const pos=E.SLOTS[index].pos;
       const name=E.pieceName(pos);
       const face=faceOfNormal(E.SLOTS[index].normal);
       const dimensions=pos.filter(value=>value!==0).length;
       const step=progressStep(model);
       if(step===0){
+        if(dimensions!==1)return reject('Tap a colored center sticker, not a corner or edge.');
+        const frontFace=E.FACE_LETTERS[E.colorOfId(index)];
+        if(!Object.prototype.hasOwnProperty.call(FRONT_ROTATIONS,frontFace))return reject('Keep yellow on top and choose one of the four side centers.');
+        const q=FRONT_ROTATIONS[frontFace];
+        return commit({frontCenterFace:frontFace,rightCenterFace:null,orientationQ:q,slot:physicalSlotToCanonical(model.physicalSlot,q)});
+      }
+      if(step===1){
+        if(dimensions!==1)return reject('Tap the center sticker on the right side of your real cube.');
+        const rightFace=E.FACE_LETTERS[E.colorOfId(index)];
+        const expected=expectedRightFace(model.orientationQ);
+        if(rightFace!==expected){
+          const color=E.COLOR_NAMES[E.FACE_LETTERS.indexOf(expected)];
+          return reject('With '+E.COLOR_NAMES[E.FACE_LETTERS.indexOf(model.frontCenterFace)]+' at the front, '+color+' must be on the right. Rotate the cube or tap that center.');
+        }
+        return commit({rightCenterFace:rightFace});
+      }
+      if(step===2){
         if(dimensions!==3)return reject('Choose a corner, not an edge.');
         return commit({cornerPos:name});
       }
-      if(step===1){
+      if(step===3){
         if(dimensions!==2)return reject('Choose an edge, not a corner.');
         if(name===model.cornerPos)return reject('Choose a different piece for the edge.');
         return commit({edgePos:name});
       }
-      if(step===2){
+      if(step===4){
         if(name!==model.cornerPos)return reject('Tap a sticker on your selected corner.');
         return commit({whiteFace:face});
       }
-      if(step===3){
+      if(step===5){
         if(name!==model.cornerPos)return reject('Tap one of the other stickers on the selected corner.');
         if(face===model.whiteFace)return reject('White is already marked. Choose one of the two side stickers.');
         return commit({cornerAFace:face});
       }
-      if(step===4){
+      if(step===6){
         if(name!==model.edgePos)return reject('Tap a sticker on your selected edge.');
         return commit({edgeAFace:face});
       }
@@ -498,5 +565,5 @@
     };
   }
 
-  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST};
+  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST};
 })();
