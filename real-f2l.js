@@ -339,9 +339,20 @@
         if(mapped.join(',')!==base.join(',')){
           failures.push(test.front+'/'+physicalSlot+': center color pair normalization mismatch');
         }
+        CORE_CASES.forEach(c=>{
+          const sample=sampleModelForCase(c,canonical);
+          sample.physicalSlot=physicalSlot;
+          sample.orientationQ=test.q;
+          sample.frontCenterFace=test.front;
+          sample.rightCenterFace=test.right;
+          const match=findMatch(sample);
+          if(!match||match.case.id!==c.id||match.slot!==canonical){
+            failures.push(test.front+'/'+physicalSlot+'/'+c.id+': exact physical sticker colors did not normalize to the selected slot');
+          }
+        });
       });
     });
-    return {orientations:expected.length,slotMappings:expected.length*PHYSICAL_SLOTS.length,failures};
+    return {orientations:expected.length,slotMappings:expected.length*PHYSICAL_SLOTS.length,exactColorCases:expected.length*PHYSICAL_SLOTS.length*CORE_CASES.length,failures};
   }
   const ORIENTATION_SELF_TEST=runOrientationSelfTest();
 
@@ -423,6 +434,44 @@
   }
   const SLOT_INFERENCE_SELF_TEST=runSlotInferenceSelfTest();
   if(SLOT_INFERENCE_SELF_TEST.failures.length)console.warn('Real Cube target-slot inference self-test failed:',SLOT_INFERENCE_SELF_TEST.failures);
+
+  function runPhysicalStickerColorSelfTest(){
+    const failures=[];
+    const frCase=CORE_CASES.find(c=>c.id==='f2l-18');
+    if(!frCase){
+      failures.push('F2L 18 FR regression fixture was not found in the verified core cases.');
+      return {fixtures:0,wrongColorChecks:0,failures};
+    }
+    const fr=sampleModelForCase(frCase,'FR');
+    fr.physicalSlot='FR';fr.orientationQ=0;fr.frontCenterFace='F';fr.rightCenterFace='R';
+    const cornerSet=Object.values(fr.cornerColors).sort((a,b)=>a-b);
+    const edgeSet=Object.values(fr.edgeColors).sort((a,b)=>a-b);
+    if(cornerSet.join(',')!=='1,2,3')failures.push('Blue-front/Red-right FR fixture: F2L 18 corner must be White + Red + Blue.');
+    if(edgeSet.join(',')!=='1,2')failures.push('Blue-front/Red-right FR fixture: F2L 18 edge must be Red + Blue.');
+    const correct=findMatch(fr);
+    if(!correct||correct.case.id!=='f2l-18'||correct.slot!=='FR'){
+      failures.push('Blue-front/Red-right FR fixture did not identify F2L 18 in FR.');
+    }
+    const expected=pairColorIds('FR').slice().sort((a,b)=>a-b);
+    let wrongColorChecks=0;
+    for(const face of Object.keys(fr.cornerColors).filter(f=>f!==fr.whiteFace)){
+      SIDE_COLOR_IDS.filter(color=>!expected.includes(color)).forEach(color=>{
+        const bad={...fr,cornerColors:{...fr.cornerColors,[face]:color}};
+        if(findMatchInSlot(bad,'FR'))failures.push('FR accepted wrong corner sticker color '+E.COLOR_NAMES[color]+' on '+face+'.');
+        wrongColorChecks++;
+      });
+    }
+    for(const face of Object.keys(fr.edgeColors)){
+      SIDE_COLOR_IDS.filter(color=>!expected.includes(color)).forEach(color=>{
+        const bad={...fr,edgeColors:{...fr.edgeColors,[face]:color}};
+        if(findMatchInSlot(bad,'FR'))failures.push('FR accepted wrong edge sticker color '+E.COLOR_NAMES[color]+' on '+face+'.');
+        wrongColorChecks++;
+      });
+    }
+    return {fixtures:1,wrongColorChecks,failures};
+  }
+  const PHYSICAL_STICKER_COLOR_SELF_TEST=runPhysicalStickerColorSelfTest();
+  if(PHYSICAL_STICKER_COLOR_SELF_TEST.failures.length)console.warn('Real Cube exact sticker-color self-test failed:',PHYSICAL_STICKER_COLOR_SELF_TEST.failures);
 
   const PLAYBACK_SELF_TEST=runPlaybackSelfTest();
   if(PLAYBACK_SELF_TEST.failures.length)console.warn('Real Cube algorithm playback self-test failed:',PLAYBACK_SELF_TEST.failures);
@@ -1047,5 +1096,5 @@
     };
   }
 
-  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,slotInferenceSelfTest:SLOT_INFERENCE_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST,resetSelfTest:RESET_SELF_TEST};
+  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,physicalStickerColorSelfTest:PHYSICAL_STICKER_COLOR_SELF_TEST,slotInferenceSelfTest:SLOT_INFERENCE_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST,resetSelfTest:RESET_SELF_TEST};
 })();
