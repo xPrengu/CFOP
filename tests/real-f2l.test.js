@@ -36,18 +36,25 @@ console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases ind
 
 
 const realCubeSource = fs.readFileSync(require.resolve('../real-f2l.js'), 'utf8');
+const indexHtml = fs.readFileSync(require.resolve('../index.html'), 'utf8');
 assert.ok(realCubeSource.includes("overlay.addEventListener('click',onOverlayClick,true)"), 'Real Cube controls should use one persistent delegated click handler');
 assert.ok(realCubeSource.includes('data-action="start-playback"'), 'The result should expose a guided algorithm action');
 assert.ok(realCubeSource.includes("case 'start-playback': startPlayback(); break;"), 'The guided algorithm action should start the player');
 assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The player should animate a move on demand');
+assert.ok(realCubeSource.includes('function buildPlaybackPreview(model,slot)'), 'Playback must build its full renderer payload in a testable helper');
+assert.ok(realCubeSource.includes('const preview=buildPlaybackPreview(model,slot)'), 'Playback must use the same tested preview builder at runtime');
+assert.ok(realCubeSource.includes('view.setDecor(preview.decor)'), 'Playback must pass the complete tested decoration object to CubeView');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-colormap-runtime-20261227-v2'), 'The HTML must load the newly cache-busted Real Cube script');
 assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
-assert.ok(realCubeSource.includes('slotSlots:targetSlots'), 'The initial playback highlight should use direct cubie locations');
 assert.ok(realCubeSource.includes('function refreshPlaybackPieceHighlight()'), 'The highlighted pair should be refreshed after each move');
 assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
+const previewBuilderBlock = realCubeSource.slice(realCubeSource.indexOf('function buildPlaybackPreview(model,slot)'), realCubeSource.indexOf('function sampleModelForCase'));
+assert.ok(previewBuilderBlock.includes('const colorMap={}'), 'The tested preview builder must declare the colorMap passed to CubeView');
+assert.ok(previewBuilderBlock.includes('slotSlots,colorMap'), 'The tested preview builder must include the selected pair and colorMap in the renderer payload');
+assert.ok(!previewBuilderBlock.includes('colourMap'), 'The preview builder must not contain the old mismatched spelling');
 const playbackStateBlock = realCubeSource.slice(realCubeSource.indexOf('function playbackState()'), realCubeSource.indexOf('function startPlayback()'));
-assert.ok(playbackStateBlock.includes('const colorMap={}'), 'Playback must declare the exact colorMap variable it passes to CubeView');
-assert.ok(!playbackStateBlock.includes('colourMap'), 'Playback must not use a mismatched colourMap spelling');
-assert.ok(playbackStateBlock.includes('colorMap\n      });'), 'Playback must pass the declared color map to CubeView');
+assert.ok(playbackStateBlock.includes('const preview=buildPlaybackPreview(model,slot)'), 'Playback must use the tested preview builder');
+assert.ok(playbackStateBlock.includes('view.setDecor(preview.decor)'), 'Playback must pass the tested renderer payload to CubeView');
 assert.ok(!playbackStateBlock.includes('E.targetPositions('), 'Playback state must not use full-cube target normalization');
 assert.ok(playbackStateBlock.includes('view.caseRef=null'), 'Playback must disable the renderer case highlighter that expects a complete cube');
 const autoPlaybackBlock = realCubeSource.slice(realCubeSource.indexOf('async function stepPlaybackForwardAuto'), realCubeSource.indexOf('function restartPlayback'));
