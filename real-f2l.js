@@ -718,14 +718,14 @@
       tools.querySelectorAll('[data-slot]').forEach(button=>{
         button.addEventListener('click',()=>{
           model=modelFor(button.dataset.slot,model.orientationQ,model.frontCenterFace,model.rightCenterFace);
-          history=[];
+          pendingColorTarget=null;history=[];
           notice='';
           update();
         });
       });
       tools.querySelector('[data-action="undo"]').addEventListener('click',()=>{
         if(!history.length)return;
-        model=history.pop();notice='';update();
+        model=history.pop();pendingColorTarget=null;notice='';update();
       });
       tools.querySelector('[data-action="reset"]').addEventListener('click',resetPair);
     }
@@ -742,12 +742,32 @@
       const resetResult=overlay.querySelector('[data-action="reset"]');
       if(resetResult)resetResult.addEventListener('click',resetPair);
     }
+    function cloneModel(source){
+      return {...source,cornerColors:{...(source.cornerColors||{})},edgeColors:{...(source.edgeColors||{})}};
+    }
     function commit(patch){
-      history.push({...model});
+      history.push(cloneModel(model));
       model={...model,...patch};
+      pendingColorTarget=null;
       notice='';
       update();
     }
+    function chooseStickerColor(colorId){
+      if(!pendingColorTarget)return;
+      const color=Number(colorId);
+      if(!SIDE_COLOR_IDS.includes(color))return reject('Choose one of the four side colors.');
+      const target=pendingColorTarget;
+      const current=target.piece==='corner'?model.cornerColors:model.edgeColors;
+      if(Object.keys(current).some(face=>face!==target.face&&current[face]===color)){
+        notice='This piece cannot have the same color on two stickers. Check the real sticker and choose again.';
+        renderPrompt();
+        return;
+      }
+      pendingColorTarget=null;
+      if(target.piece==='corner')commit({cornerColors:{...model.cornerColors,[target.face]:color}});
+      else commit({edgeColors:{...model.edgeColors,[target.face]:color}});
+    }
+
     function resetPair(){
       // Ignore reset taps while a move is mid-animation; otherwise stop autoplay,
       // clear the old playback, and restore the solved reference cube for the next scan.
@@ -755,7 +775,7 @@
       stopPlaybackAuto();
       playback=null;
       model=resetPairModel(model);
-      history=[];
+      pendingColorTarget=null;history=[];
       notice='';
       view.caseRef=null;
       view.setState(E.solved());
@@ -763,7 +783,7 @@
     }
     function resetCalibration(){
       stopPlaybackAuto();playback=null;
-      model=modelFor('FR');history=[];notice='';
+      model=modelFor('FR');pendingColorTarget=null;history=[];notice='';
       view.setState(E.solved());view.caseRef=null;update();
     }
     function reject(message){
@@ -874,6 +894,7 @@
         }
         switch(actionButton.dataset.action){
           case 'start-playback': startPlayback(); break;
+          case 'pick-color': chooseStickerColor(actionButton.dataset.color); break;
           case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;
           case 'restart': resetCalibration(); break;
           case 'previous': stepPlaybackBack(); break;
@@ -949,13 +970,11 @@
       update();
     }
     function onStickerTap(index,event){
-      if(!alive||dragged||playback||progressStep(model)===7)return;
+      if(!alive||dragged||playback||progressStep(model)===9)return;
       const pos=E.SLOTS[index].pos;
       const name=E.pieceName(pos);
       const face=faceOfNormal(E.SLOTS[index].normal);
       const dimensions=pos.filter(value=>value!==0).length;
-      // Read the color of the sticker currently occupying this facelet, not the
-      // solved-face color implied by its index. This remains correct after moves.
       const stickerColor=E.colorOfId(view.state[index]);
       const step=progressStep(model);
       if(step===0){
@@ -986,16 +1005,17 @@
       }
       if(step===4){
         if(name!==model.cornerPos)return reject('Tap a sticker on your selected corner.');
-        return commit({whiteFace:face});
+        return commit({whiteFace:face,cornerColors:{[face]:3}});
       }
-      if(step===5){
-        if(name!==model.cornerPos)return reject('Tap one of the other stickers on the selected corner.');
-        if(face===model.whiteFace)return reject('White is already marked. Choose one of the two side stickers.');
-        return commit({cornerAFace:face});
-      }
-      if(step===6){
-        if(name!==model.edgePos)return reject('Tap a sticker on your selected edge.');
-        return commit({edgeAFace:face});
+      if(step>=5){
+        if(pendingColorTarget)return reject('Choose the actual sticker color from the color buttons above.');
+        const target=nextStickerColorTarget(model);
+        if(!target)return reject('All sticker colors have already been entered.');
+        if(name!==target.pieceName)return reject('Tap the selected '+target.piece+' piece.');
+        if(face!==target.face)return reject('Tap the '+target.face+' sticker on the selected '+target.piece+'.');
+        pendingColorTarget=target;
+        notice='';
+        renderPrompt();
       }
     }
 
