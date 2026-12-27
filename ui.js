@@ -1037,8 +1037,10 @@ function mountTrainer(host, o) {
       <details class="fold" style="margin-top:10px"><summary>Alternative input: use notation buttons</summary>${padHTML(done)}</details>
       <details class="fold" style="margin-top:8px"><summary>More</summary><div class="row" style="margin-top:10px">${algSelect()}${L.settings().hints && !done && !T.revealed ? '<button class="btn sm ghost" id="bReveal">Reveal full solution</button>' : ''}${o.onNext && !done ? '<button class="btn sm ghost" id="bSkip">Skip case</button>' : ''}</div><ul class="facts">${situationLines()}</ul>${notationHTML(false)}</details></div>`; }
   function afterPush() { T.hintHidden = T.hintLog.length; T.redo = []; T.result = null; T.note = ''; T.undoRestart = null; sfx.tick(); renderSide(); }
-  function pushOrCancel(m) { const last = T.entered[T.entered.length - 1];
-    if (last && E.invMove(last) === m) { T.entered.pop(); T.cancelled = last + ' ' + m; toast(last + ' then ' + m + ' cancel out \u2014 removed from your moves.'); } else T.entered.push(m); }
+  function pushOrCancel(m) { const before = T.entered.slice(), last = before[before.length - 1];
+    const normalized = L.normalizeMoves(before.concat(m));
+    if (last && normalized.length < before.length) { T.cancelled = last + ' ' + m; toast(last + ' then ' + m + ' cancel out \u2014 removed from your moves.'); }
+    T.entered = normalized; }
   function addTurn(m) { pushOrCancel(m); afterPush(); autoCheck(); }
   function addMove(m) { pushOrCancel(m); afterPush(); enqueue(async () => { await view.move(m, stepMs()); autoCheck(); }); }
   function redoTurn() { if (!T.redo || !T.redo.length) return; const m = T.redo.pop(); T.entered.push(m); T.result = null; T.note = ''; enqueue(async () => { await view.move(m, stepMs()); autoCheck(); }); renderSide(); }
