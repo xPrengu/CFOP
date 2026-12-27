@@ -650,10 +650,11 @@ function pLearn(parts, q) {
       '<div class="library-toolbar filters f2l-learn-filters"><input id="lfQ" type="search" placeholder="Search name, case ID, or algorithm" value="'+esc(LF.q)+'" aria-label="Search cases">'+
       '<select id="lfD" aria-label="Difficulty">'+opt('','Any difficulty',LF.diff)+['Beginner','Intermediate','Advanced'].map(d=>opt(d,d,LF.diff)).join('')+'</select>'+
       '<select id="lfM" aria-label="Mastery">'+opt('','Any mastery',LF.mastery)+['Not Started','Learning','Practicing','Mastered'].map(d=>opt(d,d,LF.mastery)).join('')+'</select>'+
-      '<select id="lfL" aria-label="Level">'+opt('','Any level',LF.level)+[1,2,3,4].map(n=>opt(String(n),'Level '+n+': '+L.LEVELS[n-1].name,LF.level)).join('')+'</select>'+
+      '<select id="lfL" aria-label="Level">'+opt('','Any level',LF.level)+[1,2,3,4].map(n=>opt(String(n),'Level '+n+': '+L.LEVELS[n-1].name,LF.level)).join('')+opt('5','Level 5: F2L Mastery (all core)',LF.level)+'</select>'+
       '<select id="lfS" aria-label="Target slot">'+opt('','Any slot',LF.slot)+slots.map(k=>opt(k,SLOT_NAMES[k]+' slot',LF.slot)).join('')+'</select>'+
       '<select id="lfO" aria-label="Sort">'+opt('default','Sort: stage order',LF.sort)+opt('weak','Sort: weakest first',LF.sort)+opt('recent','Sort: recently practised',LF.sort)+opt('moves','Sort: fewest moves',LF.sort)+'</select></div>'+
       '<div class="row learn-controls"><span class="muted small" id="f2lFilterCount">'+verifiedTotal+' verified F2L cases</span><span class="row"><button class="btn sm" id="learnExpand">Expand all</button><button class="btn sm" id="learnCollapse">Collapse all</button></span></div>'+
+      '<section class="f2l-library-learn-action"><div class="f2l-library-learn-copy"><div class="kicker">LEARN FROM THIS SELECTION</div><b id="f2lLibraryLearnTitle">Learn the filtered cases</b><small id="f2lLibraryLearnDescription">Follow only the cases currently shown by your filters.</small></div><div class="f2l-library-learn-buttons"><button class="btn primary" id="learnFilteredStart" type="button">Learn these cases</button><button class="btn sm" id="learnFilteredReset" type="button" hidden>Start over</button></div></section>'+
       '<div id="learnBody" class="f2l-case-groups"></div></section>'
     );
     const f2lPreviewCase=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0];
