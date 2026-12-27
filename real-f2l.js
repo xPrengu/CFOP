@@ -266,7 +266,7 @@
       link.href='./real-cube.css?v=real-cube-tap-workspace-20261227';
       document.head.appendChild(link);
     }
-    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false;
+    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null;
     const slotKeys=Object.keys(SLOT_NAMES);
     const stepCopy=[
       ['Tap a corner piece','Select any visible sticker on the corner.'],
@@ -471,19 +471,24 @@
       }
     }
 
-    view.stick.forEach((el,index)=>{
-      el.addEventListener('click',event=>onStickerTap(index,event));
-    });
     scene.addEventListener('pointerdown',event=>{
       dragStart={x:event.clientX,y:event.clientY};
       dragged=false;
+      const face=event.target.closest&&event.target.closest('.f');
+      const normal=face&&E.FACE_NORMALS[E.FACE_LETTERS.indexOf(face._L)];
+      pressedIndex=face&&normal?E.slotAt(face._pos,normal):null;
     },true);
+    scene.addEventListener('click',event=>{
+      const index=pressedIndex;
+      pressedIndex=null;
+      if(index!==null&&!dragged)onStickerTap(index,event);
+    });
     scene.addEventListener('pointermove',event=>{
       if(!dragStart)return;
       if(Math.hypot(event.clientX-dragStart.x,event.clientY-dragStart.y)>9)dragged=true;
     },true);
     scene.addEventListener('pointerup',()=>{dragStart=null;},true);
-    scene.addEventListener('pointercancel',()=>{dragStart=null;dragged=true;},true);
+    scene.addEventListener('pointercancel',()=>{dragStart=null;pressedIndex=null;dragged=true;},true);
 
     update();
     return ()=>{
