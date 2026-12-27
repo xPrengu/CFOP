@@ -18,6 +18,7 @@ assert.deepEqual(result.failures, [], 'Every core F2L case should round-trip thr
 
 assert.ok(orientation, 'Center orientation self-test should be exposed');
 assert.equal(orientation.orientations, 4, 'All four horizontal cube orientations should be supported');
+assert.equal(orientation.slotMappings, 16, 'All 4 physical slots should map correctly in each orientation');
 assert.deepEqual(orientation.failures, [], 'Every physical Front/Right center pair should normalize correctly');
 
 console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases indexed across ' + result.slots + ' target slots.');
