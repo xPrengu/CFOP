@@ -1,0 +1,35 @@
+name: Real Cube F2L tests
+
+on:
+  push:
+    branches:
+      - "feature/real-cube-f2l-*"
+  pull_request:
+    paths:
+      - "engine.js"
+      - "cases.js"
+      - "logic.js"
+      - "real-f2l.js"
+      - "tests/**"
+      - ".github/workflows/real-cube-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check real-f2l.js
+          node --check ui.js
+      - name: Verify Real Cube F2L recognition
+        run: node tests/real-f2l.test.js
