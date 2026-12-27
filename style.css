@@ -941,7 +941,7 @@ body.fsp .hdr{display:none}
 .home-stage-badge{padding:6px 9px;border:1px solid rgba(34,211,238,.23);border-radius:7px;color:var(--accent);background:rgba(34,211,238,.07);white-space:nowrap}
 .home-cube-viewport{position:relative;padding:4px 10px 0}
 .home-cube-host{width:100%;min-height:260px}
-.home-cube-host .scene{height:285px;background:radial-gradient(ellipse at 50% 43%,rgba(43,68,79,.45),rgba(13,18,23,.12) 65%);border-radius:0;touch-action:none}
+.home-cube-host .scene{height:285px;perspective:900px;background:radial-gradient(ellipse at 50% 43%,rgba(43,68,79,.45),rgba(13,18,23,.12) 65%);border-radius:0;touch-action:none}
 .home-cube-host .cube{--s:clamp(43px,5.1vw,61px)}
 .home-cube-hint{display:flex;align-items:center;justify-content:center;gap:8px;margin:-1px 0 9px;font:600 9px var(--mono);letter-spacing:.035em;color:#81909e}
 .home-cube-hint i{width:3px;height:3px;border-radius:50%;background:#62707d}
