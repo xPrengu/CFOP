@@ -42,6 +42,134 @@ function mountCube(host, c, st, o = {}) {
   view.setDecor({ mode: o.mode || 'focus', cornerIds, edgeIds, slotSlots, slot: !!d, labels: !!o.labels });
   view.setOrient(c.side === 'left' ? 'left' : 'right'); view.setState(st); view.caseRef = d ? c : null; if (o.mini && o.from) view.setYaw(o.from.ry, o.from.rx); return view; }
 const setCube = (view, st) => { view.decor.slotSlots = view.caseRef && view.caseRef.slot ? new Set(E.targetPositions(st, view.caseRef.slot)) : new Set(); view.setState(st); };
+
+// ---------- shared CFOP stage demo (uses the same verified cube engine) ----------
+function buildCFOPDemoCycle() {
+  const f2lCase = L.verifiedCases().find(c => c.core && c.alg && c.alg.length && c.start) ||
+    L.verifiedCases().find(c => c.alg && c.alg.length && c.start);
+  const ollCase = OLL_DATA.allVerified()[0] || null;
+  const pllCase = PLL_DATA.allVerified()[0] || null;
+  if (!f2lCase || !ollCase || !pllCase) return null;
+
+  try {
+    // Build a valid reverse-CFOP setup: PLL -> OLL -> F2L -> Cross scramble.
+    // Reversing these exact setup sequences produces a genuine staged solve.
+    const pllSetup = E.invert(pllCase.moves);
+    const ollSetup = E.invert(ollCase.moves);
+    const f2lSetup = E.invert(f2lCase.alg);
+    const crossChallenge = CROSS_TRAINER.makeChallenge(18);
+    const scrambleMoves = [...pllSetup, ...ollSetup, ...f2lSetup, ...crossChallenge.scramble];
+
+    const scrambled = E.applySeq(E.solved(), scrambleMoves);
+    const crossEntry = E.applySeq(scrambled, E.invert(crossChallenge.scramble));
+    const f2lEntry = E.applySeq(crossEntry, E.invert(f2lSetup));
+    const ollEntry = E.applySeq(f2lEntry, E.invert(ollSetup));
+
+    // Finish with any AUF required by the selected verified PLL case.
+    const pllFinish = pllCase.moves.slice();
+    let final = E.applySeq(ollEntry, pllFinish);
+    const aufOptions = [[], ['U'], ['U2'], ["U'"]];
+    const alignment = aufOptions.find(moves => {
+      const candidate = E.applySeq(final, moves);
+      const normalized = E.normalize(candidate);
+      return !!normalized && normalized.state.every((value, index) => value === index);
+    });
+    if (!alignment) return null;
+    pllFinish.push(...alignment);
+    final = E.applySeq(ollEntry, pllFinish);
+
+    const normalizedFinal = E.normalize(final);
+    const validFinal = !!normalizedFinal && normalizedFinal.state.every((value, index) => value === index);
+    const validCross = CROSS_TRAINER.isSolved(crossEntry) && !E.isGoal(crossEntry);
+    const validF2L = E.isGoal(f2lEntry);
+    const validOLL = E.isGoal(f2lEntry) && !OLL_DATA.topOriented(f2lEntry);
+    const validPLL = E.isGoal(ollEntry) && OLL_DATA.topOriented(ollEntry) && !PLL_DATA.isSolvedAfterAUF(ollEntry);
+    if (!validFinal || !validCross || !validF2L || !validOLL || !validPLL) {
+      console.warn('CFOP stage demo failed its state checks; using the safe non-animated preview.', {
+        validFinal, validCross, validF2L, validOLL, validPLL
+      });
+      return null;
+    }
+
+    return {
+      f2lCase, ollCase, pllCase, scrambleMoves,
+      entries: [scrambled, crossEntry, f2lEntry, ollEntry],
+      solutions: [E.invert(crossChallenge.scramble), f2lCase.alg.slice(), ollCase.moves.slice(), pllFinish],
+      validation: { validFinal, validCross, validF2L, validOLL, validPLL }
+    };
+  } catch (error) {
+    console.warn('Unable to build the CFOP stage demo:', error);
+    return null;
+  }
+}
+
+let headerCubeView = null;
+let headerCubeStarted = false;
+let headerCubeToken = 0;
+
+function waitForHeaderVisibility() {
+  if (!document.hidden) return Promise.resolve();
+  return new Promise(resolve => {
+    const resume = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', resume);
+      resolve();
+    };
+    document.addEventListener('visibilitychange', resume);
+  });
+}
+
+function initHeaderCube() {
+  if (headerCubeStarted) return;
+  const host = $('#headerCubeHost');
+  if (!host) return;
+  headerCubeStarted = true;
+  headerCubeView = mountCube(host, { stage: 'cross', slot: null, side: 'right' }, E.solved(), { mini: true, noDrag: true, mode: 'full' });
+  headerCubeView.setYaw(-38, 58);
+  const motionPreference = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  if (motionPreference && motionPreference.matches) {
+    headerCubeView.setState(E.solved());
+    return;
+  }
+
+  const token = ++headerCubeToken;
+  const moveDuration = 130;
+  async function play(moves) {
+    for (const move of moves) {
+      if (token !== headerCubeToken) return false;
+      await waitForHeaderVisibility();
+      if (token !== headerCubeToken) return false;
+      await headerCubeView.move(move, moveDuration);
+    }
+    return true;
+  }
+  async function loop() {
+    while (token === headerCubeToken) {
+      const cycle = buildCFOPDemoCycle();
+      if (!cycle) {
+        headerCubeView.setState(E.solved());
+        return;
+      }
+      headerCubeView.setState(E.solved());
+      if (!(await play(cycle.scrambleMoves))) return;
+      for (const stageMoves of cycle.solutions) {
+        if (!(await play(stageMoves))) return;
+        await sleep(250);
+      }
+      await sleep(900);
+    }
+  }
+  loop().catch(error => console.warn('Header cube animation stopped:', error));
+
+  if (motionPreference && motionPreference.addEventListener) {
+    motionPreference.addEventListener('change', event => {
+      if (!event.matches) return;
+      headerCubeToken++;
+      if (headerCubeView) headerCubeView.setState(E.solved());
+    });
+  }
+}
+
 const stateAfter = (c, moves, n) => E.applySeq(c.start, moves.slice(0, n));
 
 let caseCubeObserver = null;
@@ -137,9 +265,9 @@ const notationHTML = open => `<details class="fold nota" ${open ? 'open' : ''}><
   <p class="small muted" style="margin-top:8px">Clockwise and anticlockwise are judged by looking straight at the face being turned. The cyan arrow on the cube shows the direction. <b>x y z</b> turn the whole cube like R, U and F.</p></details>`;
 
 // ---------- router ----------
-const NAV = [['home', 'Home'], ['library', 'Library'], ['learn', 'Learn'], ['levels', 'Levels'], ['practice', 'Practice'], ['progress', 'Progress'], ['settings', 'Settings']];
+const NAV = [['home', 'Home'], ['library', 'Library'], ['learn', 'Learn'], ['levels', 'Levels'], ['practice', 'Practice'], ['real-cube', 'Real Cube'], ['progress', 'Progress'], ['settings', 'Settings']];
 function buildHeader() { $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}</a>`).join('');
-  $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); }
+  $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); initHeaderCube(); }
 function parseHash() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [path, q] = h.split('?'); return { parts: path.split('/'), q: new URLSearchParams(q || '') }; }
 function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } }); cleanups = [];
   const previous = lastRoute;
@@ -150,7 +278,7 @@ function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */
   app.dataset.page=top; document.body.dataset.page=top; $('#nav').classList.remove('open');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
   window.scrollTo(0, 0);
-  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); if (restoreF2LScroll) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, f2lOverviewScrollY))); }
+  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, 'real-cube': pRealCube, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); if (restoreF2LScroll) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, f2lOverviewScrollY))); }
   catch (err) { console.error(err); app.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><p style="margin-top:12px"><a class="btn" href="#/home">Back to home</a></p></div>`; } }
 window.addEventListener('hashchange', route);
 const go = h => { location.hash = h; };
@@ -187,7 +315,7 @@ function pHome(){
     '<section class="home-path-section">'+
       '<div class="home-section-heading"><div><div class="home-mini-kicker">YOUR SOLVING JOURNEY</div><h2>Four stages. One complete solve.</h2><p>Choose a stage to update the cube preview and see what you will learn.</p></div><span class="home-section-index">01 — 04</span></div>'+
       '<div class="home-stage-grid">'+stageDefs.map(st=>
-        '<button class="home-stage-card '+st.tone+(st.id==='cross'?' active':'')+'" type="button" data-home-stage="'+st.id+'" aria-pressed="'+(st.id==='cross')+'">'+
+        '<button class="home-stage-card '+st.tone+'" type="button" data-home-stage="'+st.id+'" aria-pressed="false">'+
           '<span class="home-stage-glyph '+st.tone+'" aria-hidden="true">'+Array.from({length:9},()=>'<i></i>').join('')+'</span>'+
           '<span class="home-stage-card-body"><span class="home-stage-number">'+st.number+' / '+st.id.toUpperCase()+'</span><b>'+st.name+'</b><small>'+st.short+'</small><em>'+st.meta+'</em></span>'+
           '<span class="home-stage-arrow" aria-hidden="true">↗</span>'+
@@ -204,70 +332,302 @@ function pHome(){
       '</div><div class="home-snapshot-foot"><span>'+totalMastered+' / '+totalAlgorithms+' algorithm cases mastered</span><span>'+totalAttempts+' practice attempts</span></div></section>'+
     '</section>'+
     '<section class="home-footer-links"><a href="#/library"><span>▦</span><div><b>Algorithm Library</b><small>Browse every verified case</small></div><i>→</i></a><a href="#/progress"><span>↗</span><div><b>Full Progress Report</b><small>Review your practice history</small></div><i>→</i></a></section>';
-  const view=mountCube($('#homeCubeHost'),{stage:'cross',slot:null,side:'right'},E.solved(),{mode:'focus'});
-  view.setYaw(-38,62);view.locked=false;view.turnOn=false;
-  let active='cross',previewToken=0,previewBusy=false,homeDisposed=false;
-  const stageInfo={
-    cross:{state:E.solved(),caseData:null,moves:[],kicker:'STAGE 01 · FOUNDATION'},
-    f2l:{state:f2lCase?f2lCase.start:E.solved(),caseData:f2lCase,moves:f2lCase?f2lCase.alg:[],kicker:'STAGE 02 · FIRST TWO LAYERS'},
-    oll:{state:ollCase?ollCase.start:E.solved(),caseData:ollCase,moves:ollCase?ollCase.moves:[],kicker:'STAGE 03 · ORIENT LAST LAYER'},
-    pll:{state:pllCase?pllCase.start:E.solved(),caseData:pllCase,moves:pllCase?pllCase.moves:[],kicker:'STAGE 04 · PERMUTE LAST LAYER'}
-  };
-  function applyStage(key){
-    const st=stageDefs.find(x=>x.id===key)||stageDefs[0],info=stageInfo[st.id],c=info.caseData;
-    active=st.id;previewToken++;previewBusy=false;
-    view.caseRef=c&&c.slot?c:null;
-    if(st.id==='cross'){
-      view.setDecor({mode:'focus',corner:false,edge:true,slot:false,cornerIds:new Set(),edgeIds:new Set(E.CROSS.flatMap(pos=>E.cubieSlots(pos))),slotSlots:new Set(),labels:false});
-    }else if(st.id==='f2l'&&c&&c.slot){
-      const def=E.SLOT_DEFS[c.slot];
-      view.setDecor({mode:'focus',corner:true,edge:true,slot:true,cornerIds:new Set(E.cubieSlots(def.corner)),edgeIds:new Set(E.cubieSlots(def.edge)),slotSlots:new Set(E.targetPositions(info.state,c.slot)),labels:false});
-    }else{
-      view.caseRef=null;
-      view.setDecor({mode:'focus',corner:true,edge:true,slot:false,cornerIds:new Set(OLL_DATA.topCornerIds),edgeIds:new Set(OLL_DATA.topEdgeIds),slotSlots:new Set(),labels:false});
-    }
-    view.setState(info.state);
-    view.setYaw(-38,st.id==='cross'?62:-28);
-    $('#homeCubeBadge').textContent=st.number+' · '+st.name.toUpperCase();
-    $('#homeStageKicker').textContent=info.kicker;
-    $('#homeStageTitle').textContent=st.short;
-    $('#homeStageDescription').textContent=st.desc;
-    $('#homeStageStat').textContent=st.stats;
-    $('#homeLearnLink').href='#/learn?stage='+st.id;
-    $('#homeLearnLink').textContent='Learn '+st.name;
-    $('#homePracticeLink').href='#/practice?stage='+st.id;
-    $('#homeReplay').textContent=st.id==='cross'?'Show target':'Preview solution';
-    $('#homeReplay').disabled=st.id!=='cross'&&!info.moves.length;
-    $$('[data-home-stage]').forEach(btn=>{
-      const selected=btn.dataset.homeStage===st.id;
-      btn.classList.toggle('active',selected);
-      btn.setAttribute('aria-pressed',String(selected));
+  let cycle = buildCFOPDemoCycle();
+  const fallbackF2L = L.verifiedCases().find(c => c.core) || L.verifiedCases()[0] || null;
+  const fallbackOLL = OLL_DATA.allVerified()[0] || null;
+  const fallbackPLL = PLL_DATA.allVerified()[0] || null;
+  const view = mountCube($('#homeCubeHost'), { stage: 'cfop', slot: null, side: 'right' },
+    E.solved(), { mode: 'full' });
+  // Match the header icon's showcase camera while retaining the same CubeView drag interaction.
+  view.setYaw(-38, 58); view.locked = false; view.turnOn = false;
+
+  const stageInfo = [
+    { id: 'cross', kicker: 'STAGE 01 · FOUNDATION', state: cycle ? cycle.entries[0] : E.solved(),
+      solution: cycle ? cycle.solutions[0] : [], caseData: null,
+      description: 'Start from a full scramble. Solve the four white edges on the bottom and match each side sticker to its centre.',
+      stat: 'Intuitive solving · 4 edges' },
+    { id: 'f2l', kicker: 'STAGE 02 · FIRST TWO LAYERS', state: cycle ? cycle.entries[1] : (fallbackF2L ? fallbackF2L.start : E.solved()),
+      solution: cycle ? cycle.solutions[1] : [], caseData: cycle ? cycle.f2lCase : fallbackF2L,
+      description: 'The white cross is complete. Pair each matching corner and edge, then insert all four pairs without breaking solved work.',
+      stat: '58 verified cases' },
+    { id: 'oll', kicker: 'STAGE 03 · ORIENT LAST LAYER', state: cycle ? cycle.entries[2] : (fallbackOLL ? fallbackOLL.start : E.solved()),
+      solution: cycle ? cycle.solutions[2] : [], caseData: cycle ? cycle.ollCase : fallbackOLL,
+      description: 'The cross and all four F2L pairs are solved. Orient every last-layer sticker to make the top face one colour.',
+      stat: '2-Look + full OLL' },
+    { id: 'pll', kicker: 'STAGE 04 · PERMUTE LAST LAYER', state: cycle ? cycle.entries[3] : (fallbackPLL ? fallbackPLL.start : E.solved()),
+      solution: cycle ? cycle.solutions[3] : [], caseData: cycle ? cycle.pllCase : fallbackPLL,
+      description: 'The first two layers and yellow face are complete. Permute the last-layer pieces to finish the cube.',
+      stat: '2-Look + full PLL' }
+  ];
+
+  let activeIndex = -1, transitionToken = 0, previewBusy = false, homeDisposed = false;
+  let idleScrambleToken = 0, idleMovePromise = null;
+  let homePlan = [], homeCursor = 0;
+
+  function updateStageCycle(nextCycle) {
+    cycle = nextCycle;
+    stageInfo[0].state = cycle.entries[0];
+    stageInfo[0].solution = cycle.solutions[0].slice();
+    stageInfo[0].caseData = null;
+    stageInfo[1].state = cycle.entries[1];
+    stageInfo[1].solution = cycle.solutions[1].slice();
+    stageInfo[1].caseData = cycle.f2lCase;
+    stageInfo[2].state = cycle.entries[2];
+    stageInfo[2].solution = cycle.solutions[2].slice();
+    stageInfo[2].caseData = cycle.ollCase;
+    stageInfo[3].state = cycle.entries[3];
+    stageInfo[3].solution = cycle.solutions[3].slice();
+    stageInfo[3].caseData = cycle.pllCase;
+  }
+
+  function decorateFullCube() {
+    view.caseRef = null;
+    view.setDecor({
+      mode: 'full', corner: false, edge: false, slot: false,
+      cornerIds: new Set(), edgeIds: new Set(), slotSlots: new Set(), labels: false
     });
   }
-  async function preview(){
-    if(previewBusy||homeDisposed)return;
-    const info=stageInfo[active],btn=$('#homeReplay'),token=++previewToken;
-    if(active==='cross'){if(view.orientTo)view.orientTo('D');return;}
-    if(!info.moves||!info.moves.length)return;
-    previewBusy=true;btn.disabled=true;btn.textContent='Playing example…';
-    $$('[data-home-stage]').forEach(stageButton=>stageButton.disabled=true);
-    view.setState(info.state);
-    try{
-      for(const move of info.moves){
-        if(token!==previewToken||homeDisposed)break;
-        await view.move(move,260);
-      }
-    }catch(err){console.warn('Homepage cube preview stopped:',err);}
-    if(token===previewToken&&!homeDisposed){
-      previewBusy=false;btn.disabled=false;btn.textContent='Replay solution';
-      $$('[data-home-stage]').forEach(stageButton=>stageButton.disabled=false);
+
+  function decorateStage(index) {
+    const info = stageInfo[index];
+    const caseData = info.caseData;
+    view.caseRef = null;
+    if (index === 0) {
+      view.setDecor({ mode: 'focus', corner: false, edge: true, slot: false,
+        cornerIds: new Set(), edgeIds: new Set(E.CROSS.flatMap(pos => E.cubieSlots(pos))),
+        slotSlots: new Set(), labels: false });
+    } else if (index === 1 && caseData && caseData.slot) {
+      const def = E.SLOT_DEFS[caseData.slot];
+      view.caseRef = caseData;
+      view.setDecor({ mode: 'focus', corner: true, edge: true, slot: true,
+        cornerIds: new Set(E.cubieSlots(def.corner)), edgeIds: new Set(E.cubieSlots(def.edge)),
+        slotSlots: new Set(E.targetPositions(info.state, caseData.slot)), labels: false });
+    } else {
+      view.setDecor({ mode: 'focus', corner: true, edge: true, slot: false,
+        cornerIds: new Set(OLL_DATA.topCornerIds), edgeIds: new Set(OLL_DATA.topEdgeIds),
+        slotSlots: new Set(), labels: false });
     }
   }
-  $$('[data-home-stage]').forEach(btn=>btn.onclick=()=>applyStage(btn.dataset.homeStage));
-  $('#homeReplay').onclick=preview;
-  $('#smartBtn').onclick=startSmart;
-  applyStage('cross');
-  onLeave(()=>{homeDisposed=true;previewToken++;});
+
+  function renderStage(index) {
+    const info = stageInfo[index];
+    const stage = stageDefs[index];
+    activeIndex = index;
+    decorateStage(index);
+    $('#homeCubeBadge').textContent = stage.number + ' · ' + stage.name.toUpperCase();
+    $('#homeStageKicker').textContent = info.kicker;
+    $('#homeStageTitle').textContent = stage.short;
+    $('#homeStageDescription').textContent = info.description;
+    $('#homeStageStat').textContent = info.stat;
+    $('#homeLearnLink').href = '#/learn?stage=' + stage.id;
+    $('#homeLearnLink').textContent = 'Learn ' + stage.name;
+    $('#homePracticeLink').href = '#/practice?stage=' + stage.id;
+    $('#homeReplay').textContent = cycle ? 'Preview solution' : 'Preview unavailable';
+    $('#homeReplay').disabled = !cycle || !info.solution.length;
+    $('#homeCubeHost').setAttribute('aria-label', stage.name + ' entry state. Drag to rotate the cube.');
+    $$('[data-home-stage]').forEach(button => {
+      const selected = button.dataset.homeStage === stage.id;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+  }
+
+  function setControlsDisabled(disabled) {
+    $$('[data-home-stage]').forEach(button => { button.disabled = disabled; });
+    $('#homeReplay').disabled = disabled || activeIndex < 0 || !cycle || !stageInfo[activeIndex].solution.length;
+  }
+
+  async function moveThrough(moves, token, duration = 130) {
+    for (const move of moves) {
+      if (token !== transitionToken || homeDisposed) return false;
+      await view.move(move, duration);
+    }
+    return token === transitionToken && !homeDisposed;
+  }
+
+  async function selectStage(index) {
+    if (previewBusy || homeDisposed || index < 0 || index >= stageInfo.length) return;
+    if (index === activeIndex) return;
+    if (!cycle) {
+      toast('The verified CFOP stage sequence is unavailable.');
+      return;
+    }
+
+    const token = ++transitionToken;
+    idleScrambleToken++;
+    previewBusy = true;
+    setControlsDisabled(true);
+
+    // Remove the focus presentation first. Keep every cubie visible during both transitions.
+    decorateFullCube();
+    const stage = stageDefs[index];
+    $('#homeCubeBadge').textContent = 'FULL CUBE · TRANSITION';
+    $('#homeStageKicker').textContent = 'BUILDING STAGE ' + stage.number;
+    $('#homeStageTitle').textContent = 'Scrambling into ' + stage.name;
+    $('#homeStageDescription').textContent = 'The full cube is completing its current CFOP cycle, then scrambling into the selected stage.';
+    $('#homeStageStat').textContent = 'Full-cube sequence · animated turns';
+    $('#homeCubeHost').setAttribute('aria-label', 'Full cube transitioning into the ' + stage.name + ' entry state.');
+    $$('[data-home-stage]').forEach(button => {
+      const selected = button.dataset.homeStage === stage.id;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+
+    try {
+      // Let any turn already in progress finish so the move cursor remains exact.
+      if (idleMovePromise) await idleMovePromise;
+      if (token !== transitionToken || homeDisposed) return;
+
+      // Finish the current icon-style CFOP cycle to a genuinely solved cube.
+      // This makes switching away from a focused stage visibly return to a full cube first.
+      while (homeCursor < homePlan.length) {
+        if (token !== transitionToken || homeDisposed) return;
+        const move = homePlan[homeCursor];
+        const pending = view.move(move, 130);
+        idleMovePromise = pending;
+        await pending;
+        if (idleMovePromise === pending) idleMovePromise = null;
+        homeCursor++;
+      }
+      if (token !== transitionToken || homeDisposed) return;
+
+      // Build a fresh verified scramble, then solve only the stages that precede the
+      // selected one. The target is reached by legal animated moves, never by setState().
+      const nextCycle = buildCFOPDemoCycle();
+      if (!nextCycle) throw new Error('Unable to build a verified CFOP stage scramble.');
+      updateStageCycle(nextCycle);
+      homePlan = [...nextCycle.scrambleMoves, ...nextCycle.solutions.flat()];
+      homeCursor = 0;
+      const targetCursor = nextCycle.scrambleMoves.length +
+        nextCycle.solutions.slice(0, index).reduce((total, moves) => total + moves.length, 0);
+      const expectedState = nextCycle.entries[index];
+      const reachedState = E.applySeq(E.solved(), homePlan.slice(0, targetCursor));
+      if (!expectedState || !reachedState.every((value, position) => value === expectedState[position])) {
+        throw new Error('The selected stage sequence did not validate against its expected cube state.');
+      }
+
+      while (homeCursor < targetCursor) {
+        if (token !== transitionToken || homeDisposed) return;
+        const move = homePlan[homeCursor];
+        const pending = view.move(move, 130);
+        idleMovePromise = pending;
+        await pending;
+        if (idleMovePromise === pending) idleMovePromise = null;
+        homeCursor++;
+      }
+
+      if (token === transitionToken && !homeDisposed) {
+        // Only now apply the focus-cube presentation, once the legal scramble/solve path ends.
+        renderStage(index);
+      }
+    } catch (error) {
+      console.warn('Home cube stage transition stopped:', error);
+      if (token === transitionToken && !homeDisposed) {
+        decorateFullCube();
+        $('#homeCubeBadge').textContent = 'FULL CUBE · READY';
+        $('#homeStageKicker').textContent = 'STAGE TRANSITION FAILED';
+        $('#homeStageTitle').textContent = 'Could not build that stage';
+        $('#homeStageDescription').textContent = 'The cube remains in full view. Select the stage again to retry.';
+        $('#homeStageStat').textContent = 'Verified sequence check failed';
+      }
+    } finally {
+      if (token === transitionToken && !homeDisposed) {
+        previewBusy = false;
+        setControlsDisabled(false);
+      }
+    }
+  }
+
+  async function previewStage() {
+    if (activeIndex < 0 || !cycle || previewBusy || homeDisposed) return;
+    const info = stageInfo[activeIndex];
+    if (!info.solution.length) return;
+    const token = ++transitionToken;
+    previewBusy = true;
+    const button = $('#homeReplay');
+    button.textContent = 'Playing stage…';
+    setControlsDisabled(true);
+    try {
+      if (!(await moveThrough(info.solution, token, 130))) return;
+      await sleep(250);
+      if (!(await moveThrough(E.invert(info.solution), token, 130))) return;
+    } catch (error) {
+      console.warn('Home cube solution preview stopped:', error);
+    } finally {
+      if (token === transitionToken && !homeDisposed) {
+        previewBusy = false;
+        renderStage(activeIndex);
+        setControlsDisabled(false);
+      }
+    }
+  }
+
+  $$('[data-home-stage]').forEach(button => {
+    button.onclick = () => selectStage(stageDefs.findIndex(stage => stage.id === button.dataset.homeStage));
+  });
+  $('#homeReplay').onclick = previewStage;
+  $('#smartBtn').onclick = startSmart;
+
+  // The explorer follows the same verified, full-cube animation loop as the header icon:
+  // scramble, solve Cross, F2L, OLL and PLL, then repeat with a fresh Cross challenge.
+  $('#homeCubeBadge').textContent = 'FULL CUBE · LIVE';
+  $('#homeStageKicker').textContent = 'FULL CUBE · LIVE SCRAMBLE';
+  $('#homeStageTitle').textContent = 'Explore the whole cube';
+  $('#homeStageDescription').textContent = 'The full cube continuously runs a verified scramble and CFOP solve. Select a stage to watch it scramble into that stage’s entry pattern.';
+  $('#homeStageStat').textContent = 'Randomized CFOP cycles';
+  $('#homeLearnLink').href = '#/learn';
+  $('#homeLearnLink').textContent = 'Choose a stage';
+  $('#homePracticeLink').href = '#/practice';
+  $('#homePracticeLink').textContent = 'Choose a stage';
+  $('#homeReplay').textContent = 'Select a stage first';
+  $('#homeReplay').disabled = true;
+  $('#homeCubeHost').setAttribute('aria-label', 'Full cube running randomized CFOP scrambles. Drag to rotate. Select a stage to inspect its entry pattern.');
+
+  const motionPreference = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  if (motionPreference && motionPreference.matches) {
+    view.setState(E.solved());
+  } else {
+    const idleToken = ++idleScrambleToken;
+    (async () => {
+      while (!homeDisposed && activeIndex < 0 && idleToken === idleScrambleToken) {
+        const activeCycle = buildCFOPDemoCycle();
+        if (!activeCycle) {
+          view.setState(E.solved());
+          $('#homeStageTitle').textContent = 'Cube showcase unavailable';
+          $('#homeStageDescription').textContent = 'The verified CFOP sequence could not be generated.';
+          return;
+        }
+
+        cycle = activeCycle;
+        view.setState(E.solved());
+        decorateFullCube();
+        homePlan = [...activeCycle.scrambleMoves, ...activeCycle.solutions.flat()];
+        homeCursor = 0;
+        const pauseAfter = new Set();
+        let stageEnd = activeCycle.scrambleMoves.length;
+        activeCycle.solutions.forEach(moves => {
+          stageEnd += moves.length;
+          pauseAfter.add(stageEnd);
+        });
+
+        while (homeCursor < homePlan.length) {
+          if (homeDisposed || activeIndex >= 0 || idleToken !== idleScrambleToken) return;
+          await waitForHeaderVisibility();
+          if (homeDisposed || activeIndex >= 0 || idleToken !== idleScrambleToken) return;
+          const pending = view.move(homePlan[homeCursor], 130);
+          idleMovePromise = pending;
+          await pending;
+          if (idleMovePromise === pending) idleMovePromise = null;
+          homeCursor++;
+          if (homeDisposed || activeIndex >= 0 || idleToken !== idleScrambleToken) return;
+          if (pauseAfter.has(homeCursor)) await sleep(250);
+        }
+        await sleep(900);
+      }
+    })().catch(error => console.warn('Home CFOP showcase stopped:', error));
+  }
+  onLeave(() => { homeDisposed = true; transitionToken++; idleScrambleToken++; });
+
 }
 
 function pLibrary(){
@@ -452,9 +812,10 @@ function openF2LOrder(order, resume) {
   else saveF2LOrderState(order, { index, started: state.started });
   go('/learn/case/' + cases[index].id + '?order=' + order + '&index=' + index);
 }
-function moveF2LOrder(order, currentIndex, direction) {
+function moveF2LOrder(order, currentIndex, direction, tab = 'watch') {
   const cases = f2lOrderCases(order);
   if (!cases.length) return go('/learn?stage=f2l&restore=1');
+  const practiceParam = tab === 'practice' ? '&tab=practice' : '';
   const index = Math.max(0, Math.min(cases.length - 1, currentIndex));
   const state = f2lOrderState(order, cases);
   const completed = new Set(state.completed);
@@ -466,11 +827,11 @@ function moveF2LOrder(order, currentIndex, direction) {
       toast(order === 'C' ? 'All three guided F2L orders are complete. You can review any order.' : 'Order ' + order + ' complete. Continue to Order ' + (order === 'A' ? 'B' : 'C') + '.');
       return go('/learn?stage=f2l&restore=1&orderComplete=' + order);
     }
-    return go('/learn/case/' + cases[nextIndex].id + '?order=' + order + '&index=' + nextIndex);
+    return go('/learn/case/' + cases[nextIndex].id + '?order=' + order + '&index=' + nextIndex + practiceParam);
   }
   const previousIndex = Math.max(0, index - 1);
   saveF2LOrderState(order, { index: previousIndex });
-  go('/learn/case/' + cases[previousIndex].id + '?order=' + order + '&index=' + previousIndex);
+  go('/learn/case/' + cases[previousIndex].id + '?order=' + order + '&index=' + previousIndex + practiceParam);
 }
 
 
@@ -536,9 +897,10 @@ function openF2LLibraryQueue(cases,title,resume){
   if(!state||!state.total)return;
   go('/learn/case/'+state.cases[state.index].id+'?queue=library&queueId='+signature);
 }
-function moveF2LLibraryQueue(signature,currentIndex,direction){
+function moveF2LLibraryQueue(signature,currentIndex,direction,tab='watch'){
   const state=f2lLibraryQueueState(signature);
   if(!state||!state.total){toast('This filtered learning list is no longer available.');return go('/learn?stage=f2l&restore=1');}
+  const practiceParam=tab==='practice'?'&tab=practice':'';
   const index=Math.max(0,Math.min(state.total-1,currentIndex));
   const completed=new Set(state.completed);
   if(direction>0){
@@ -549,11 +911,11 @@ function moveF2LLibraryQueue(signature,currentIndex,direction){
       toast('You completed all '+state.total+' '+state.title+' lessons.');
       return go('/learn?stage=f2l&restore=1&queueComplete='+signature);
     }
-    return go('/learn/case/'+state.caseIds[nextIndex]+'?queue=library&queueId='+signature);
+    return go('/learn/case/'+state.caseIds[nextIndex]+'?queue=library&queueId='+signature+practiceParam);
   }
   const previousIndex=Math.max(0,index-1);
   saveF2LLibraryQueue(signature,{index:previousIndex,started:true});
-  go('/learn/case/'+state.caseIds[previousIndex]+'?queue=library&queueId='+signature);
+  go('/learn/case/'+state.caseIds[previousIndex]+'?queue=library&queueId='+signature+practiceParam);
 }
 
 function pLearn(parts, q) {
@@ -812,7 +1174,11 @@ function pCase(id,q) {
     state=saveF2LLibraryQueue(queueId,{index:libraryIndex,started:true});
   }
   const backLabel=sequence?(sequence.kind==='library'?'Back to '+sequence.title:'Back to Order '+order):'Back to F2L Learn';
-  const moveSequence=direction=>sequence.kind==='library'?moveF2LLibraryQueue(sequence.signature,sequence.index,direction):moveF2LOrder(order,sequence.index,direction);
+  let trainer=null;
+  const moveSequence=(direction,tab)=>{
+    const currentTab=tab||(trainer&&trainer.tab==='practice'?'practice':'watch');
+    return sequence.kind==='library'?moveF2LLibraryQueue(sequence.signature,sequence.index,direction,currentTab):moveF2LOrder(order,sequence.index,direction,currentTab);
+  };
   const sectionTitle=sequence&&sequence.kind==='library'?esc(sequence.title):'Order '+order;
   const tracker=sequence?'<section class="f2l-sequence-banner">'+
     '<div class="f2l-sequence-top"><span>'+esc(sequence.label)+'</span><span>ALGORITHM '+(sequence.index+1)+' / '+sequence.total+'</span></div>'+
@@ -826,7 +1192,8 @@ function pCase(id,q) {
     '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(sequence.index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(sequence.index===sequence.total-1?(sequence.kind==='library'?'Complete selection':'Complete Order '+order):'Next algorithm →')+'</button></div>'+
     '</section>':'';
   app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+esc(backLabel)+'</a>'+tracker+'<div id="tr"></div>'+footer;
-  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn',sequence:sequence?{order:sequence.order,index:sequence.index,total:sequence.total,label:sequence.label}:null,onPrevious:sequence?()=>moveSequence(-1):null,onNext:sequence?()=>moveSequence(1):null});
+  const initialTab=sequence&&q&&q.get('tab')==='practice'?'practice':'watch';
+  trainer=mountTrainer($('#tr'),{c,tab:initialTab,mode:'learn',sequence:sequence?{order:sequence.order,index:sequence.index,total:sequence.total,label:sequence.label}:null,onPrevious:sequence?()=>moveSequence(-1):null,onNext:sequence?()=>moveSequence(1):null});
   if(sequence){
     $('#f2lSequencePrevious').onclick=()=>moveSequence(-1);
     $('#f2lSequenceNext').onclick=()=>moveSequence(1);
@@ -1259,7 +1626,18 @@ function mountTrainer(host, o) {
     const seqMarkup = sequence ? '<div class="fs-sequence-nav"><div class="fs-sequence-copy"><b>'+esc(sequence.label||('ORDER '+sequence.order))+' · ALGORITHM '+(sequence.index+1)+' / '+sequence.total+'</b><small>'+(sequence.total-sequence.index-1)+' more algorithm'+(sequence.total-sequence.index-1===1?'':'s')+' after this</small></div><div class="fs-sequence-actions"><button class="btn sm" type="button" id="fsAlgPrev" '+(sequence.index===0?'disabled':'')+'>Previous</button><button class="btn primary sm" type="button" id="fsAlgNext">'+(sequence.index===sequence.total-1?(sequence.label&&sequence.label.startsWith('FILTERED')?'Complete selection':'Complete order'):'Next algorithm')+'</button></div></div>' : '';
     $('#fsTop').innerHTML = `${isLastLayer ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${isPLL ? 'Goal: permute all last-layer corners and edges until the entire cube is solved.' : c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}" title="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}">‹</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
       <div class="fsrow"><span class="lab you">YOU</span><div class="fsb" id="youB">${you}</div><span class="cnt ${k > a.length ? 'over' : ''}">${k}/${a.length}</span></div>${seqMarkup}`;
-    $('#fsBack').onclick = () => { if (mode === 'learn' && T.tab === 'practice') switchTab('watch'); else history.back(); };
+    $('#fsBack').onclick = () => {
+      if (mode === 'learn' && T.tab === 'practice') {
+        switchTab('watch');
+        if (sequence) {
+          const [routePath, queryString = ''] = location.hash.slice(2).split('?');
+          const params = new URLSearchParams(queryString);
+          params.delete('tab');
+          const cleanHash = '#/' + routePath + (params.toString() ? '?' + params.toString() : '');
+          history.replaceState(history.state, '', cleanHash);
+        }
+      } else history.back();
+    };
     const seqPrev=$('#fsAlgPrev'); if(seqPrev)seqPrev.onclick=()=>{if(o.onPrevious)o.onPrevious();};
     const seqNext=$('#fsAlgNext'); if(seqNext)seqNext.onclick=()=>{if(o.onNext)o.onNext();};
     const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
@@ -2096,7 +2474,19 @@ function runCFOPPractice(q){
   requestAnimationFrame(fit);
 }
 
+function pRealCube() {
+  app.classList.add('fs');
+  document.body.classList.add('fsp');
+  const teardown = RealF2L.render(app);
+  onLeave(() => {
+    if (teardown) teardown();
+    app.classList.remove('fs');
+    document.body.classList.remove('fsp');
+  });
+}
+
 function pPractice(parts, q) {
+  if (parts[1] === 'real') return go('/real-cube');
   if (parts[1] === 'cross') return runCrossPractice(q);
   if (parts[1] === 'cfop') return runCFOPPractice(q);
   if (parts[1] === 'run') return runPractice(q);

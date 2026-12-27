@@ -40,7 +40,9 @@ const CubeView = (() => {
     // ---- screen projection of cube-frame vectors (direction only), matching the CSS transform ----
     proj(w) { const a = this.rx * Math.PI / 180, b = this.ry * Math.PI / 180, cx = w[0], cy = -w[1], cz = w[2];
       const x1 = cx * Math.cos(b) + cz * Math.sin(b), z1 = -cx * Math.sin(b) + cz * Math.cos(b), y2 = cy * Math.cos(a) - z1 * Math.sin(a); return [x1, y2]; }
-    cubieSize() { return (parseFloat(getComputedStyle(this.root).getPropertyValue('--s')) || 60) * this.zoom; }
+    cubieSize() { const cubie = this.cubies[Object.keys(this.cubies)[0]]?.el;
+      const renderedSize = cubie ? parseFloat(getComputedStyle(cubie).width) : 0;
+      return (renderedSize || parseFloat(getComputedStyle(this.root).getPropertyValue('--s')) || 60) * this.zoom; }
     snapOf(u) { const a = Math.abs(u); return a < this.thresh.min ? 0 : a < this.thresh.half ? Math.sign(u) : 2; }
     enableDrag(scene) { this.scene = scene; const ptrs = new Map(); let g = null, cam = null, pinch = null;
       const badge = document.createElement('div'); badge.className = 'turnbadge'; badge.style.display = 'none'; scene.appendChild(badge);
@@ -121,17 +123,23 @@ const CubeView = (() => {
     render() { const d = this.decor, st = this.state;
       for (let i = 0; i < 54; i++) { const id = st[i], col = Engine.colorOfId(id), el = this.stick[i];
         const isC = d.cornerIds.has(id), isE = d.edgeIds.has(id), isCentre = CENTRES.has(id);
-        let show = d.mode === 'full' ? true : (isCentre || (isC && d.corner) || (isE && d.edge));
+        const blank = !!d.blank;
+        let show = blank ? ((isC && d.corner) || (isE && d.edge)) : d.mode === 'full' ? true : (isCentre || (isC && d.corner) || (isE && d.edge));
         let cls = 'on'; cls += (d.mode === 'full' || show) ? ' lit' : ' dim';
         if (isC && d.corner) cls += ' corner'; if (isE && d.edge) cls += ' edge';
         if (d.slot && d.slotSlots.has(i)) cls += ' slot';
-        el.className = cls; el.style.background = show ? `var(--c${col})` : ''; el.dataset.o = (d.orient && this.orient[i]) || '';
+        el.className = cls; el.style.background = show ? ((d.colorMap && d.colorMap[id]) || `var(--c${col})`) : ''; el.dataset.o = (d.orient && this.orient[i]) || '';
         el.textContent = (d.labels && show) ? Engine.COLOR_LETTERS[col] : ''; } }
     highlight(m) { for (const c of Object.values(this.cubies)) c.el.classList.remove('lay');
       if (m) for (const c of layerCubies(this.cubies, m)) c.el.classList.add('lay'); }
     flash(m, ms = 1400) { this.highlight(m); clearTimeout(this._ft); this._ft = setTimeout(() => this.highlight(null), ms); }
     move(m, ms) { this.animating = true; return new Promise(res => { const n = NORMAL_BY_MOVE(m), q = m.slice(1), ang = q === "'" ? -90 : q === '2' ? 180 : 90;
-      const layer = layerCubies(this.cubies, m), S = parseFloat(getComputedStyle(this.root).getPropertyValue('--s')) || 60;
+      const layer = layerCubies(this.cubies, m);
+      // Read the resolved cubie width. A root CSS custom property may contain clamp()/calc(),
+      // for which parseFloat() returns only the first number rather than the rendered size.
+      const cubie = layer[0]?.el || this.cubies[Object.keys(this.cubies)[0]]?.el;
+      const S = (cubie ? parseFloat(getComputedStyle(cubie).width) : 0) ||
+        parseFloat(getComputedStyle(this.root).getPropertyValue('--s')) || 60;
       const done = () => { this.showArrow(null); for (const c of layer) { c.el.style.transform = ''; c.el.classList.remove('rot'); } this.highlight(null); const ns = Engine.applyMove(this.state, m); if (this.caseRef) this.decor.slotSlots = new Set(Engine.targetPositions(ns, this.caseRef.slot)); this.setState(ns); this.animating = false; res(); };
       this.showArrow(this.arrows ? m : null); this.highlight(m); if (!ms) return done(); for (const c of layer) c.el.classList.add('rot');
       const t0 = performance.now(), step = now => { const t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;

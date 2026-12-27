@@ -24,3 +24,7 @@ Then visit http://localhost:8000.
 This repository is configured for GitHub Pages. Enable Pages in repository settings and select **GitHub Actions** as the build/deployment source, or use the included workflow.
 
 The app is client-side. Learning and practice progress are stored in browser storage. Cross progress is stored separately from the algorithm-case stages.
+
+## Contributing with the DESIGN and TINKERING chats
+
+Read [CHAT-WORKFLOW.md](./CHAT-WORKFLOW.md) before making changes. DESIGN implements visual/UI changes on `design-updates`; TINKERING implements cube logic and functional changes on `feature-updates`. Both work through pull requests to `main`, and neither works directly on the deployment branch.
