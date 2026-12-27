@@ -40,3 +40,7 @@ assert.ok(realCubeSource.includes("overlay.addEventListener('click',onOverlayCli
 assert.ok(realCubeSource.includes('data-action="start-playback"'), 'The result should expose a guided algorithm action');
 assert.ok(realCubeSource.includes("case 'start-playback': startPlayback(); break;"), 'The guided algorithm action should start the player');
 assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The player should animate a move on demand');
+assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
+assert.ok(realCubeSource.includes('slotSlots:targetSlots'), 'The initial playback highlight should use direct cubie locations');
+assert.ok(realCubeSource.includes('function refreshPlaybackPieceHighlight()'), 'The highlighted pair should be refreshed after each move');
+assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
