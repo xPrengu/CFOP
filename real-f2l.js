@@ -332,6 +332,25 @@
     });
     return {cases:CORE_CASES.length,slots:Object.keys(SLOT_ROTATIONS).length,checks:CORE_CASES.length*Object.keys(SLOT_ROTATIONS).length,failures};
   }
+  function runSlotInferenceSelfTest(){
+    const failures=[];
+    const slots=Object.keys(SLOT_ROTATIONS);
+    CORE_CASES.forEach(c=>{
+      slots.forEach(actualSlot=>{
+        const sample=sampleModelForCase(c,actualSlot);
+        slots.filter(wrongSlot=>wrongSlot!==actualSlot).forEach(wrongSlot=>{
+          const match=findMatch({...sample,slot:wrongSlot});
+          if(!match||match.case.id!==c.id||match.slot!==actualSlot){
+            failures.push(c.id+'/'+actualSlot+' from '+wrongSlot+': target slot was not inferred');
+          }
+        });
+      });
+    });
+    return {cases:CORE_CASES.length,checks:CORE_CASES.length*slots.length*(slots.length-1),failures};
+  }
+  const SLOT_INFERENCE_SELF_TEST=runSlotInferenceSelfTest();
+  if(SLOT_INFERENCE_SELF_TEST.failures.length)console.warn('Real Cube target-slot inference self-test failed:',SLOT_INFERENCE_SELF_TEST.failures);
+
   const PLAYBACK_SELF_TEST=runPlaybackSelfTest();
   if(PLAYBACK_SELF_TEST.failures.length)console.warn('Real Cube algorithm playback self-test failed:',PLAYBACK_SELF_TEST.failures);
 
@@ -630,9 +649,10 @@
       const moves=algorithmForSlot(match.case.alg,match.slot);
       playback={
         match,slot:match.slot,moves,index:0,
-        initialState:playbackState(),playing:false,
+        initialState:null,playing:false,
         userConfirmed:false
       };
+      playback.initialState=playbackState();
       renderPlayback();
     }
     function playbackSolved(){
@@ -668,8 +688,8 @@
             '<button type="button" class="btn ghost" data-action="auto">'+(playback.playing?'Pause':'Auto play')+'</button>'+
           '</div>'+
           '<div class="rc-playback-actions secondary">'+
-            '<button type="button" class="btn ghost" data-action="reset-playback">Restart demo</button>'+
-            '<button type="button" class="btn ghost" data-action="close-playback">Back to pair</button>'+
+            '<button type="button" class="btn ghost" data-action="reset-playback" '+(playbackBusy?'disabled':'')+'>Restart demo</button>'+
+            '<button type="button" class="btn ghost" data-action="close-playback" '+(playbackBusy?'disabled':'')+'>Back to pair</button>'+
             '<a class="btn ghost" href="#/learn/case/'+encodeURIComponent(playback.match.case.id)+'">Study lesson</a>'+
           '</div>'+
           '<small class="rc-result-note">'+(playback.userConfirmed?'You marked this algorithm complete on your physical cube.':'The app animates the virtual cube; turn your handheld cube yourself to match each move.')+'</small>'+
@@ -817,5 +837,5 @@
     };
   }
 
-  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST};
+  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,slotInferenceSelfTest:SLOT_INFERENCE_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST};
 })();
