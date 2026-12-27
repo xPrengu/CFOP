@@ -1181,12 +1181,12 @@ function pLearn(parts, q) {
       startButton.disabled=!learnable.length;
       startButton.textContent=!learnable.length?'No cases to learn':matches&&savedQueue.started?(savedQueue.index>=savedQueue.total?'Review completed set':'Continue · Case '+(savedQueue.index+1)+' of '+savedQueue.total):'Learn '+learnable.length+' case'+(learnable.length===1?'':'s');
       resetButton.hidden=!(matches&&savedQueue.started&&learnable.length);
-      $('[data-f2l-white-learn]',host).forEach(button=>button.onclick=()=>{
+      $$('[data-f2l-white-learn]',host).forEach(button=>button.onclick=()=>{
         const face=button.dataset.f2lWhiteLearn,groupCases=libFilter().filter(c=>c.verified&&f2lCaseOrientation(c).whiteFace===face);
         const ids=groupCases.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);
         openF2LLibraryQueue(groupCases,'F2L '+F2L_WHITE_META[face].label,!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));
       });
-      $('[data-f2l-group]',host).forEach(details=>details.addEventListener('toggle',()=>{
+      $$('[data-f2l-group]',host).forEach(details=>details.addEventListener('toggle',()=>{
         if(details.open)openGroups.add(details.dataset.f2lGroup);else openGroups.delete(details.dataset.f2lGroup);
       }));
       hydrateCaseCubePreviews($('#learnBody',host));
@@ -1201,8 +1201,8 @@ function pLearn(parts, q) {
     $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
     $('#learnFilteredStart',host).onclick=()=>{const current=libFilter().filter(c=>c.verified),ids=current.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);openF2LLibraryQueue(current,f2lLibraryFilterTitle(),!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));};
     $('#learnFilteredReset',host).onclick=()=>openF2LLibraryQueue(libFilter().filter(c=>c.verified),f2lLibraryFilterTitle(),false);
-    $('#learnExpand',host).onclick=()=>{$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(LF.groupBy==='white'?F2L_WHITE_ORDER:groupKeys);};
-    $('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
+    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(LF.groupBy==='white'?F2L_WHITE_ORDER:groupKeys);};
+    $('#learnCollapse',host).onclick=()=>{$$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
     redraw();
   }
 
