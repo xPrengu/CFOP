@@ -68,3 +68,10 @@ assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Alternative slo
 assert.ok(realCubeSource.includes("case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;"), 'The explicit alternate-slot action should update the selected slot');
 assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'The visible notation must match the slot-specific playback sequence');
 assert.ok(realCubeSource.includes('match.slot!==model.slot'), 'Playback must refuse to run a case for a different selected slot');
+
+assert.ok(realCubeSource.includes('function canonicalSlotToPhysical(slot,q)'), 'Suggested slots must map back to the physical orientation');
+assert.ok(realCubeSource.includes("canonicalSlotToPhysical(canonical,test.q)!==physicalSlot"), 'All 16 physical/canonical slot mappings should round-trip in the orientation test');
+assert.ok(realCubeSource.includes('TARGET SLOT MISMATCH'), 'The user should be warned when the selected slot does not match the entered pieces');
+assert.ok(realCubeSource.includes('No algorithm will run for '), 'A slot mismatch must explicitly block playback');
+assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Changing to another slot must require a separate user tap');
+assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'Displayed moves must match the chosen target slot');
