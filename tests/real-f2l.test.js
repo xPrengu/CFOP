@@ -16,6 +16,7 @@ const playback = global.RealF2L.playbackSelfTest;
 const inference = global.RealF2L.slotInferenceSelfTest;
 const reset = global.RealF2L.resetSelfTest;
 const stickerColors = global.RealF2L.physicalStickerColorSelfTest;
+console.log('screenshot2 solver candidates:', JSON.stringify(stickerColors.screenshot2));
 assert.ok(result, 'Real Cube F2L signature self-test should be exposed');
 assert.equal(result.cases, 41, 'The recognition index should include all 41 core F2L cases');
 assert.equal(result.slots, 4, 'Recognition should normalize all four F2L slots');
