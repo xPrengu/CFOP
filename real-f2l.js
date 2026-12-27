@@ -608,31 +608,25 @@
       const ep=selectedPosition(model.edgePos,EDGES);
       if(cp)E.cubieSlots(cp).forEach(id=>out[id]='#46515c');
       if(ep)E.cubieSlots(ep).forEach(id=>out[id]='#46515c');
-      if(cp&&model.whiteFace)out[E.slotAt(cp,FACE_VECS[model.whiteFace])]=COLORS.white;
-      if(cp&&model.cornerAFace){
-        out[E.slotAt(cp,FACE_VECS[model.cornerAFace])] = 'var(--rc-a)';
-        const b=faceList(cp).find(face=>face!==model.whiteFace&&face!==model.cornerAFace);
-        if(b)out[E.slotAt(cp,FACE_VECS[b])] = 'var(--rc-b)';
+      if(cp){
+        Object.keys(model.cornerColors||{}).forEach(face=>{
+          out[E.slotAt(cp,FACE_VECS[face])] = 'var(--c'+model.cornerColors[face]+')';
+        });
       }
-      if(ep&&model.edgeAFace){
-        out[E.slotAt(ep,FACE_VECS[model.edgeAFace])] = 'var(--rc-a)';
-        const b=faceList(ep).find(face=>face!==model.edgeAFace);
-        if(b)out[E.slotAt(ep,FACE_VECS[b])] = 'var(--rc-b)';
+      if(ep){
+        Object.keys(model.edgeColors||{}).forEach(face=>{
+          out[E.slotAt(ep,FACE_VECS[face])] = 'var(--c'+model.edgeColors[face]+')';
+        });
       }
       return out;
     }
     function markerLabel(name,face){
       if(name===model.frontCenterFace)return 'F';
       if(name===model.rightCenterFace)return 'R';
-      if(name===model.cornerPos){
-        if(face===model.whiteFace)return 'W';
-        if(face===model.cornerAFace)return 'A';
-        if(model.cornerAFace&&face!==model.whiteFace)return 'B';
-      }
-      if(name===model.edgePos&&model.edgeAFace){
-        if(face===model.edgeAFace)return 'A';
-        return 'B';
-      }
+      if(name===model.cornerPos&&Object.prototype.hasOwnProperty.call(model.cornerColors||{},face))
+        return E.COLOR_LETTERS[model.cornerColors[face]];
+      if(name===model.edgePos&&Object.prototype.hasOwnProperty.call(model.edgeColors||{},face))
+        return E.COLOR_LETTERS[model.edgeColors[face]];
       return '';
     }
     function decorateCube(){
@@ -671,16 +665,45 @@
     }
     function renderPrompt(){
       const step=progressStep(model);
-      if(step===7){
+      if(step===9){
         overlay.innerHTML=resultHTML(model);
+        return;
+      }
+      if(step>=5){
+        const target=pendingColorTarget||nextStickerColorTarget(model);
+        if(pendingColorTarget){
+          const swatches=SIDE_COLOR_IDS.map(color=>
+            '<button type="button" class="rc-real-color-option" data-action="pick-color" data-color="'+color+'">'+
+              '<i style="background:var(--c'+color+')"></i><span>'+esc(E.COLOR_NAMES[color])+'</span>'+
+            '</button>'
+          ).join('');
+          overlay.innerHTML=
+            '<div class="ov rc-prompt rc-color-picker">'+
+              '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 9</b><span class="rc-progress-dots">'+
+                Array.from({length:9},(_,i)=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
+              '</span></div>'+
+              '<strong>What color is the '+esc(target.face)+' sticker?</strong>'+
+              '<small>Choose the real color on your physical '+(target.piece==='corner'?'corner':'edge')+'.</small>'+
+              '<div class="rc-real-color-grid">'+swatches+'</div>'+
+            '</div>';
+        }else if(target){
+          overlay.innerHTML=
+            '<div class="ov rc-prompt">'+
+              '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 9</b><span class="rc-progress-dots">'+
+                Array.from({length:9},(_,i)=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
+              '</span></div>'+
+              '<strong>Tap the '+esc(target.face)+' sticker on the '+(target.piece==='corner'?'corner':'edge')+'</strong>'+
+              '<small>Then select its real sticker color.</small>'+
+            '</div>';
+        }
         return;
       }
       const copy=stepCopy[step],heading=notice||copy[0];
       const subtitle=notice?'Check the highlighted center or sticker and try again.':copy[1];
       overlay.innerHTML=
         '<div class="ov rc-prompt">'+
-          '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 7</b><span class="rc-progress-dots">'+
-            Array.from({length:7},(_,i)=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
+          '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 9</b><span class="rc-progress-dots">'+
+            Array.from({length:9},(_,i)=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
           '</span></div>'+
           '<strong>'+esc(heading)+'</strong>'+
           '<small>'+esc(subtitle)+'</small>'+
@@ -713,7 +736,7 @@
       decorateCube();
       const step=progressStep(model);
       const progress=top.querySelector('#rcProgress');
-      if(progress)progress.textContent=step+'/7';
+      if(progress)progress.textContent=step+'/9';
       renderTools();
       renderPrompt();
       const resetResult=overlay.querySelector('[data-action="reset"]');
