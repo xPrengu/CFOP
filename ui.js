@@ -1200,7 +1200,7 @@ function pLearn(parts, q) {
     $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
     $('#learnFilteredStart',host).onclick=()=>{const current=libFilter().filter(c=>c.verified),ids=current.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);openF2LLibraryQueue(current,f2lLibraryFilterTitle(),!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));};
     $('#learnFilteredReset',host).onclick=()=>openF2LLibraryQueue(libFilter().filter(c=>c.verified),f2lLibraryFilterTitle(),false);
-    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
+    $('#learnExpand',host).onclick=()=>{$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(LF.groupBy==='white'?F2L_WHITE_ORDER:groupKeys);};
     $('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
     redraw();
   }
