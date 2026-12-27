@@ -2475,6 +2475,7 @@ function runCFOPPractice(q){
 }
 
 function pPractice(parts, q) {
+  if (parts[1] === 'real') return RealF2L.render(app);
   if (parts[1] === 'cross') return runCrossPractice(q);
   if (parts[1] === 'cfop') return runCFOPPractice(q);
   if (parts[1] === 'run') return runPractice(q);
@@ -2559,6 +2560,7 @@ function pPractice(parts, q) {
       '<div class="practice-summary"><div><b id="practiceCount">' + poolCases().length + ' cases available</b><small id="practiceDescription">Random practice draws from all available F2L cases.</small></div><button class="btn primary" id="goRand" type="button">Start random F2L practice</button></div>' +
     '</section>' +
     '<div class="practice-shortcuts">' +
+      '<a class="practice-shortcut rc-practice-shortcut" href="#/practice/real"><b>Real Cube Mode</b><small>Enter the corner and edge from your physical cube, then identify the matching F2L case.</small></a>' +
       '<button class="practice-shortcut" id="goSmart" type="button"><b>Smart Practice</b><small>Target cases that need more review.</small></button>' +
       (dueCount ? '<button class="practice-shortcut" id="goDue" type="button"><b>Review due (' + dueCount + ')</b><small>Return to cases scheduled for review.</small></button>' : '') +
       '<a class="practice-shortcut" href="#/timed"><b>Timed challenge</b><small>Test recall and execution under time pressure.</small></a>' +
