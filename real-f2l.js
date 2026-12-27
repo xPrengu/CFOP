@@ -406,7 +406,7 @@
       const link=document.createElement('link');
       link.id='realCubeTapStyles';
       link.rel='stylesheet';
-      link.href='./real-cube.css?v=real-cube-diagnostics-playback-20261227';
+      link.href='./real-cube.css?v=real-cube-compact-player-20261227';
       document.head.appendChild(link);
     }
     let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
