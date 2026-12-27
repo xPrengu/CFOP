@@ -449,6 +449,46 @@
       cornerPos:null,edgePos:null,whiteFace:null,cornerAFace:null,edgeAFace:null
     };
   }
+  function resetPairModel(current) {
+    return modelFor(
+      current.physicalSlot,
+      current.orientationQ,
+      current.frontCenterFace,
+      current.rightCenterFace
+    );
+  }
+  function runResetSelfTest() {
+    const failures=[];
+    const orientations=[
+      {q:0,front:'F',right:'R'},
+      {q:1,front:'R',right:'B'},
+      {q:2,front:'B',right:'L'},
+      {q:3,front:'L',right:'F'}
+    ];
+    PHYSICAL_SLOTS.forEach(physicalSlot=>{
+      orientations.forEach(({q,front,right})=>{
+        const current={
+          ...modelFor(physicalSlot,q,front,right),
+          cornerPos:'UFR',edgePos:'UF',
+          whiteFace:'U',cornerAFace:'F',edgeAFace:'F'
+        };
+        const reset=resetPairModel(current);
+        const expectedSlot=physicalSlotToCanonical(physicalSlot,q);
+        const label=physicalSlot+'/q'+q;
+        if(reset.physicalSlot!==physicalSlot)failures.push(label+': physical slot was not preserved');
+        if(reset.orientationQ!==q||reset.frontCenterFace!==front||reset.rightCenterFace!==right)
+          failures.push(label+': center calibration was not preserved');
+        if(reset.slot!==expectedSlot)failures.push(label+': canonical slot was not recalculated correctly');
+        if(reset.cornerPos||reset.edgePos||reset.whiteFace||reset.cornerAFace||reset.edgeAFace)
+          failures.push(label+': pair inputs were not cleared');
+        if(progressStep(reset)!==2)failures.push(label+': reset should return to input 3/7 while keeping both centers');
+      });
+    });
+    return {checks:PHYSICAL_SLOTS.length*orientations.length,failures};
+  }
+  const RESET_SELF_TEST=runResetSelfTest();
+  if(RESET_SELF_TEST.failures.length)console.warn('Real Cube reset self-test failed:',RESET_SELF_TEST.failures);
+
   function progressStep(model) {
     if(!model.frontCenterFace)return 0;
     if(!model.rightCenterFace)return 1;
@@ -687,11 +727,16 @@
       update();
     }
     function resetPair(){
+      // Ignore reset taps while a move is mid-animation; otherwise stop autoplay,
+      // clear the old playback, and restore the solved reference cube for the next scan.
+      if(playbackBusy)return;
       stopPlaybackAuto();
       playback=null;
-      model=modelFor(model.physicalSlot,model.orientationQ,model.frontCenterFace,model.rightCenterFace);
+      model=resetPairModel(model);
       history=[];
       notice='';
+      view.caseRef=null;
+      view.setState(E.solved());
       update();
     }
     function resetCalibration(){
@@ -887,17 +932,20 @@
       const name=E.pieceName(pos);
       const face=faceOfNormal(E.SLOTS[index].normal);
       const dimensions=pos.filter(value=>value!==0).length;
+      // Read the color of the sticker currently occupying this facelet, not the
+      // solved-face color implied by its index. This remains correct after moves.
+      const stickerColor=E.colorOfId(view.state[index]);
       const step=progressStep(model);
       if(step===0){
         if(dimensions!==1)return reject('Tap a colored center sticker, not a corner or edge.');
-        const frontFace=E.FACE_LETTERS[E.colorOfId(index)];
+        const frontFace=E.FACE_LETTERS[stickerColor];
         if(!Object.prototype.hasOwnProperty.call(FRONT_ROTATIONS,frontFace))return reject('Keep yellow on top and choose one of the four side centers.');
         const q=FRONT_ROTATIONS[frontFace];
         return commit({frontCenterFace:frontFace,rightCenterFace:null,orientationQ:q,slot:physicalSlotToCanonical(model.physicalSlot,q)});
       }
       if(step===1){
         if(dimensions!==1)return reject('Tap the center sticker on the right side of your real cube.');
-        const rightFace=E.FACE_LETTERS[E.colorOfId(index)];
+        const rightFace=E.FACE_LETTERS[stickerColor];
         const expected=expectedRightFace(model.orientationQ);
         if(rightFace!==expected){
           const color=E.COLOR_NAMES[E.FACE_LETTERS.indexOf(expected)];
@@ -957,5 +1005,5 @@
     };
   }
 
-  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,slotInferenceSelfTest:SLOT_INFERENCE_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST};
+  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,slotInferenceSelfTest:SLOT_INFERENCE_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST,resetSelfTest:RESET_SELF_TEST};
 })();
