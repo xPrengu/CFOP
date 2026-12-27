@@ -1118,11 +1118,13 @@ function pLearn(parts, q) {
     '<div class="f2l-method-grid">'+methodCards+'</div>'+
     '<div class="tabs f2l-learn-tabs" style="margin-top:20px"><button class="'+(tab==='cases'?'on':'')+'" data-t="cases">Case lessons</button><button class="'+(tab==='moves'?'on':'')+'" data-t="moves">Move guide</button></div>'+
     (tab==='moves'?'<div id="learnMoveBody"></div>':
-      '<section class="oll-full-library f2l-case-library"><div class="oll-block-head"><div><div class="kicker">F2L CASE LIBRARY</div><h2>Explore the A/B/C case groups</h2><p class="muted small">Search by case name or algorithm, filter by difficulty and mastery, then open a case to study its cube state and guided solution.</p></div><span class="practice-total">'+verifiedTotal+' verified</span></div>'+
+      '<section class="oll-full-library f2l-case-library"><div class="oll-block-head"><div><div class="kicker">F2L CASE LIBRARY</div><h2 id="f2lLibraryHeading">Explore by white sticker direction</h2><p class="muted small" id="f2lLibraryDescription">Cases are grouped by the direction the corner’s white sticker faces after the target slot is aligned to front-right. A/B/C remains available as an alternate learning order.</p></div><span class="practice-total">'+verifiedTotal+' verified</span></div>'+
       '<div class="library-toolbar filters f2l-learn-filters"><input id="lfQ" type="search" placeholder="Search name, case ID, or algorithm" value="'+esc(LF.q)+'" aria-label="Search cases">'+
       '<select id="lfD" aria-label="Difficulty">'+opt('','Any difficulty',LF.diff)+['Beginner','Intermediate','Advanced'].map(d=>opt(d,d,LF.diff)).join('')+'</select>'+
       '<select id="lfM" aria-label="Mastery">'+opt('','Any mastery',LF.mastery)+['Not Started','Learning','Practicing','Mastered'].map(d=>opt(d,d,LF.mastery)).join('')+'</select>'+
       '<select id="lfL" aria-label="Level">'+opt('','Any level',LF.level)+[1,2,3,4].map(n=>opt(String(n),'Level '+n+': '+L.LEVELS[n-1].name,LF.level)).join('')+opt('5','Level 5: F2L Mastery (all core)',LF.level)+'</select>'+
+      '<select id="lfG" aria-label="Group cases by">'+opt('white','Group: white direction',LF.groupBy)+opt('abc','Group: A/B/C',LF.groupBy)+'</select>'+
+      '<select id="lfW" aria-label="White sticker direction">'+opt('','Any white direction',LF.white)+F2L_WHITE_ORDER.map(face=>opt(face,F2L_WHITE_META[face].label,LF.white)).join('')+'</select>'+
       '<select id="lfS" aria-label="Target slot">'+opt('','Any slot',LF.slot)+slots.map(k=>opt(k,SLOT_NAMES[k]+' slot',LF.slot)).join('')+'</select>'+
       '<select id="lfO" aria-label="Sort">'+opt('default','Sort: stage order',LF.sort)+opt('weak','Sort: weakest first',LF.sort)+opt('recent','Sort: recently practised',LF.sort)+opt('moves','Sort: fewest moves',LF.sort)+'</select></div>'+
       '<div class="row learn-controls"><span class="muted small" id="f2lFilterCount">'+verifiedTotal+' verified F2L cases</span><span class="row"><button class="btn sm" id="learnExpand">Expand all</button><button class="btn sm" id="learnCollapse">Collapse all</button></span></div>'+
@@ -1134,30 +1136,56 @@ function pLearn(parts, q) {
     $$('[data-f2l-order-start]',host).forEach(button=>button.onclick=()=>openF2LOrder(button.dataset.f2lOrderStart,button.dataset.resume==='1'));
     $$('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
     if(tab==='moves'){moveGuide($('#learnMoveBody',host));return;}
-    let openGroups=new Set(['A']);
+    let openGroups=new Set([LF.groupBy==='white'?'U':'A']);
     const redraw=()=>{
       const filtered=libFilter();
-      const active=!!(LF.q||LF.diff||LF.mastery||LF.slot||LF.level);
-      const html=groupKeys.map(key=>{
-        const list=filtered.filter(c=>c.category===key);
+      const active=!!(LF.q||LF.diff||LF.mastery||LF.slot||LF.level||LF.white);
+      const byWhite=LF.groupBy==='white';
+      $('#f2lLibraryHeading',host).textContent=byWhite?'Explore by white sticker direction':'Explore the A/B/C case groups';
+      $('#f2lLibraryDescription',host).textContent=byWhite
+        ?'The target slot is normalized to front-right. Groups show which face the corner’s white sticker points toward; piece placement and shared move patterns are shown on each case.'
+        :'Switch back to the original A/B/C learning order. The white-sticker direction and piece positions remain visible on every case.';
+      const keys=byWhite?F2L_WHITE_ORDER:groupKeys;
+      const html=keys.map(key=>{
+        const list=byWhite?filtered.filter(c=>f2lCaseOrientation(c).whiteFace===key):filtered.filter(c=>c.category===key);
         if(!list.length&&active)return '';
         const open=active||openGroups.has(key);
+        if(byWhite){
+          const meta=F2L_WHITE_META[key],learnable=list.filter(c=>c.verified);
+          const ids=learnable.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);
+          const matches=!!(saved&&saved.caseIds.join('|')===ids.join('|'));
+          const completed=matches?saved.completed.length:0;
+          const label=!learnable.length?'No matching cases':matches&&saved.started?(saved.index>=saved.total?'Review group':'Continue · '+(saved.index+1)+'/'+saved.total):'Learn '+learnable.length+' cases';
+          const core=list.filter(c=>c.core).length;
+          return '<details class="oll-shape-group f2l-learn-group f2l-orientation-group" data-f2l-group="'+key+'" '+(open?'open':'')+'>'+
+            '<summary><span class="f2l-group-key">'+key+'</span><span><b>'+meta.label+'</b><small>'+meta.description+' · '+list.length+' cases · '+core+' core</small></span><em>'+list.length+' cases</em></summary>'+
+            '<div class="f2l-orientation-group-body"><div class="cases">'+(list.map(caseCard).join('')||'<p class="muted small">No cases in this direction match the current filters.</p>')+'</div>'+
+            '<div class="f2l-orientation-learn"><span>'+(matches?completed+' / '+saved.total+' guided lessons completed':learnable.length+' verified lessons available')+'</span>'+
+            '<button class="btn primary sm" type="button" data-f2l-white-learn="'+key+'" '+(!learnable.length?'disabled':'')+'>'+label+'</button></div></div></details>';
+        }
         const c=counts[key];
         return '<details class="oll-shape-group f2l-learn-group" data-f2l-group="'+key+'" '+(open?'open':'')+'><summary><span class="f2l-group-key">'+key+'</span><span><b>'+key+' · '+esc(L.CATEGORIES[key])+'</b><small>'+groupTips[key]+'</small></span><em>'+list.length+' cases</em></summary><div class="cases">'+(list.map(caseCard).join('')||'<p class="muted small">No cases in this group match the current filters.</p>')+'</div></details>';
       }).join('');
-      $('#learnBody',host).innerHTML=html||'<p class="muted">No cases match these filters.</p>';
+      const patternSummary=byWhite?'<section class="f2l-pattern-summary"><div class="kicker">RECURRING THREE-MOVE SEGMENTS</div><p>These short patterns appear inside many verified F2L solutions. Learn the movement, then recognize when the cube state calls for it.</p><div class="f2l-pattern-list">'+F2L_COMMON_MOVE_PATTERNS.slice(0,5).map(pattern=>'<span><b>'+esc(pattern.moves)+'</b><small>'+pattern.count+' / '+verifiedTotal+' cases</small></span>').join('')+'</div><small class="muted">Orientation labels use the corner’s white sticker. Left-side target slots are rotated into the same front-right reference frame before classification.</small></section>':'';
+      $('#learnBody',host).innerHTML=patternSummary+(html||'<p class="muted">No cases match these filters.</p>');
       const count=filtered.length,learnable=filtered.filter(c=>c.verified);
       $('#f2lFilterCount',host).textContent=count+' of '+verifiedTotal+' verified F2L cases';
       const ids=learnable.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),savedQueue=f2lLibraryQueueState(signature);
       const matches=!!(savedQueue&&savedQueue.caseIds.join('|')===ids.join('|'));
       const startButton=$('#learnFilteredStart',host),resetButton=$('#learnFilteredReset',host);
       const levelName=LF.level?(LF.level==='5'?'F2L Mastery':(L.LEVELS.find(x=>String(x.n)===LF.level)?.name||'Level '+LF.level)):'filtered';
-      $('#f2lLibraryLearnTitle',host).textContent=LF.level?'Learn '+levelName+' cases':'Learn the filtered cases';
+      const whiteName=LF.white?(F2L_WHITE_META[LF.white]||{}).label:null;
+      $('#f2lLibraryLearnTitle',host).textContent=whiteName?'Learn '+whiteName+' cases':LF.level?'Learn '+levelName+' cases':(LF.groupBy==='white'?'Learn by white direction':'Learn the filtered cases');
       $('#f2lLibraryLearnDescription',host).textContent=learnable.length+' matching verified case'+(learnable.length===1?'':'s')+'. The sequence follows your current filters and sorting.';
       startButton.disabled=!learnable.length;
       startButton.textContent=!learnable.length?'No cases to learn':matches&&savedQueue.started?(savedQueue.index>=savedQueue.total?'Review completed set':'Continue · Case '+(savedQueue.index+1)+' of '+savedQueue.total):'Learn '+learnable.length+' case'+(learnable.length===1?'':'s');
       resetButton.hidden=!(matches&&savedQueue.started&&learnable.length);
-      $$('[data-f2l-group]',host).forEach(details=>details.addEventListener('toggle',()=>{
+      $('[data-f2l-white-learn]',host).forEach(button=>button.onclick=()=>{
+        const face=button.dataset.f2lWhiteLearn,groupCases=libFilter().filter(c=>c.verified&&f2lCaseOrientation(c).whiteFace===face);
+        const ids=groupCases.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);
+        openF2LLibraryQueue(groupCases,'F2L '+F2L_WHITE_META[face].label,!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));
+      });
+      $('[data-f2l-group]',host).forEach(details=>details.addEventListener('toggle',()=>{
         if(details.open)openGroups.add(details.dataset.f2lGroup);else openGroups.delete(details.dataset.f2lGroup);
       }));
       hydrateCaseCubePreviews($('#learnBody',host));
@@ -1166,6 +1194,8 @@ function pLearn(parts, q) {
     $('#lfD',host).onchange=e=>{LF.diff=e.target.value;redraw();};
     $('#lfM',host).onchange=e=>{LF.mastery=e.target.value;redraw();};
     $('#lfL',host).onchange=e=>{LF.level=e.target.value;redraw();};
+    $('#lfG',host).onchange=e=>{LF.groupBy=e.target.value;openGroups=new Set([LF.groupBy==='white'?'U':'A']);redraw();};
+    $('#lfW',host).onchange=e=>{LF.white=e.target.value;redraw();};
     $('#lfS',host).onchange=e=>{LF.slot=e.target.value;redraw();};
     $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
     $('#learnFilteredStart',host).onclick=()=>{const current=libFilter().filter(c=>c.verified),ids=current.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);openF2LLibraryQueue(current,f2lLibraryFilterTitle(),!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));};
