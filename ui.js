@@ -676,6 +676,15 @@ function pLearn(parts, q) {
       $('#learnBody',host).innerHTML=html||'<p class="muted">No cases match these filters.</p>';
       const count=filtered.length;
       $('#f2lFilterCount',host).textContent=count+' of '+verifiedTotal+' verified F2L cases';
+      const ids=filtered.filter(c=>c.verified).map(c=>c.id),signature=f2lLibraryQueueSignature(ids),savedQueue=f2lLibraryQueueState(signature);
+      const matches=!!(savedQueue&&savedQueue.caseIds.join('|')===ids.join('|'));
+      const startButton=$('#learnFilteredStart',host),resetButton=$('#learnFilteredReset',host);
+      const levelName=LF.level?(LF.level==='5'?'F2L Mastery':(L.LEVELS.find(x=>String(x.n)===LF.level)?.name||'Level '+LF.level)):'filtered';
+      $('#f2lLibraryLearnTitle',host).textContent=LF.level?'Learn '+levelName+' cases':'Learn the filtered cases';
+      $('#f2lLibraryLearnDescription',host).textContent=count+' matching verified case'+(count===1?'':'s')+'. The sequence follows your current filters and sorting.';
+      startButton.disabled=!count;
+      startButton.textContent=!count?'No cases to learn':matches&&savedQueue.started?(savedQueue.index>=savedQueue.total?'Review completed set':'Continue · Case '+(savedQueue.index+1)+' of '+savedQueue.total):'Learn '+count+' case'+(count===1?'':'s');
+      resetButton.hidden=!(matches&&savedQueue.started&&count);
       $$('[data-f2l-group]',host).forEach(details=>details.addEventListener('toggle',()=>{
         if(details.open)openGroups.add(details.dataset.f2lGroup);else openGroups.delete(details.dataset.f2lGroup);
       }));
@@ -687,7 +696,9 @@ function pLearn(parts, q) {
     $('#lfL',host).onchange=e=>{LF.level=e.target.value;redraw();};
     $('#lfS',host).onchange=e=>{LF.slot=e.target.value;redraw();};
     $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
-    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
+    $('#learnFilteredStart',host).onclick=()=>{const current=libFilter().filter(c=>c.verified),ids=current.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);openF2LLibraryQueue(current,f2lLibraryFilterTitle(),!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));};
+    $('#learnFilteredReset',host).onclick=()=>openF2LLibraryQueue(libFilter().filter(c=>c.verified),f2lLibraryFilterTitle(),false);
+    $('#learnExpand',host).onclick=()=>{$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
     $('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
     redraw();
   }
