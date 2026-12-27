@@ -265,7 +265,7 @@ const notationHTML = open => `<details class="fold nota" ${open ? 'open' : ''}><
   <p class="small muted" style="margin-top:8px">Clockwise and anticlockwise are judged by looking straight at the face being turned. The cyan arrow on the cube shows the direction. <b>x y z</b> turn the whole cube like R, U and F.</p></details>`;
 
 // ---------- router ----------
-const NAV = [['home', 'Home'], ['library', 'Library'], ['learn', 'Learn'], ['levels', 'Levels'], ['practice', 'Practice'], ['progress', 'Progress'], ['settings', 'Settings']];
+const NAV = [['home', 'Home'], ['library', 'Library'], ['learn', 'Learn'], ['levels', 'Levels'], ['practice', 'Practice'], ['real-cube', 'Real Cube'], ['progress', 'Progress'], ['settings', 'Settings']];
 function buildHeader() { $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" data-k="${k}">${t}</a>`).join('');
   $('#menuBtn').onclick = () => $('#nav').classList.toggle('open'); initHeaderCube(); }
 function parseHash() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [path, q] = h.split('?'); return { parts: path.split('/'), q: new URLSearchParams(q || '') }; }
@@ -278,7 +278,7 @@ function route() { cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */
   app.dataset.page=top; document.body.dataset.page=top; $('#nav').classList.remove('open');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === top || (top === 'timed' && a.dataset.k === 'practice')));
   window.scrollTo(0, 0);
-  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); if (restoreF2LScroll) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, f2lOverviewScrollY))); }
+  try { ({ home: pHome, library: pLibrary, levels: pLevels, learn: pLearn, practice: pPractice, 'real-cube': pRealCube, progress: pProgress, settings: pSettings, timed: pTimed }[top] || pHome)(parts, q); if (restoreF2LScroll) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, f2lOverviewScrollY))); }
   catch (err) { console.error(err); app.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><p style="margin-top:12px"><a class="btn" href="#/home">Back to home</a></p></div>`; } }
 window.addEventListener('hashchange', route);
 const go = h => { location.hash = h; };
@@ -2474,8 +2474,19 @@ function runCFOPPractice(q){
   requestAnimationFrame(fit);
 }
 
+function pRealCube() {
+  app.classList.add('fs');
+  document.body.classList.add('fsp');
+  const teardown = RealF2L.render(app);
+  onLeave(() => {
+    if (teardown) teardown();
+    app.classList.remove('fs');
+    document.body.classList.remove('fsp');
+  });
+}
+
 function pPractice(parts, q) {
-  if (parts[1] === 'real') return RealF2L.render(app);
+  if (parts[1] === 'real') return go('/real-cube');
   if (parts[1] === 'cross') return runCrossPractice(q);
   if (parts[1] === 'cfop') return runCFOPPractice(q);
   if (parts[1] === 'run') return runPractice(q);
@@ -2560,7 +2571,6 @@ function pPractice(parts, q) {
       '<div class="practice-summary"><div><b id="practiceCount">' + poolCases().length + ' cases available</b><small id="practiceDescription">Random practice draws from all available F2L cases.</small></div><button class="btn primary" id="goRand" type="button">Start random F2L practice</button></div>' +
     '</section>' +
     '<div class="practice-shortcuts">' +
-      '<a class="practice-shortcut rc-practice-shortcut" href="#/practice/real"><b>Real Cube Mode</b><small>Enter the corner and edge from your physical cube, then identify the matching F2L case.</small></a>' +
       '<button class="practice-shortcut" id="goSmart" type="button"><b>Smart Practice</b><small>Target cases that need more review.</small></button>' +
       (dueCount ? '<button class="practice-shortcut" id="goDue" type="button"><b>Review due (' + dueCount + ')</b><small>Return to cases scheduled for review.</small></button>' : '') +
       '<a class="practice-shortcut" href="#/timed"><b>Timed challenge</b><small>Test recall and execution under time pressure.</small></a>' +

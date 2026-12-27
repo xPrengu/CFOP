@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "feature/real-cube-f2l-*"
+      - "design-updates"
   pull_request:
     paths:
       - "engine.js"
