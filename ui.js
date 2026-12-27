@@ -698,7 +698,7 @@ function pLearn(parts, q) {
     $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
     $('#learnFilteredStart',host).onclick=()=>{const current=libFilter().filter(c=>c.verified),ids=current.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);openF2LLibraryQueue(current,f2lLibraryFilterTitle(),!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));};
     $('#learnFilteredReset',host).onclick=()=>openF2LLibraryQueue(libFilter().filter(c=>c.verified),f2lLibraryFilterTitle(),false);
-    $('#learnExpand',host).onclick=()=>{$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
+    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
     $('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
     redraw();
   }
@@ -1425,7 +1425,8 @@ function pOLLPractice(q) {
       '<button type="button" data-pstage="cross"><b>01</b><span>Cross<small>White cross</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll" class="on" aria-current="page"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
-      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
+      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button>'+
+      '<button type="button" data-pstage="cfop"><b>05</b><span>CFOP<small>Full cube solve</small></span></button></div>'+
     '<section class="practice-config panel"><div class="practice-section-heading"><div><div class="kicker">ORIENTATION OF THE LAST LAYER</div><h2>Choose your OLL case pool</h2><p class="muted small">Start with 2-Look OLL, then move on to the full 57-case set. Each case opens the same interactive cube trainer used by F2L.</p></div><span class="practice-total">57 verified</span></div>'+
     '<div class="practice-modes" id="ollPracticeModes">'+modeOptions.map(([k,t,d])=>'<button type="button" class="practice-mode '+(pf.ollType===k?'on':'')+'" data-oll-mode="'+k+'" aria-pressed="'+(pf.ollType===k)+'"><b>'+t+'</b><small>'+d+'</small></button>').join('')+'</div>'+
     '<div class="practice-filters" id="ollGroupFilter" style="display:'+(pf.ollType==='group'?'grid':'none')+'"><label class="practice-control"><b>OLL shape group</b><select id="ollGroupSelect"><option value="edges"'+(pf.ollGroup==='edges'?' selected':'')+'>Edge orientation (3 cases)</option>'+groups.map(g=>'<option value="'+g.id+'"'+(pf.ollGroup===g.id?' selected':'')+'>'+g.label+' ('+g.items.length+')</option>').join('')+'</select></label></div>'+
@@ -1437,6 +1438,7 @@ function pOLLPractice(q) {
   $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $$('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
+   $$('[data-pstage="cfop"]').forEach(b=>b.onclick=()=>go('/practice?stage=cfop'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
     pf.ollType=b.dataset.ollMode;
     $$('[data-oll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -1518,7 +1520,8 @@ function pPLLPractice(q) {
       '<button type="button" data-pstage="cross"><b>01</b><span>Cross<small>White cross</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
-      '<button type="button" data-pstage="pll" class="on" aria-current="page"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
+      '<button type="button" data-pstage="pll" class="on" aria-current="page"><b>04</b><span>PLL<small>21 cases</small></span></button>'+
+      '<button type="button" data-pstage="cfop"><b>05</b><span>CFOP<small>Full cube solve</small></span></button></div>'+
     '<section class="practice-config panel"><div class="practice-section-heading"><div><div class="kicker">PERMUTATION OF THE LAST LAYER</div><h2>Choose your PLL case pool</h2><p class="muted small">Start with T/Y and Ua/Ub/H/Z, then expand to all 21 cases. Every case opens the same interactive trainer used by F2L and OLL.</p></div><span class="practice-total">21 verified</span></div>'+
     '<div class="practice-modes" id="pllPracticeModes">'+options.map(([k,t,d])=>'<button type="button" class="practice-mode '+(pf.pllType===k?'on':'')+'" data-pll-mode="'+k+'" aria-pressed="'+(pf.pllType===k)+'"><b>'+t+'</b><small>'+d+'</small></button>').join('')+'</div>'+
     '<div class="practice-filters" id="pllGroupFilter" style="display:'+(pf.pllType==='group'?'grid':'none')+'"><label class="practice-control"><b>Permutation group</b><select id="pllGroupSelect">'+groups.map(g=>'<option value="'+g.id+'"'+(pf.pllGroup===g.id?' selected':'')+'>'+g.label+' ('+g.items.length+')</option>').join('')+'</select></label></div>'+
@@ -1530,6 +1533,7 @@ function pPLLPractice(q) {
   $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
   $$('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
+   $$('[data-pstage="cfop"]').forEach(b=>b.onclick=()=>go('/practice?stage=cfop'));
   $$('[data-pll-mode]').forEach(b=>b.onclick=()=>{
     pf.pllType=b.dataset.pllMode;
     $$('[data-pll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -1564,7 +1568,8 @@ function pCrossPractice() {
       '<button type="button" data-pstage="cross" class="on" aria-current="page"><b>01</b><span>Cross<small>White cross</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
-      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
+      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button>'+
+      '<button type="button" data-pstage="cfop"><b>05</b><span>CFOP<small>Full cube solve</small></span></button></div>'+
     '<section class="practice-config panel cross-config">'+
       '<div class="practice-section-heading"><div><div class="kicker">STATE-BASED PRACTICE</div><h2>Choose a Cross challenge</h2><p class="muted small">Each challenge begins with a fresh scramble. The trainer checks the real cube state, so any correct solution works.</p></div><span class="practice-total">4-edge goal</span></div>'+
       '<div class="cross-stats"><div><b>'+stats.successes+'/'+stats.attempts+'</b><small>successful solves</small></div><div><b>'+pct(stats.accuracy)+'</b><small>solve rate</small></div><div><b>'+fmt(stats.bestTime)+'</b><small>best time</small></div><div><b>'+(stats.averageMoves?stats.averageMoves.toFixed(1):'—')+'</b><small>average moves</small></div></div>'+
@@ -1795,18 +1800,316 @@ function runCrossPractice(q) {
   requestAnimationFrame(fit);
 }
 
+
+const CFOP_FULL_STORAGE_KEY='cfop.full-solve.v1';
+const CFOP_SCRAMBLE_LENGTH=25;
+const CFOP_AXES={U:'y',D:'y',R:'x',L:'x',F:'z',B:'z'};
+function readCFOPFullStore(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(CFOP_FULL_STORAGE_KEY)||'{}');
+    return saved&&typeof saved==='object'&&Array.isArray(saved.attempts)?saved:{attempts:[]};
+  }catch(error){return {attempts:[]};}
+}
+function saveCFOPFullStore(data){
+  try{localStorage.setItem(CFOP_FULL_STORAGE_KEY,JSON.stringify(data));}
+  catch(error){console.warn('Unable to save full CFOP practice stats:',error);}
+}
+function cfopFullSummary(){
+  const attempts=readCFOPFullStore().attempts;
+  const solved=attempts.filter(a=>a.success&&Number.isFinite(a.timeMs)&&a.timeMs>0);
+  const times=solved.map(a=>a.timeMs),moves=solved.map(a=>a.moves).filter(n=>Number.isFinite(n)&&n>0);
+  return {
+    attempts:attempts.length,solves:solved.length,
+    best:times.length?Math.min(...times):null,
+    average:times.length?times.reduce((a,b)=>a+b,0)/times.length:null,
+    averageMoves:moves.length?moves.reduce((a,b)=>a+b,0)/moves.length:null,
+    rate:attempts.length?solved.length/attempts.length:null
+  };
+}
+function recordCFOPFullAttempt(result){
+  const data=readCFOPFullStore();
+  data.attempts.push({
+    success:!!result.success,
+    timeMs:result.success?Math.max(0,Number(result.timeMs)||0):null,
+    moves:Math.max(0,Number(result.moves)||0),
+    scrambleLength:Math.max(0,Number(result.scrambleLength)||0),
+    scramble:String(result.scramble||''),
+    ts:Date.now()
+  });
+  data.attempts=data.attempts.slice(-100);
+  saveCFOPFullStore(data);
+}
+function isFullySolvedCube(state){
+  const normalized=E.normalize(state);
+  return !!normalized&&normalized.state.every((id,index)=>id===index);
+}
+function isQualityCFOPScramble(moves){
+  const faces='UDRLFB';
+  return Array.isArray(moves)&&moves.length===CFOP_SCRAMBLE_LENGTH&&
+    faces.split('').every(face=>moves.some(move=>move[0]===face))&&
+    moves.every((move,index)=>E.PERMS[move]&&faces.includes(move[0])&&
+      (index===0||CFOP_AXES[move[0]]!==CFOP_AXES[moves[index-1][0]]));
+}
+function makeCFOPChallenge(){
+  const faces=['U','D','R','L','F','B'];
+  let firstSix=null;
+  for(let attempt=0;attempt<100&&!firstSix;attempt++){
+    const candidate=faces.slice();
+    for(let i=candidate.length-1;i>0;i--){const j=rand(i+1);[candidate[i],candidate[j]]=[candidate[j],candidate[i]];}
+    if(candidate.every((face,index)=>index===0||CFOP_AXES[face]!==CFOP_AXES[candidate[index-1]]))firstSix=candidate;
+  }
+  if(!firstSix)firstSix=['U','R','D','F','L','B'];
+  const suffixes=['',"'",'2'];
+  const scramble=firstSix.map(face=>face+suffixes[rand(suffixes.length)]);
+  while(scramble.length<CFOP_SCRAMBLE_LENGTH){
+    const lastAxis=CFOP_AXES[scramble[scramble.length-1][0]];
+    const choices=faces.filter(face=>CFOP_AXES[face]!==lastAxis);
+    const face=choices[rand(choices.length)];
+    scramble.push(face+suffixes[rand(suffixes.length)]);
+  }
+  return {scramble,state:E.applySeq(E.solved(),scramble)};
+}
+function startCFOPChallenge(scramble){
+  const moves=scramble&&isQualityCFOPScramble(scramble)?scramble:makeCFOPChallenge().scramble;
+  go('/practice/cfop?sc='+encodeURIComponent(moves.join(' ')));
+}
+function pCFOPPractice(){
+  let challenge=makeCFOPChallenge();
+  const stats=cfopFullSummary();
+  app.innerHTML=
+    '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING · FULL SOLVE</div><h1 class="page-title">Full CFOP Practice</h1><p class="sub">Start from a fully scrambled cube and solve the entire puzzle: Cross, F2L, OLL, then PLL. Any valid solution is accepted.</p></div><a class="btn sm" href="#/learn">Go to Learn</a></div>'+
+    '<div class="practice-stage-nav" aria-label="CFOP practice categories">'+
+      '<button type="button" data-pstage="cross"><b>01</b><span>Cross<small>White cross</small></span></button>'+
+      '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
+      '<button type="button" data-pstage="oll"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
+      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button>'+
+      '<button type="button" data-pstage="cfop" class="on" aria-current="page"><b>05</b><span>CFOP<small>Full cube solve</small></span></button>'+
+    '</div>'+
+    '<section class="practice-config panel cfop-full-config">'+
+      '<div class="practice-section-heading"><div><div class="kicker">COMPLETE CUBE CHALLENGE</div><h2>One scramble · four stages · one solve</h2><p class="muted small">Use your normal CFOP method, but solve every piece. The timer starts on your first face turn and stops only when all 54 stickers are solved.</p></div><span class="practice-total">25-move scramble</span></div>'+
+      '<div class="cfop-full-stats">'+
+        '<div><b>'+stats.solves+'</b><small>solves</small></div>'+
+        '<div><b>'+fmt(stats.best)+'</b><small>personal best</small></div>'+
+        '<div><b>'+fmt(stats.average)+'</b><small>average time</small></div>'+
+        '<div><b>'+pct(stats.rate)+'</b><small>solve rate</small></div>'+
+      '</div>'+
+      '<div class="cfop-setup-layout">'+
+        '<div class="cfop-preview-panel"><div class="cfop-panel-kicker">FULL SCRAMBLED CUBE</div><div id="cfopPreviewCube" class="cfop-preview-cube"></div><small class="muted">Drag to inspect the whole scramble. This preview does not change the challenge.</small></div>'+
+        '<div class="cfop-scramble-panel"><div class="cfop-panel-kicker">SCRAMBLE · 25 TURNS</div><p id="cfopSetupScramble" class="cfop-scramble-text"></p>'+
+          '<p class="muted small">Generated with random face turns and no consecutive turns on the same axis, reducing easy adjacent cancellations.</p>'+
+          '<div class="cfop-setup-actions"><button class="btn" id="cfopNewScramble" type="button">New scramble</button><button class="btn sm" id="cfopCopyScramble" type="button">Copy scramble</button><button class="btn primary" id="cfopStartSolve" type="button">Start full CFOP solve</button></div>'+
+        '</div>'+
+      '</div>'+
+    '</section>'+
+    '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn"><b>Review CFOP learning</b><small>Refresh the Cross, F2L, OLL and PLL stages before attempting a full solve.</small></a><a class="practice-shortcut" href="#/progress"><b>View your progress</b><small>Track your case mastery separately from full-cube solve times.</small></a></div>'+
+    '<p class="muted small practice-note">Scrambles are 25-turn training scrambles generated locally. They are not represented as official competition random-state scrambles.</p>';
+  $$('[data-pstage]').forEach(button=>button.onclick=()=>go('/practice?stage='+button.dataset.pstage));
+  const preview=mountCube($('#cfopPreviewCube'),{stage:'cfop',slot:null,side:'right'},challenge.state,{mode:'full'});
+  preview.setYaw(-38,-28);
+  const showScramble=()=>{
+    $('#cfopSetupScramble').textContent=algText(challenge.scramble);
+    preview.setState(challenge.state);
+  };
+  $('#cfopNewScramble').onclick=()=>{challenge=makeCFOPChallenge();showScramble();};
+  $('#cfopStartSolve').onclick=()=>startCFOPChallenge(challenge.scramble);
+  $('#cfopCopyScramble').onclick=()=>{
+    const text=challenge.scramble.join(' ');
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>toast('Scramble copied.')).catch(()=>toast('Copy is unavailable in this browser.'));
+    else toast('Copy is unavailable in this browser.');
+  };
+  showScramble();
+}
+function runCFOPPractice(q){
+  let scramble=null;
+  try{if(q&&q.get('sc'))scramble=E.parse(q.get('sc'));}
+  catch(error){return go('/practice?stage=cfop');}
+  if(!isQualityCFOPScramble(scramble))scramble=makeCFOPChallenge().scramble;
+  const start=E.applySeq(E.solved(),scramble);
+  app.classList.add('fs');document.body.classList.add('fsp');
+  app.innerHTML=
+    '<div id="fsTop" class="cross-fs-top"></div>'+
+    '<div class="trainer cross-fs-trainer cfop-fs-trainer">'+
+      '<div class="cubepanel"><div class="cwrap"><div id="cubeHost"></div></div></div>'+
+      '<div id="fsTools"></div><div id="fsOv"></div><div id="fsMenu" hidden></div>'+
+      '<section id="cfopFsResult" class="cross-fs-result" hidden></section>'+
+    '</div>';
+  const view=mountCube($('#cubeHost'),{stage:'cfop',slot:null,side:'right'},start,{mode:'full'});
+  view.setDecor({mode:'full',cornerIds:new Set(),edgeIds:new Set(),slotSlots:new Set(),slot:false,labels:false});
+  view.setYaw(-38,62);view.turnOn=true;view.locked=true;view.frontMode=false;view.refFace='F';
+  let historyStack=[start.slice()],redoStack=[],moves=0,startedAt=null,ended=false,completed=false,busy=false,dead=false,menuOpen=false,frontOn=false,refFace='F',timer=null;
+  const timeText=ms=>{
+    const t=Math.max(0,ms),m=Math.floor(t/60000),s=Math.floor(t%60000/1000),d=Math.floor(t%1000/100);
+    return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+d;
+  };
+  const elapsed=()=>startedAt===null?0:performance.now()-startedAt;
+  const svg=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
+  const icons={
+    undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    redo:'<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    reset:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+    lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    front:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 16V8h6M9 12h4"/>',
+    more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
+  };
+  const button=(id,path,label,on=false,disabled=false)=>'<button class="tb '+(on?'on':'')+'" id="'+id+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+!!on+'" '+(disabled?'disabled':'')+'>'+svg(path)+'<span>'+label+'</span></button>';
+  function renderTop(){
+    $('#fsTop').innerHTML=
+      '<div class="cross-fs-head">'+
+        '<button class="fsback" id="cfopFsBack" aria-label="Back to CFOP practice">‹</button>'+
+        '<div class="cross-fs-title"><b>FULL CFOP SOLVE</b><small>Cross · F2L · OLL · PLL · solve the entire cube</small></div>'+
+        '<div class="cross-fs-metrics"><div><b id="cfopFsMoves">'+moves+'</b><small>MOVES</small></div><div><b id="cfopFsTime">'+timeText(elapsed())+'</b><small>TIME</small></div></div>'+
+      '</div>'+
+      '<div class="cfop-fs-scramble"><b>SCRAMBLE · 25</b><span>'+esc(algText(scramble))+'</span></div>';
+    $('#cfopFsBack').onclick=()=>go('/practice?stage=cfop');
+  }
+  function renderTools(){
+    const done=ended;
+    $('#fsTools').innerHTML=
+      button('tUndo',icons.undo,'Undo',false,historyStack.length<2||done||busy)+
+      button('tRedo',icons.redo,'Redo',false,!redoStack.length||done||busy)+
+      button('tRevert',icons.reset,'Reset',false,done||busy)+
+      button('tLock',icons.lock,view.locked?'Locked':'Unlocked',view.locked,done)+
+      button('tFront',icons.front,frontOn?'F Lock On':'F Lock',frontOn,done)+
+      button('tMore',icons.more,'More',menuOpen,false);
+    $('#tUndo').onclick=undo;$('#tRedo').onclick=redo;$('#tRevert').onclick=reset;
+    $('#tLock').onclick=()=>{if(done)return;view.locked=!view.locked;syncView();};
+    $('#tFront').onclick=()=>{if(done)return;frontOn=!frontOn;syncView();};
+    $('#tMore').onclick=()=>{menuOpen=!menuOpen;renderMenu();renderTools();};
+  }
+  function syncView(){
+    view.turnOn=!ended;view.frontMode=frontOn&&!ended;view.refFace=refFace;view.halfNext=false;
+    const scene=$('.scene',app);
+    if(scene){scene.classList.toggle('fl',view.frontMode);scene.dataset.ref='F LOCK · '+refFace;}
+    renderTools();
+  }
+  function renderMenu(){
+    const menu=$('#fsMenu');
+    if(!menuOpen){menu.hidden=true;menu.innerHTML='';return;}
+    menu.hidden=false;
+    menu.innerHTML=
+      '<div class="mh"><b>Full CFOP controls</b><button class="x" id="cfopMenuClose" aria-label="Close">×</button></div>'+
+      '<div class="mrow"><span class="ml">Face turns</span></div>'+
+      '<div class="cross-fs-pad">'+['U','D','R','L','F','B'].map(face=>
+        '<div class="cross-fs-pad-group"><b>'+face+'</b>'+[face,face+"'",face+'2'].map(move=>
+          '<button class="btn sm" type="button" data-cfop-move="'+move+'" '+((ended||busy)?'disabled':'')+'>'+esc(nice(move))+'</button>'
+        ).join('')+'</div>'
+      ).join('')+'</div>'+
+      '<div class="mrow"><span class="ml">F Lock face</span></div>'+
+      '<div class="cross-fs-face-pick">'+[...'UDFBLR'].map(face=>
+        '<button class="chip6 '+(frontOn&&refFace===face?'cur':'')+'" type="button" data-cfop-face="'+face+'"><b>'+face+'</b></button>'
+      ).join('')+'</div>'+
+      '<div class="mrow"><button class="btn sm" id="cfopLookU">Show top face</button><button class="btn sm" id="cfopLookF">Show front face</button><button class="btn sm" id="cfopLookD">Show bottom face</button></div>'+
+      '<div class="mrow"><button class="btn sm" id="cfopEnd" '+(ended?'disabled':'')+'>End attempt</button><button class="btn sm" id="cfopNew">New scramble</button></div>'+
+      '<p class="muted small" style="margin:8px 0 0">Lock View to turn a face by dragging it. Unlock View to rotate the cube. F Lock restricts turns to the selected face; tap its centre again to turn F Lock off.</p>';
+    $('#cfopMenuClose').onclick=()=>{menuOpen=false;renderMenu();renderTools();};
+    $$('[data-cfop-move]',menu).forEach(b=>b.onclick=()=>doMove(b.dataset.cfopMove));
+    $$('[data-cfop-face]',menu).forEach(b=>b.onclick=()=>selectFace(b.dataset.cfopFace));
+    $('#cfopLookU').onclick=()=>view.lookAt('U');
+    $('#cfopLookF').onclick=()=>view.lookAt('F');
+    $('#cfopLookD').onclick=()=>view.lookAt('D');
+    $('#cfopEnd').onclick=()=>finish(false);
+    $('#cfopNew').onclick=()=>startCFOPChallenge();
+  }
+  function updateMetrics(){
+    const m=$('#cfopFsMoves'),t=$('#cfopFsTime');
+    if(m)m.textContent=String(moves);
+    if(t)t.textContent=timeText(elapsed());
+  }
+  function paint(){
+    updateMetrics();renderTools();
+    if(menuOpen)renderMenu();
+    if(moves>0&&isFullySolvedCube(view.state))finish(true);
+  }
+  function finish(success){
+    if(ended)return;
+    completed=!!success;ended=true;
+    const finalTime=elapsed();
+    recordCFOPFullAttempt({success:completed,timeMs:finalTime,moves,scrambleLength:scramble.length,scramble:scramble.join(' ')});
+    view.turnOn=false;view.frontMode=false;view.halfNext=false;
+    clearInterval(timer);
+    updateMetrics();
+    $('#cfopFsResult').hidden=false;
+    $('#cfopFsResult').innerHTML=
+      '<b>'+(completed?'Full CFOP solve complete!':'Attempt ended')+'</b>'+
+      '<p>'+(completed?'All 54 stickers are back in their solved positions. You completed the entire CFOP method from a full scramble.':'This attempt was recorded as unfinished. Start a fresh scramble when you are ready.')+'</p>'+
+      '<div class="cross-fs-result-stats"><span>'+moves+' moves</span><span>'+timeText(finalTime)+'</span></div>'+
+      (completed?'<p class="cfop-result-best">'+(cfopFullSummary().best===finalTime?'New personal best!':'Personal best: '+fmt(cfopFullSummary().best))+'</p>':'')+
+      '<button class="btn primary" id="cfopTryAgain">Try another scramble</button>'+
+      '<button class="btn" id="cfopBackPractice">Back to CFOP practice</button>';
+    $('#cfopTryAgain').onclick=()=>startCFOPChallenge();
+    $('#cfopBackPractice').onclick=()=>go('/practice?stage=cfop');
+    menuOpen=false;renderMenu();syncView();
+  }
+  function pushState(){
+    historyStack.push(view.state.slice());redoStack=[];moves=historyStack.length-1;
+    if(startedAt===null)startedAt=performance.now();
+  }
+  function undo(){
+    if(ended||busy||historyStack.length<2)return;
+    redoStack.push(historyStack.pop());moves=historyStack.length-1;
+    view.setState(historyStack[historyStack.length-1]);paint();
+  }
+  function redo(){
+    if(ended||busy||!redoStack.length)return;
+    historyStack.push(redoStack.pop());moves=historyStack.length-1;
+    if(startedAt===null)startedAt=performance.now();
+    view.setState(historyStack[historyStack.length-1]);paint();
+  }
+  function reset(){
+    if(ended||busy)return;
+    historyStack=[start.slice()];redoStack=[];moves=0;startedAt=null;view.setState(start);
+    $('#cfopFsResult').hidden=true;syncView();paint();
+  }
+  async function doMove(move){
+    if(ended||busy)return;
+    busy=true;renderTools();if(menuOpen)renderMenu();
+    try{await view.move(move,speedMs());if(dead)return;pushState();paint();}
+    finally{busy=false;if(!dead&&!ended){renderTools();if(menuOpen)renderMenu();}}
+  }
+  function selectFace(face){
+    refFace=face;frontOn=true;syncView();menuOpen=false;renderMenu();
+    if(!view.faceVisible(face))view.orientTo(face);
+  }
+  view.turnCb=()=>{if(dead||ended||busy)return;pushState();paint();};
+  view.tapCb=face=>{
+    if(dead||ended)return;
+    if(frontOn&&refFace===face)frontOn=false;else{refFace=face;frontOn=true;}
+    syncView();
+  };
+  view.gestureCb=()=>{};view.msgCb=message=>toast(message);
+  $('#fsMenu').hidden=true;
+  renderTop();renderTools();renderMenu();paint();
+  timer=setInterval(()=>{
+    if(dead||ended){clearInterval(timer);return;}
+    const el=$('#cfopFsTime');if(el)el.textContent=timeText(elapsed());
+  },100);
+  const fit=()=>{
+    const cubeHost=$('#cubeHost');if(!cubeHost||!view.root.isConnected)return;
+    const rect=cubeHost.getBoundingClientRect();if(!rect.width||!rect.height)return;
+    view.root.style.setProperty('--s',Math.max(26,Math.min(rect.width/4.7,rect.height/6.3)).toFixed(1)+'px');
+  };
+  const resizeObserver=new ResizeObserver(fit);resizeObserver.observe(app);window.addEventListener('resize',fit);
+  onLeave(()=>{
+    dead=true;clearInterval(timer);resizeObserver.disconnect();window.removeEventListener('resize',fit);
+    app.classList.remove('fs');document.body.classList.remove('fsp');
+  });
+  requestAnimationFrame(fit);
+}
+
 function pPractice(parts, q) {
   if (parts[1] === 'cross') return runCrossPractice(q);
+  if (parts[1] === 'cfop') return runCFOPPractice(q);
   if (parts[1] === 'run') return runPractice(q);
   if (parts[1] === 'oll') return runOLLPractice(q);
   if (parts[1] === 'pll') return runPLLPractice(q);
   const requestedStage = (q.get('stage') || pf.stage || 'f2l').toLowerCase();
-  pf.stage = ['cross', 'f2l', 'oll', 'pll'].includes(requestedStage) ? requestedStage : 'f2l';
+  pf.stage = ['cross', 'f2l', 'oll', 'pll', 'cfop'].includes(requestedStage) ? requestedStage : 'f2l';
   const unlocked = L.unlockedCases();
   const dueCount = L.dueCases().length;
   if (pf.stage === 'cross') return pCrossPractice();
   if (pf.stage === 'oll') return pOLLPractice(q);
   if (pf.stage === 'pll') return pPLLPractice(q);
+  if (pf.stage === 'cfop') return pCFOPPractice();
   app.innerHTML =
     '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING</div><h1 class="page-title">Practice</h1>' +
     '<p class="sub">Choose a CFOP stage, then practise the same case groups and algorithms you study in Learn.</p></div>' +
@@ -1816,6 +2119,7 @@ function pPractice(parts, q) {
       '<button type="button" data-pstage="f2l" class="' + (pf.stage === 'f2l' ? 'on' : '') + '" aria-current="' + (pf.stage === 'f2l' ? 'page' : 'false') + '"><b>02</b><span>F2L<small>' + unlocked.length + ' unlocked cases</small></span></button>' +
       '<button type="button" data-pstage="oll" class="' + (pf.stage === 'oll' ? 'on' : '') + '" aria-current="' + (pf.stage === 'oll' ? 'page' : 'false') + '"><b>03</b><span>OLL<small>57 verified cases</small></span></button>' +
       '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button>' +
+      '<button type="button" data-pstage="cfop" class="' + (pf.stage === 'cfop' ? 'on' : '') + '" aria-current="' + (pf.stage === 'cfop' ? 'page' : 'false') + '"><b>05</b><span>CFOP<small>Full cube solve</small></span></button>' +
     '</div><div id="practiceStageBody"></div>';
   const stageHost = $('#practiceStageBody');
   if (pf.stage !== 'f2l') {
@@ -1830,6 +2134,7 @@ function pPractice(parts, q) {
   $$('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
   $$('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
   $$('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
+  $$('[data-pstage="cfop"]').forEach(b => b.onclick = () => go('/practice?stage=cfop'));
   const modeOptions = [
     ['random', 'Random', 'A random available F2L case.'],
     ['level', 'By level', 'Focus on one learning level.'],
