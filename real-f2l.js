@@ -119,18 +119,29 @@
       const q = SLOT_ROTATIONS[slot];
       if (keyVec(rotateY(E.SLOT_DEFS[slot].corner,q)) !== keyVec(E.SLOT_DEFS.FR.corner) ||
           keyVec(rotateY(E.SLOT_DEFS[slot].edge,q)) !== keyVec(E.SLOT_DEFS.FR.edge)) failures.push(slot + ': slot rotation does not normalize to front-right');
+      const inverse = (4-q)%4;
+      CORE_CASES.forEach(c => {
+        const d = E.SLOT_DEFS.FR;
+        const corner = locPattern(c.start,d.corner);
+        const edge = locPattern(c.start,d.edge);
+        const actualCornerPos = rotateY(corner.pos,inverse);
+        const actualEdgePos = rotateY(edge.pos,inverse);
+        const cp = CORNERS.find(p=>keyVec(p.pos)===keyVec(actualCornerPos));
+        const ep = EDGES.find(p=>keyVec(p.pos)===keyVec(actualEdgePos));
+        if (!cp || !ep) { failures.push(slot + '/' + c.id + ': unsupported rotated position'); return; }
+        function denormalize(colors) {
+          const out = {};
+          Object.keys(colors).forEach(face => {
+            const actualFace = faceOfNormal(rotateY(FACE_VECS[face],inverse));
+            out[actualFace] = rotateColor(colors[face],inverse);
+          });
+          return out;
+        }
+        const sample = {slot,cornerPos:cp.name,edgePos:ep.name,cornerColors:denormalize(corner.colors),edgeColors:denormalize(edge.colors)};
+        if (buildInputSignature(sample)!==caseSignature(c)) failures.push(slot + '/' + c.id + ': normalized pair signature mismatch');
+      });
     });
-    CORE_CASES.forEach(c => {
-      const d = E.SLOT_DEFS.FR;
-      const corner = locPattern(c.start,d.corner);
-      const edge = locPattern(c.start,d.edge);
-      const cp = CORNERS.find(p=>keyVec(p.pos)===keyVec(corner.pos));
-      const ep = EDGES.find(p=>keyVec(p.pos)===keyVec(edge.pos));
-      if (!cp || !ep) { failures.push(c.id + ': unsupported piece position'); return; }
-      const sample = {slot:'FR',cornerPos:cp.name,edgePos:ep.name,cornerColors:corner.colors,edgeColors:edge.colors};
-      if (buildInputSignature(sample)!==caseSignature(c)) failures.push(c.id + ': signature mismatch');
-    });
-    return { cases:CORE_CASES.length, failures };
+    return { cases:CORE_CASES.length, slots:Object.keys(SLOT_ROTATIONS).length, failures };
   }
   const SIGNATURE_SELF_TEST = runSignatureSelfTest();
   if (SIGNATURE_SELF_TEST.failures.length) console.warn('Real Cube F2L signature self-test failed:',SIGNATURE_SELF_TEST.failures);
