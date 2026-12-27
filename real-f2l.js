@@ -242,13 +242,25 @@
       if(FRONT_ROTATIONS[test.front]!==test.q)failures.push(test.front+': front-center rotation mismatch');
       if(expectedRightFace(test.q)!==test.right)failures.push(test.front+': right-center adjacency mismatch');
       if(physicalSlotToCanonical('FR',test.q)!==test.canonical)failures.push(test.front+': physical FR slot mapping mismatch');
-      const normalizeQ=SLOT_ROTATIONS[test.canonical];
-      if((test.q+normalizeQ)%4!==0)failures.push(test.front+': slot normalization rotation mismatch');
-      const mapped=pairColorIds(test.canonical).map(color=>rotateColor(color,normalizeQ)).sort((a,b)=>a-b);
-      const base=pairColorIds('FR').sort((a,b)=>a-b);
-      if(mapped.join(',')!==base.join(','))failures.push(test.front+': center color pair normalization mismatch');
+      PHYSICAL_SLOTS.forEach(physicalSlot=>{
+        const canonical=physicalSlotToCanonical(physicalSlot,test.q);
+        const normalizedCorner=rotateY(E.SLOT_DEFS[canonical].corner,SLOT_ROTATIONS[canonical]);
+        const normalizedEdge=rotateY(E.SLOT_DEFS[canonical].edge,SLOT_ROTATIONS[canonical]);
+        if(vecKey(canonical?E.SLOT_DEFS[canonical].corner:[])!==vecKey(rotateY(E.SLOT_DEFS[physicalSlot].corner,test.q))){
+          failures.push(test.front+'/'+physicalSlot+': physical corner did not map to its canonical slot');
+        }
+        if(vecKey(normalizedCorner)!==vecKey(E.SLOT_DEFS[physicalSlot].corner)||
+           vecKey(normalizedEdge)!==vecKey(E.SLOT_DEFS[physicalSlot].edge)){
+          failures.push(test.front+'/'+physicalSlot+': slot normalization failed');
+        }
+        const mapped=pairColorIds(canonical).map(color=>rotateColor(color,SLOT_ROTATIONS[canonical])).sort((a,b)=>a-b);
+        const physicalPair=pairColorIds(physicalSlot).sort((a,b)=>a-b);
+        if(mapped.join(',')!==physicalPair.join(',')){
+          failures.push(test.front+'/'+physicalSlot+': center color pair normalization mismatch');
+        }
+      });
     });
-    return {orientations:expected.length,failures};
+    return {orientations:expected.length,slotMappings:expected.length*PHYSICAL_SLOTS.length,failures};
   }
   const ORIENTATION_SELF_TEST=runOrientationSelfTest();
 
