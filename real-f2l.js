@@ -147,8 +147,10 @@
       .map(slot=>findMatchInSlot(model,slot))
       .filter(Boolean);
   }
-  function algorithmForSlot(algorithm,slot) {
-    const q=(4-(SLOT_ROTATIONS[slot]||0))%4;
+  function algorithmForMatch(algorithm,match) {
+    // Sticker positions are recorded in the physical cube frame. Rotate the
+    // canonical case algorithm back into that same frame for real-cube playback.
+    const q=(4-(match.positionQ||0))%4;
     const axes={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
     return algorithm.map(move=>{
       const base=move[0],suffix=move.slice(1);
@@ -393,7 +395,7 @@
           }
           const preview=buildPlaybackPreview(sample,match.slot);
           const initial=preview.state;
-          const moves=algorithmForSlot(match.case.alg,match.slot);
+          const moves=algorithmForMatch(match.case.alg,match);
           if(!preview.decor||!preview.decor.colorMap||Object.keys(preview.decor.colorMap).length!==54){
             failures.push(slot+'/'+c.id+': playback did not produce the 54-sticker color map passed to CubeView');
           }
@@ -505,7 +507,7 @@
     let screenshot2PlaybackSolved=false;
     if(screenshot2Match){
       const preview=buildPlaybackPreview(screenshot2Fixture,screenshot2Match.slot);
-      const moves=algorithmForSlot(screenshot2Match.case.alg,screenshot2Match.slot);
+      const moves=algorithmForMatch(screenshot2Match.case.alg,screenshot2Match);
       screenshot2PlaybackSolved=E.facts(E.applySeq(preview.state,moves),screenshot2Match.slot).inSlotSolved;
       if(!screenshot2PlaybackSolved)failures.push('Screenshot UFR/UB pair matched '+screenshot2Match.case.id+' but its guided algorithm did not solve FR.');
     }
@@ -649,7 +651,7 @@
       '</div>';
     }
     const c=match.case;
-    const displayAlgorithm=algorithmForSlot(c.alg,match.slot);
+    const displayAlgorithm=algorithmForMatch(c.alg,match);
     return '<div class="ov rc-result rc-result-good">'+
       '<div class="rc-case-heading"><span>'+esc(model.physicalSlot)+' · '+esc(c.classId||c.id)+'</span><b>'+esc(c.name)+'</b></div>'+
       '<div class="rc-result-alg" aria-label="Algorithm">'+displayAlgorithm.map(m=>'<span>'+esc(m)+'</span>').join('')+'</div>'+
@@ -946,7 +948,7 @@
         return;
       }
       try{
-        const moves=algorithmForSlot(match.case.alg,match.slot);
+        const moves=algorithmForMatch(match.case.alg,match);
         if(!moves.length)throw new Error('The selected case has no algorithm moves.');
         playback={match,slot:match.slot,moves,index:0,initialState:null,playing:false,userConfirmed:false,error:''};
         playback.initialState=playbackState();
