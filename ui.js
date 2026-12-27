@@ -714,7 +714,7 @@ function pCase(id,q) {
     '<div class="f2l-sequence-title"><b>'+esc(c.name)+'</b><span>'+(sequence.total-index-1)+' more algorithm'+(sequence.total-index-1===1?'':'s')+' after this one</span></div>'+
     '<div class="f2l-sequence-track"><i style="width:'+state.percent+'%"></i></div>'+
     '<div class="f2l-sequence-meta"><span>'+state.completed.length+' / '+sequence.total+' guided lessons completed</span><span>'+Math.max(0,sequence.total-state.completed.length)+' to go</span></div>'+
-    '<div class="f2l-sequence-quick-actions"><button class="btn primary sm" id="f2lSequenceQuickNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
+    '<div class="f2l-sequence-quick-actions"><button class="btn sm" id="f2lSequenceQuickPrevious" type="button" '+(index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary sm" id="f2lSequenceQuickNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
     '</section>':'';
   const footer=sequence?'<section class="f2l-sequence-footer">'+
     '<div class="f2l-sequence-footer-copy"><span>ORDER '+order+' · ALGORITHM '+(index+1)+' OF '+sequence.total+'</span><b>'+(index===sequence.total-1?'Final algorithm in this order':'Continue through Order '+order)+'</b></div>'+
@@ -725,6 +725,7 @@ function pCase(id,q) {
   if(sequence){
     $('#f2lSequencePrevious').onclick=()=>moveF2LOrder(order,index,-1);
     $('#f2lSequenceNext').onclick=()=>moveF2LOrder(order,index,1);
+    $('#f2lSequenceQuickPrevious').onclick=()=>moveF2LOrder(order,index,-1);
     $('#f2lSequenceQuickNext').onclick=()=>moveF2LOrder(order,index,1);
   }
 }
