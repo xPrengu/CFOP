@@ -114,3 +114,12 @@ assert.ok(realCubeSource.includes('function chooseStickerColor(colorId)'), 'The 
 assert.ok(realCubeSource.includes('case \'pick-color\': chooseStickerColor(actionButton.dataset.color); break;'), 'The physical color swatches must feed the recognition model');
 assert.ok(realCubeSource.includes('STEP \'+(step+1)+\' / 9'), 'The input flow should guide users through all nine center, position and color inputs');
 assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-explicit-sticker-colors-20261227'), 'The deployed HTML must load the exact-color recognition build');
+
+
+assert.equal((realCubeSource.match(/case 'pick-color':/g)||[]).length, 1, 'The swatch click action should be registered exactly once');
+assert.ok(realCubeSource.includes('function nextStickerColorTarget(model)'), 'The input flow must request each remaining corner and edge sticker face');
+assert.ok(realCubeSource.includes('return Math.min(9,5+cornerAssigned+edgeAssigned)'), 'The result must wait for all four side sticker colors');
+assert.ok(realCubeSource.includes('if(step===9)'), 'The result card should appear only after all nine inputs');
+assert.ok(realCubeSource.includes('Object.keys(model.cornerColors||{})'), 'The cube should display the actual corner sticker colors entered');
+assert.ok(realCubeSource.includes('Object.keys(model.edgeColors||{})'), 'The cube should display the actual edge sticker colors entered');
+assert.ok(realCubeSource.includes('rc-color-error'), 'Incorrect duplicate-color choices should display a visible warning');
