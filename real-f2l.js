@@ -259,6 +259,13 @@
   }
 
   function render(host) {
+    if(!document.getElementById('realCubeTapStyles')) {
+      const link=document.createElement('link');
+      link.id='realCubeTapStyles';
+      link.rel='stylesheet';
+      link.href='./real-cube.css?v=real-cube-tap-workspace-20261227';
+      document.head.appendChild(link);
+    }
     let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false;
     const slotKeys=Object.keys(SLOT_NAMES);
     const stepCopy=[
