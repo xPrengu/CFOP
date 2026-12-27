@@ -236,6 +236,31 @@
     return state;
   }
 
+  function buildPlaybackPreview(model,slot) {
+    const state=previewState({...model,slot});
+    const d=E.SLOT_DEFS[slot];
+    if(!d)throw new Error('Unknown F2L target slot: '+slot);
+    const cornerIds=new Set(E.cubieSlots(d.corner));
+    const edgeIds=new Set(E.cubieSlots(d.edge));
+    const centres=new Set(E.FACE_NORMALS.map(n=>E.slotAt(n,n)));
+    const colorMap={};
+    for(let id=0;id<54;id++){
+      colorMap[id]=(centres.has(id)||cornerIds.has(id)||edgeIds.has(id))
+        ?'var(--c'+E.colorOfId(id)+')'
+        :'#303943';
+    }
+    const slotSlots=playbackPieceSlots(state,slot);
+    if(Object.keys(colorMap).length!==54)throw new Error('Playback color map must contain all 54 stickers.');
+    if(slotSlots.size!==5)throw new Error('Playback must highlight one corner and one edge.');
+    return {
+      state,
+      decor:{
+        mode:'full',corner:true,edge:true,slot:true,
+        cornerIds,edgeIds,slotSlots,colorMap
+      }
+    };
+  }
+
   function sampleModelForCase(c,slot) {
     const q=SLOT_ROTATIONS[slot]||0, inverse=(4-q)%4;
     const d=E.SLOT_DEFS.FR;
@@ -332,10 +357,14 @@
             failures.push(slot+'/'+c.id+': algorithm playback could not identify its reference case');
             return;
           }
-          const initial=previewState({...sample,slot:match.slot});
+          const preview=buildPlaybackPreview(sample,match.slot);
+          const initial=preview.state;
           const moves=algorithmForSlot(match.case.alg,match.slot);
-          if(playbackPieceSlots(initial,match.slot).size!==5){
-            failures.push(slot+'/'+c.id+': initial preview could not locate exactly one corner and one edge');
+          if(!preview.decor||!preview.decor.colorMap||Object.keys(preview.decor.colorMap).length!==54){
+            failures.push(slot+'/'+c.id+': playback did not produce the 54-sticker color map passed to CubeView');
+          }
+          if(preview.decor.slotSlots.size!==5){
+            failures.push(slot+'/'+c.id+': initial preview did not highlight exactly one corner and one edge');
           }
           let stepped=initial;
           moves.forEach((move,index)=>{
@@ -630,29 +659,13 @@
     }
     function playbackState(){
       const match=playback.match,slot=match.slot;
-      const state=previewState({...model,slot});
-      const d=E.SLOT_DEFS[slot];
-      const cornerIds=new Set(E.cubieSlots(d.corner));
-      const edgeIds=new Set(E.cubieSlots(d.edge));
-      const centres=new Set(E.FACE_NORMALS.map(n=>E.slotAt(n,n)));
-      const colorMap={};
-      for(let id=0;id<54;id++){
-        if(centres.has(id))colorMap[id]='var(--c'+E.colorOfId(id)+')';
-        else if(cornerIds.has(id)||edgeIds.has(id))colorMap[id]='var(--c'+E.colorOfId(id)+')';
-        else colorMap[id]='#303943';
-      }
-      const targetSlots=playbackPieceSlots(state,slot);
+      const preview=buildPlaybackPreview(model,slot);
       // Keep caseRef unset: CubeView's generic case highlighter normalizes a complete cube,
       // but this deliberately reconstructed preview only contains a valid target pair.
       view.caseRef=null;
-      view.setDecor({
-        mode:'full',corner:true,edge:true,slot:true,
-        cornerIds,edgeIds,
-        slotSlots:targetSlots,
-        colorMap
-      });
-      view.setState(state);
-      return state;
+      view.setDecor(preview.decor);
+      view.setState(preview.state);
+      return preview.state;
     }
     function refreshPlaybackPieceHighlight(){
       if(!playback)return;
