@@ -82,7 +82,7 @@ assert.ok(realCubeSource.includes('function findAlternativeMatches(model)'), 'Ot
 assert.ok(realCubeSource.includes('return selected?findMatchInSlot(model,selected):null;'), 'The primary matcher must only accept the selected slot');
 assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Alternative slots should require an explicit user action');
 assert.ok(realCubeSource.includes("case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;"), 'The explicit alternate-slot action should update the selected slot');
-assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'The visible notation must match the slot-specific playback sequence');
+assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForMatch(c.alg,match)'), 'The visible notation must match the slot-specific playback sequence');
 assert.ok(realCubeSource.includes('match.slot!==model.slot'), 'Playback must refuse to run a case for a different selected slot');
 
 assert.ok(realCubeSource.includes('function canonicalSlotToPhysical(slot,q)'), 'Suggested slots must map back to the physical orientation');
@@ -90,7 +90,7 @@ assert.ok(realCubeSource.includes("canonicalSlotToPhysical(canonical,test.q)!==p
 assert.ok(realCubeSource.includes('TARGET SLOT MISMATCH'), 'The user should be warned when the selected slot does not match the entered pieces');
 assert.ok(realCubeSource.includes('No algorithm will run for '), 'A slot mismatch must explicitly block playback');
 assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Changing to another slot must require a separate user tap');
-assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'Displayed moves must match the chosen target slot');
+assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForMatch(c.alg,match)'), 'Displayed moves must match the chosen target slot');
 
 assert.ok(previewBuilderBlock.includes("mode:'full',blank:true"), 'Playback should render unrelated stickers as blank');
 assert.ok(previewBuilderBlock.includes('E.cubieSlots(d.corner).concat(E.cubieSlots(d.edge))'), 'Playback should highlight the fixed destination corner and edge positions');
@@ -132,3 +132,9 @@ assert.ok(realCubeSource.includes('if(step===9)'), 'The result card should appea
 assert.ok(realCubeSource.includes('Object.keys(model.cornerColors||{})'), 'The cube should display the actual corner sticker colors entered');
 assert.ok(realCubeSource.includes('Object.keys(model.edgeColors||{})'), 'The cube should display the actual edge sticker colors entered');
 assert.ok(realCubeSource.includes('rc-color-error'), 'Incorrect duplicate-color choices should display a visible warning');
+
+assert.ok(realCubeSource.includes('function positionRotationForPhysicalSlot(physicalSlot)'), 'Position normalization must use the physical slot frame');
+assert.ok(realCubeSource.includes('const positionQ=positionRotationForPhysicalSlot(model.physicalSlot||slot)'), 'The matcher must apply the physical slot position transform');
+assert.ok(realCubeSource.includes('function algorithmForMatch(algorithm,match)'), 'Playback must transform algorithms using the matched position frame');
+assert.ok(realCubeSource.includes('const q=(4-(match.positionQ||0))%4'), 'The algorithm transform must invert the matched position transform');
+assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForMatch(c.alg,match)'), 'Displayed moves must use the physical position-frame transform');
