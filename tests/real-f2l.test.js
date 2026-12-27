@@ -66,7 +66,7 @@ assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The 
 assert.ok(realCubeSource.includes('function buildPlaybackPreview(model,slot)'), 'Playback must build its full renderer payload in a testable helper');
 assert.ok(realCubeSource.includes('const preview=buildPlaybackPreview(model,slot)'), 'Playback must use the same tested preview builder at runtime');
 assert.ok(realCubeSource.includes('view.setDecor(preview.decor)'), 'Playback must pass the complete tested decoration object to CubeView');
-assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-cross-preserving-pair-solver-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-cross-preserving-pair-solver-cross-assumption-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
 assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
 assert.ok(realCubeSource.includes('function refreshPlaybackSlotHighlight()'), 'The fixed destination highlight should be refreshed after each move');
 assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
@@ -128,7 +128,7 @@ assert.ok(!realCubeSource.includes('function signatureColors(markers,pair,swap)'
 assert.ok(realCubeSource.includes('function chooseStickerColor(colorId)'), 'The UI must record the actual selected sticker color');
 assert.ok(realCubeSource.includes('case \'pick-color\': chooseStickerColor(actionButton.dataset.color); break;'), 'The physical color swatches must feed the recognition model');
 assert.ok(realCubeSource.includes('STEP \'+(step+1)+\' / 9'), 'The input flow should guide users through all nine center, position and color inputs');
-assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-cross-preserving-pair-solver-20261227'), 'The deployed HTML must load the exact-color recognition build');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-cross-preserving-pair-solver-cross-assumption-20261227'), 'The deployed HTML must load the exact-color recognition build');
 
 
 assert.equal((realCubeSource.match(/case 'pick-color':/g)||[]).length, 1, 'The swatch click action should be registered exactly once');
@@ -143,3 +143,7 @@ assert.ok(realCubeSource.includes('function findPairAndCrossSolution(state,slot,
 assert.ok(realCubeSource.includes('function resolvePairSolution(model)'), 'The trainer must validate library algorithms before displaying them');
 assert.ok(realCubeSource.includes('F2L · GENERATED SOLUTION'), 'A generated result must not be mislabeled as a library case');
 assert.ok(realCubeSource.includes('Pair + cross preserved'), 'Generated playback should state that the cross remains solved');
+
+assert.ok(realCubeSource.includes('Assumes your cross is already solved.'), 'Generated algorithms must disclose that the physical cross is assumed solved');
+assert.ok(realCubeSource.includes('Cross-safe if cross is solved'), 'Generated solution and playback labels must disclose the cross precondition');
+assert.ok(realCubeSource.includes('Copy these turns only if your physical cross is already solved.'), 'Playback completion must repeat the physical cross precondition');
