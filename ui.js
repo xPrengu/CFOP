@@ -1630,7 +1630,7 @@ function mountTrainer(host, o) {
       if (mode === 'learn' && T.tab === 'practice') {
         switchTab('watch');
         if (sequence) {
-          const [routePath, queryString = ''] = location.hash.replace(/^#\\/?/, '').split('?');
+          const [routePath, queryString = ''] = location.hash.slice(2).split('?');
           const params = new URLSearchParams(queryString);
           params.delete('tab');
           const cleanHash = '#/' + routePath + (params.toString() ? '?' + params.toString() : '');
