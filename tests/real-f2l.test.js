@@ -14,6 +14,7 @@ const result = global.RealF2L.signatureSelfTest;
 const orientation = global.RealF2L.orientationSelfTest;
 const playback = global.RealF2L.playbackSelfTest;
 const inference = global.RealF2L.slotInferenceSelfTest;
+const reset = global.RealF2L.resetSelfTest;
 assert.ok(result, 'Real Cube F2L signature self-test should be exposed');
 assert.equal(result.cases, 41, 'The recognition index should include all 41 core F2L cases');
 assert.equal(result.slots, 4, 'Recognition should normalize all four F2L slots');
@@ -22,6 +23,7 @@ assert.deepEqual(result.failures, [], 'Every core F2L case should round-trip thr
 assert.ok(orientation, 'Center orientation self-test should be exposed');
 assert.ok(playback, 'Algorithm playback self-test should be exposed');
 assert.ok(inference, 'Automatic target-slot inference self-test should be exposed');
+assert.ok(reset, 'Reset-state self-test should be exposed');
 assert.equal(orientation.orientations, 4, 'All four horizontal cube orientations should be supported');
 assert.equal(orientation.slotMappings, 16, 'All 4 physical slots should map correctly in each orientation');
 assert.deepEqual(orientation.failures, [], 'Every physical Front/Right center pair should normalize correctly');
@@ -31,6 +33,8 @@ assert.equal(playback.checks, 164, 'Playback should verify all case and slot com
 assert.deepEqual(playback.failures, [], 'Every transformed algorithm should solve its reconstructed target pair');
 assert.equal(inference.checks, 492, 'All cases should recover from each of the three wrong slot choices');
 assert.deepEqual(inference.failures, [], 'The matcher must never silently return or play another slot');
+assert.equal(reset.checks, 16, 'Reset should preserve every physical slot in all four center orientations');
+assert.deepEqual(reset.failures, [], 'Reset should preserve slot/calibration while clearing only pair inputs');
 
 console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases indexed across ' + result.slots + ' target slots.');
 
@@ -44,7 +48,7 @@ assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The 
 assert.ok(realCubeSource.includes('function buildPlaybackPreview(model,slot)'), 'Playback must build its full renderer payload in a testable helper');
 assert.ok(realCubeSource.includes('const preview=buildPlaybackPreview(model,slot)'), 'Playback must use the same tested preview builder at runtime');
 assert.ok(realCubeSource.includes('view.setDecor(preview.decor)'), 'Playback must pass the complete tested decoration object to CubeView');
-assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-pair-only-slot-highlight-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-reset-state-fix-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
 assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
 assert.ok(realCubeSource.includes('function refreshPlaybackSlotHighlight()'), 'The fixed destination highlight should be refreshed after each move');
 assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
@@ -82,3 +86,12 @@ assert.ok(!previewBuilderBlock.includes('centres.has(id)'), 'Centers must not re
 const refreshBlock=realCubeSource.slice(realCubeSource.indexOf('function refreshPlaybackSlotHighlight()'),realCubeSource.indexOf('function switchToSuggestedSlot'));
 assert.ok(refreshBlock.includes('E.SLOT_DEFS[playback.slot]'), 'The destination highlight should use the selected slot');
 assert.ok(!refreshBlock.includes('view.state'), 'The destination highlight must not follow the moving pair');
+
+
+const resetBlock = realCubeSource.slice(realCubeSource.indexOf('function resetPair(){'), realCubeSource.indexOf('function resetCalibration()'));
+assert.ok(resetBlock.includes('model=resetPairModel(model)'), 'Reset must rebuild the pair input model while preserving the selected slot and centers');
+assert.ok(resetBlock.includes('view.caseRef=null'), 'Reset must clear any playback case reference');
+assert.ok(resetBlock.includes('view.setState(E.solved())'), 'Reset must restore the virtual cube to its solved reference state');
+const tapBlock = realCubeSource.slice(realCubeSource.indexOf('function onStickerTap(index,event)'), realCubeSource.indexOf('scene.addEventListener', realCubeSource.indexOf('function onStickerTap(index,event)')));
+assert.ok(tapBlock.includes('const stickerColor=E.colorOfId(view.state[index])'), 'Center calibration must read the actual sticker color currently occupying the tapped position');
+assert.ok(!tapBlock.includes('E.colorOfId(index)'), 'Center calibration must not assume sticker id equals facelet position after moves');
