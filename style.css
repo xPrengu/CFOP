@@ -1545,10 +1545,3 @@ body[data-page="review"] #app>.panel .btn{white-space:nowrap}
 .logo-cube-host .cubie.lay .f::after,
 .home-cube-host .cubie.lay .f::after{display:none!important}
 
-/* Keep the presentation cube visually solid while its layers animate. */
-.logo-cube-host .cubie,
-.home-cube-host .cubie{backface-visibility:hidden}
-.logo-cube-host .cubie .f,
-.home-cube-host .cubie .f{backface-visibility:hidden}
-
-/* Avoid promoting all 27 cubelets permanently on small mobile devices. */
