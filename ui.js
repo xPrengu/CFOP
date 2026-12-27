@@ -332,14 +332,14 @@ function pHome(){
       '</div><div class="home-snapshot-foot"><span>'+totalMastered+' / '+totalAlgorithms+' algorithm cases mastered</span><span>'+totalAttempts+' practice attempts</span></div></section>'+
     '</section>'+
     '<section class="home-footer-links"><a href="#/library"><span>▦</span><div><b>Algorithm Library</b><small>Browse every verified case</small></div><i>→</i></a><a href="#/progress"><span>↗</span><div><b>Full Progress Report</b><small>Review your practice history</small></div><i>→</i></a></section>';
-  const cycle = buildCFOPDemoCycle();
+  let cycle = buildCFOPDemoCycle();
   const fallbackF2L = L.verifiedCases().find(c => c.core) || L.verifiedCases()[0] || null;
   const fallbackOLL = OLL_DATA.allVerified()[0] || null;
   const fallbackPLL = PLL_DATA.allVerified()[0] || null;
   const view = mountCube($('#homeCubeHost'), { stage: 'cfop', slot: null, side: 'right' },
     E.solved(), { mode: 'full' });
-  // Match the full-cube Practice camera. mountCube uses the same CubeView drag interaction.
-  view.setYaw(-38, 62); view.locked = false; view.turnOn = false;
+  // Match the header icon's showcase camera while retaining the same CubeView drag interaction.
+  view.setYaw(-38, 58); view.locked = false; view.turnOn = false;
 
   const stageInfo = [
     { id: 'cross', kicker: 'STAGE 01 · FOUNDATION', state: cycle ? cycle.entries[0] : E.solved(),
@@ -362,10 +362,34 @@ function pHome(){
 
   let activeIndex = -1, transitionToken = 0, previewBusy = false, homeDisposed = false;
   let idleScrambleToken = 0, idleMovePromise = null;
+  let homePlan = [], homeCursor = 0;
+
+  function updateStageCycle(nextCycle) {
+    cycle = nextCycle;
+    stageInfo[0].state = cycle.entries[0];
+    stageInfo[0].solution = cycle.solutions[0].slice();
+    stageInfo[0].caseData = null;
+    stageInfo[1].state = cycle.entries[1];
+    stageInfo[1].solution = cycle.solutions[1].slice();
+    stageInfo[1].caseData = cycle.f2lCase;
+    stageInfo[2].state = cycle.entries[2];
+    stageInfo[2].solution = cycle.solutions[2].slice();
+    stageInfo[2].caseData = cycle.ollCase;
+    stageInfo[3].state = cycle.entries[3];
+    stageInfo[3].solution = cycle.solutions[3].slice();
+    stageInfo[3].caseData = cycle.pllCase;
+  }
+
+  function decorateFullCube() {
+    view.caseRef = null;
+    view.setDecor({
+      mode: 'full', corner: false, edge: false, slot: false,
+      cornerIds: new Set(), edgeIds: new Set(), slotSlots: new Set(), labels: false
+    });
+  }
 
   function decorateStage(index) {
     const info = stageInfo[index];
-    const stage = stageDefs[index];
     const caseData = info.caseData;
     view.caseRef = null;
     if (index === 0) {
@@ -383,7 +407,6 @@ function pHome(){
         cornerIds: new Set(OLL_DATA.topCornerIds), edgeIds: new Set(OLL_DATA.topEdgeIds),
         slotSlots: new Set(), labels: false });
     }
-
   }
 
   function renderStage(index) {
@@ -414,7 +437,7 @@ function pHome(){
     $('#homeReplay').disabled = disabled || activeIndex < 0 || !cycle || !stageInfo[activeIndex].solution.length;
   }
 
-  async function moveThrough(moves, token, duration) {
+  async function moveThrough(moves, token, duration = 130) {
     for (const move of moves) {
       if (token !== transitionToken || homeDisposed) return false;
       await view.move(move, duration);
@@ -425,26 +448,87 @@ function pHome(){
   async function selectStage(index) {
     if (previewBusy || homeDisposed || index < 0 || index >= stageInfo.length) return;
     if (index === activeIndex) return;
+    if (!cycle) {
+      toast('The verified CFOP stage sequence is unavailable.');
+      return;
+    }
 
     const token = ++transitionToken;
     idleScrambleToken++;
     previewBusy = true;
     setControlsDisabled(true);
 
+    // Remove the focus presentation first. Keep every cubie visible during both transitions.
+    decorateFullCube();
+    const stage = stageDefs[index];
+    $('#homeCubeBadge').textContent = 'FULL CUBE · TRANSITION';
+    $('#homeStageKicker').textContent = 'BUILDING STAGE ' + stage.number;
+    $('#homeStageTitle').textContent = 'Scrambling into ' + stage.name;
+    $('#homeStageDescription').textContent = 'The full cube is completing its current CFOP cycle, then scrambling into the selected stage.';
+    $('#homeStageStat').textContent = 'Full-cube sequence · animated turns';
+    $('#homeCubeHost').setAttribute('aria-label', 'Full cube transitioning into the ' + stage.name + ' entry state.');
+    $$('[data-home-stage]').forEach(button => {
+      const selected = button.dataset.homeStage === stage.id;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+
     try {
-      // Let the current CubeView move finish, then show the selected stage state.
+      // Let any turn already in progress finish so the move cursor remains exact.
       if (idleMovePromise) await idleMovePromise;
       if (token !== transitionToken || homeDisposed) return;
 
-      activeIndex = index;
-      view.setState(stageInfo[index].state);
-      renderStage(index);
-    } catch (error) {
-      console.warn('Home cube stage selection stopped:', error);
+      // Finish the current icon-style CFOP cycle to a genuinely solved cube.
+      // This makes switching away from a focused stage visibly return to a full cube first.
+      while (homeCursor < homePlan.length) {
+        if (token !== transitionToken || homeDisposed) return;
+        const move = homePlan[homeCursor];
+        const pending = view.move(move, 130);
+        idleMovePromise = pending;
+        await pending;
+        if (idleMovePromise === pending) idleMovePromise = null;
+        homeCursor++;
+      }
+      if (token !== transitionToken || homeDisposed) return;
+
+      // Build a fresh verified scramble, then solve only the stages that precede the
+      // selected one. The target is reached by legal animated moves, never by setState().
+      const nextCycle = buildCFOPDemoCycle();
+      if (!nextCycle) throw new Error('Unable to build a verified CFOP stage scramble.');
+      updateStageCycle(nextCycle);
+      homePlan = [...nextCycle.scrambleMoves, ...nextCycle.solutions.flat()];
+      homeCursor = 0;
+      const targetCursor = nextCycle.scrambleMoves.length +
+        nextCycle.solutions.slice(0, index).reduce((total, moves) => total + moves.length, 0);
+      const expectedState = nextCycle.entries[index];
+      const reachedState = E.applySeq(E.solved(), homePlan.slice(0, targetCursor));
+      if (!expectedState || !reachedState.every((value, position) => value === expectedState[position])) {
+        throw new Error('The selected stage sequence did not validate against its expected cube state.');
+      }
+
+      while (homeCursor < targetCursor) {
+        if (token !== transitionToken || homeDisposed) return;
+        const move = homePlan[homeCursor];
+        const pending = view.move(move, 130);
+        idleMovePromise = pending;
+        await pending;
+        if (idleMovePromise === pending) idleMovePromise = null;
+        homeCursor++;
+      }
+
       if (token === transitionToken && !homeDisposed) {
-        activeIndex = index;
-        view.setState(stageInfo[index].state);
+        // Only now apply the focus-cube presentation, once the legal scramble/solve path ends.
         renderStage(index);
+      }
+    } catch (error) {
+      console.warn('Home cube stage transition stopped:', error);
+      if (token === transitionToken && !homeDisposed) {
+        decorateFullCube();
+        $('#homeCubeBadge').textContent = 'FULL CUBE · READY';
+        $('#homeStageKicker').textContent = 'STAGE TRANSITION FAILED';
+        $('#homeStageTitle').textContent = 'Could not build that stage';
+        $('#homeStageDescription').textContent = 'The cube remains in full view. Select the stage again to retry.';
+        $('#homeStageStat').textContent = 'Verified sequence check failed';
       }
     } finally {
       if (token === transitionToken && !homeDisposed) {
@@ -464,9 +548,9 @@ function pHome(){
     button.textContent = 'Playing stage…';
     setControlsDisabled(true);
     try {
-      if (!(await moveThrough(info.solution, token, 210))) return;
-      await sleep(850);
-      if (!(await moveThrough(E.invert(info.solution), token, 175))) return;
+      if (!(await moveThrough(info.solution, token, 130))) return;
+      await sleep(250);
+      if (!(await moveThrough(E.invert(info.solution), token, 130))) return;
     } catch (error) {
       console.warn('Home cube solution preview stopped:', error);
     } finally {
@@ -484,38 +568,63 @@ function pHome(){
   $('#homeReplay').onclick = previewStage;
   $('#smartBtn').onclick = startSmart;
 
-  // Keep the full cube moving through fresh random scrambles until a CFOP stage is selected.
+  // The explorer follows the same verified, full-cube animation loop as the header icon:
+  // scramble, solve Cross, F2L, OLL and PLL, then repeat with a fresh Cross challenge.
   $('#homeCubeBadge').textContent = 'FULL CUBE · LIVE';
-  $('#homeStageKicker').textContent = 'FULL CUBE · RANDOM SCRAMBLE';
+  $('#homeStageKicker').textContent = 'FULL CUBE · LIVE SCRAMBLE';
   $('#homeStageTitle').textContent = 'Explore the whole cube';
-  $('#homeStageDescription').textContent = 'The cube keeps scrambling with random turns. Select Cross, F2L, OLL or PLL to inspect that stage’s focused pattern.';
-  $('#homeStageStat').textContent = 'Random 25-move scrambles';
+  $('#homeStageDescription').textContent = 'The full cube continuously runs a verified scramble and CFOP solve. Select a stage to watch it scramble into that stage’s entry pattern.';
+  $('#homeStageStat').textContent = 'Randomized CFOP cycles';
   $('#homeLearnLink').href = '#/learn';
   $('#homeLearnLink').textContent = 'Choose a stage';
   $('#homePracticeLink').href = '#/practice';
   $('#homePracticeLink').textContent = 'Choose a stage';
   $('#homeReplay').textContent = 'Select a stage first';
   $('#homeReplay').disabled = true;
-  $('#homeCubeHost').setAttribute('aria-label', 'Full scrambled Rubik’s Cube. Drag to rotate. Select a CFOP stage to inspect its focused pattern.');
+  $('#homeCubeHost').setAttribute('aria-label', 'Full cube running randomized CFOP scrambles. Drag to rotate. Select a stage to inspect its entry pattern.');
 
   const motionPreference = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   if (motionPreference && motionPreference.matches) {
-    view.setState(makeCFOPChallenge().state);
+    view.setState(E.solved());
   } else {
     const idleToken = ++idleScrambleToken;
     (async () => {
       while (!homeDisposed && activeIndex < 0 && idleToken === idleScrambleToken) {
-        const scramble = makeCFOPChallenge().scramble;
-        for (const move of scramble) {
-          if (homeDisposed || activeIndex >= 0 || idleToken !== idleScrambleToken) return;
-          const pendingMove = view.move(move, 240);
-          idleMovePromise = pendingMove;
-          await pendingMove;
-          if (idleMovePromise === pendingMove) idleMovePromise = null;
+        const activeCycle = buildCFOPDemoCycle();
+        if (!activeCycle) {
+          view.setState(E.solved());
+          $('#homeStageTitle').textContent = 'Cube showcase unavailable';
+          $('#homeStageDescription').textContent = 'The verified CFOP sequence could not be generated.';
+          return;
         }
-        await sleep(500);
+
+        cycle = activeCycle;
+        view.setState(E.solved());
+        decorateFullCube();
+        homePlan = [...activeCycle.scrambleMoves, ...activeCycle.solutions.flat()];
+        homeCursor = 0;
+        const pauseAfter = new Set();
+        let stageEnd = activeCycle.scrambleMoves.length;
+        activeCycle.solutions.forEach(moves => {
+          stageEnd += moves.length;
+          pauseAfter.add(stageEnd);
+        });
+
+        while (homeCursor < homePlan.length) {
+          if (homeDisposed || activeIndex >= 0 || idleToken !== idleScrambleToken) return;
+          await waitForHeaderVisibility();
+          if (homeDisposed || activeIndex >= 0 || idleToken !== idleScrambleToken) return;
+          const pending = view.move(homePlan[homeCursor], 130);
+          idleMovePromise = pending;
+          await pending;
+          if (idleMovePromise === pending) idleMovePromise = null;
+          homeCursor++;
+          if (homeDisposed || activeIndex >= 0 || idleToken !== idleScrambleToken) return;
+          if (pauseAfter.has(homeCursor)) await sleep(250);
+        }
+        await sleep(900);
       }
-    })().catch(error => console.warn('Home random scramble stopped:', error));
+    })().catch(error => console.warn('Home CFOP showcase stopped:', error));
   }
   onLeave(() => { homeDisposed = true; transitionToken++; idleScrambleToken++; });
 
