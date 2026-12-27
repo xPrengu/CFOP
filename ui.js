@@ -698,7 +698,7 @@ function pLearn(parts, q) {
     $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
     $('#learnFilteredStart',host).onclick=()=>{const current=libFilter().filter(c=>c.verified),ids=current.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);openF2LLibraryQueue(current,f2lLibraryFilterTitle(),!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));};
     $('#learnFilteredReset',host).onclick=()=>openF2LLibraryQueue(libFilter().filter(c=>c.verified),f2lLibraryFilterTitle(),false);
-    $('#learnExpand',host).onclick=()=>{$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
+    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
     $('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
     redraw();
   }
@@ -1437,8 +1437,8 @@ function pOLLPractice(q) {
   if(ollPracticePreview)mountPageCubePreview(app,{stage:'oll',context:'practice',anchor:'.practice-stage-nav',caseData:ollPracticePreview,state:ollPracticePreview.start,moves:ollPracticePreview.moves,badge:'OLL · '+String(ollPracticePreview.number).padStart(2,'0'),eyebrow:'PRACTICE PREVIEW',title:'See what an OLL challenge looks like',description:'The yellow stickers are not yet facing up. Inspect the pattern, then play the example before choosing your practice pool.',note:'A verified OLL sample · any equivalent valid solution is accepted.'});
   $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
-  $('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
-   $('[data-pstage="cfop"]').forEach(b=>b.onclick=()=>go('/practice?stage=cfop'));
+  $$('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
+   $$('[data-pstage="cfop"]').forEach(b=>b.onclick=()=>go('/practice?stage=cfop'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
     pf.ollType=b.dataset.ollMode;
     $$('[data-oll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -1532,8 +1532,8 @@ function pPLLPractice(q) {
   if(pllPracticePreview)mountPageCubePreview(app,{stage:'pll',context:'practice',anchor:'.practice-stage-nav',caseData:pllPracticePreview,state:pllPracticePreview.start,moves:pllPracticePreview.moves,badge:'PLL · '+pllPracticePreview.shortName,eyebrow:'PRACTICE PREVIEW',title:'Inspect a last-layer permutation',description:'The top face is oriented; the side colours still need to move into place. Play a verified example, then choose the cases you want to practise.',note:'A verified PLL sample · final U alignment is accepted.'});
   $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
-  $('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
-   $('[data-pstage="cfop"]').forEach(b=>b.onclick=()=>go('/practice?stage=cfop'));
+  $$('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
+   $$('[data-pstage="cfop"]').forEach(b=>b.onclick=()=>go('/practice?stage=cfop'));
   $$('[data-pll-mode]').forEach(b=>b.onclick=()=>{
     pf.pllType=b.dataset.pllMode;
     $$('[data-pll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -1903,7 +1903,7 @@ function pCFOPPractice(){
     '</section>'+
     '<div class="practice-shortcuts"><a class="practice-shortcut" href="#/learn"><b>Review CFOP learning</b><small>Refresh the Cross, F2L, OLL and PLL stages before attempting a full solve.</small></a><a class="practice-shortcut" href="#/progress"><b>View your progress</b><small>Track your case mastery separately from full-cube solve times.</small></a></div>'+
     '<p class="muted small practice-note">Scrambles are 25-turn training scrambles generated locally. They are not represented as official competition random-state scrambles.</p>';
-  $('[data-pstage]').forEach(button=>button.onclick=()=>go('/practice?stage='+button.dataset.pstage));
+  $$('[data-pstage]').forEach(button=>button.onclick=()=>go('/practice?stage='+button.dataset.pstage));
   const preview=mountCube($('#cfopPreviewCube'),{stage:'cfop',slot:null,side:'right'},challenge.state,{mode:'full'});
   preview.setYaw(-38,-28);
   const showScramble=()=>{
@@ -2002,8 +2002,8 @@ function runCFOPPractice(q){
       '<div class="mrow"><button class="btn sm" id="cfopEnd" '+(ended?'disabled':'')+'>End attempt</button><button class="btn sm" id="cfopNew">New scramble</button></div>'+
       '<p class="muted small" style="margin:8px 0 0">Lock View to turn a face by dragging it. Unlock View to rotate the cube. F Lock restricts turns to the selected face; tap its centre again to turn F Lock off.</p>';
     $('#cfopMenuClose').onclick=()=>{menuOpen=false;renderMenu();renderTools();};
-    $('[data-cfop-move]',menu).forEach(b=>b.onclick=()=>doMove(b.dataset.cfopMove));
-    $('[data-cfop-face]',menu).forEach(b=>b.onclick=()=>selectFace(b.dataset.cfopFace));
+    $$('[data-cfop-move]',menu).forEach(b=>b.onclick=()=>doMove(b.dataset.cfopMove));
+    $$('[data-cfop-face]',menu).forEach(b=>b.onclick=()=>selectFace(b.dataset.cfopFace));
     $('#cfopLookU').onclick=()=>view.lookAt('U');
     $('#cfopLookF').onclick=()=>view.lookAt('F');
     $('#cfopLookD').onclick=()=>view.lookAt('D');
@@ -2133,8 +2133,8 @@ function pPractice(parts, q) {
   $$('[data-pstage="cross"]').forEach(b => b.onclick = () => go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
   $$('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
-  $('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
-  $('[data-pstage="cfop"]').forEach(b => b.onclick = () => go('/practice?stage=cfop'));
+  $$('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
+  $$('[data-pstage="cfop"]').forEach(b => b.onclick = () => go('/practice?stage=cfop'));
   const modeOptions = [
     ['random', 'Random', 'A random available F2L case.'],
     ['level', 'By level', 'Focus on one learning level.'],
