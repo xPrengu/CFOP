@@ -146,6 +146,20 @@
       .map(slot=>findMatchInSlot(model,slot))
       .filter(Boolean);
   }
+  function findRelatedLibraryCase(model,slot) {
+    const colorQ=SLOT_ROTATIONS[slot]||0;
+    const expectedPositionQ=(colorQ-(model.orientationQ||0)+4)%4;
+    const cornerPos=position(CORNERS,model.cornerPos).pos;
+    const edgePos=position(EDGES,model.edgePos).pos;
+    for(let offset=1;offset<4;offset++){
+      const positionQ=(expectedPositionQ+offset)%4;
+      const cornerSignature=signature(cornerPos,model.cornerColors,positionQ,colorQ);
+      const edgeSignature=signature(edgePos,model.edgeColors,positionQ,colorQ);
+      const matches=CASE_INDEX.get(cornerSignature+'|'+edgeSignature);
+      if(matches&&matches.length)return {case:matches[0],positionQ};
+    }
+    return null;
+  }
   function algorithmForSlot(algorithm,slot) {
     const q=(4-(SLOT_ROTATIONS[slot]||0))%4;
     const axes={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
@@ -224,10 +238,13 @@
     }
     place(cornerPos,model.cornerColors,cornerByColor);
     place(edgePos,model.edgeColors,edgeByColor);
+    const crossIds=E.CROSS.flatMap(pos=>E.cubieSlots(pos));
+    const preserveCross=!crossIds.some(id=>usedSlots.has(id));
     const state=new Array(54);
     stickerToSlot.forEach((slot,id)=>{state[slot]=id;});
-    const selected=new Set(cornerIds.concat(edgeIds));
-    const remainingIds=Array.from({length:54},(_,i)=>i).filter(id=>!selected.has(id));
+    if(preserveCross)crossIds.forEach(id=>{state[id]=id;usedSlots.add(id);});
+    const reserved=new Set(cornerIds.concat(edgeIds,preserveCross?crossIds:[]));
+    const remainingIds=Array.from({length:54},(_,i)=>i).filter(id=>!reserved.has(id));
     const remainingSlots=Array.from({length:54},(_,i)=>i).filter(slot=>!usedSlots.has(slot));
     remainingSlots.forEach((slot,i)=>{state[slot]=remainingIds[i];});
     return state;
@@ -257,6 +274,99 @@
         cornerIds,edgeIds,slotSlots,colorMap
       }
     };
+  }
+
+  const PATTERN_TABLE_CACHE=new Map();
+  const FACE_SEARCH_MOVES=E.MOVE_LIST.filter(move=>!E.isRotation(move));
+  const FACE_AXIS={U:0,D:0,R:1,L:1,F:2,B:2};
+  const FACE_RANK={U:0,D:1,R:2,L:3,F:4,B:5};
+  function patternTable(ids) {
+    const cacheKey=ids.join(',');
+    if(PATTERN_TABLE_CACHE.has(cacheKey))return PATTERN_TABLE_CACHE.get(cacheKey);
+    const encode=state=>state.join(',');
+    const goal=ids.slice(),queue=[goal],distance=new Map([[encode(goal),0]]);
+    for(let head=0;head<queue.length;head++){
+      const current=queue[head],depth=distance.get(encode(current));
+      for(const move of FACE_SEARCH_MOVES){
+        const permutation=E.PERMS[move];
+        const next=current.map(slot=>permutation[slot]),key=encode(next);
+        if(distance.has(key))continue;
+        distance.set(key,depth+1);queue.push(next);
+      }
+    }
+    PATTERN_TABLE_CACHE.set(cacheKey,distance);
+    return distance;
+  }
+  function crossIsSolved(state) {
+    return E.CROSS.every(pos=>E.cubieSlots(pos).every(slot=>state[slot]===slot));
+  }
+  function findPairAndCrossSolution(state,slot,maxDepth=12,nodeLimit=100000) {
+    const definition=E.SLOT_DEFS[slot];
+    if(!definition)return null;
+    const cornerIds=E.cubieSlots(definition.corner),edgeIds=E.cubieSlots(definition.edge);
+    const pairIds=cornerIds.concat(edgeIds),crossPieces=E.CROSS.map(pos=>E.cubieSlots(pos));
+    const crossIds=crossPieces.flat(),tracked=pairIds.concat(crossIds);
+    const start=tracked.map(id=>state.indexOf(id)),goal=tracked.slice();
+    if(start.some(slot=>slot<0))return null;
+    const encode=positions=>positions.join(',');
+    const goalKey=encode(goal),startKey=encode(start);
+    if(startKey===goalKey)return [];
+    const pairDistances=patternTable(pairIds);
+    const crossDistances=crossPieces.map(patternTable);
+    const heuristic=positions=>Math.max(
+      pairDistances.get(encode(positions.slice(0,pairIds.length)))??99,
+      ...crossDistances.map((table,index)=>table.get(encode(positions.slice(pairIds.length+index*2,pairIds.length+(index+1)*2)))??99)
+    );
+    let nodes=0,solution=null;
+    function search(bound) {
+      const seen=new Map();
+      function visit(positions,depth,lastFace,path) {
+        if(++nodes>nodeLimit)return false;
+        const h=heuristic(positions);
+        if(depth+h>bound)return false;
+        if(h===0){solution=path.slice();return true;}
+        if(depth>=bound)return false;
+        const key=encode(positions)+'|'+(lastFace||'-');
+        const previous=seen.get(key);
+        if(previous!==undefined&&previous<=depth)return false;
+        seen.set(key,depth);
+        for(const move of FACE_SEARCH_MOVES){
+          const face=move[0];
+          if(face===lastFace)continue;
+          if(lastFace&&FACE_AXIS[face]===FACE_AXIS[lastFace]&&FACE_RANK[face]<FACE_RANK[lastFace])continue;
+          const permutation=E.PERMS[move];
+          const next=positions.map(slot=>permutation[slot]);
+          if(visit(next,depth+1,face,path.concat(move)))return true;
+          if(nodes>nodeLimit)return false;
+        }
+        return false;
+      }
+      return visit(start,0,null,[]);
+    }
+    let bound=heuristic(start);
+    while(bound<=maxDepth&&nodes<=nodeLimit&&!search(bound))bound++;
+    return solution;
+  }
+  function resolvePairSolution(model) {
+    const slot=model.slot;
+    if(!SLOT_NAMES[slot]||!hasExactStickerColors(model,slot))return null;
+    let state;
+    try{state=previewState({...model,slot});}catch(error){return null;}
+    const libraryMatch=findMatchInSlot(model,slot);
+    if(libraryMatch){
+      const libraryMoves=algorithmForSlot(libraryMatch.case.alg,slot);
+      const after=E.applySeq(state,libraryMoves);
+      if(E.facts(after,slot).inSlotSolved&&(!crossIsSolved(state)||crossIsSolved(after))){
+        return {source:'library',match:libraryMatch,relatedCase:libraryMatch.case,slot,moves:libraryMoves};
+      }
+    }
+    if(!crossIsSolved(state))return null;
+    const generatedMoves=findPairAndCrossSolution(state,slot);
+    if(!generatedMoves)return null;
+    const generatedAfter=E.applySeq(state,generatedMoves);
+    if(!E.facts(generatedAfter,slot).inSlotSolved||!crossIsSolved(generatedAfter))return null;
+    const related=libraryMatch?null:findRelatedLibraryCase(model,slot);
+    return {source:'generated',match:null,relatedCase:libraryMatch&&libraryMatch.case||related&&related.case||null,relatedOrientation:related&&related.positionQ,slot,moves:generatedMoves};
   }
 
   function sampleModelForCase(c,slot) {
@@ -582,9 +692,11 @@
     return Math.min(9,5+cornerAssigned+edgeAssigned);
   }
   function resultHTML(model) {
-    const match=findMatch(model);
-    if(!match){
-      const alternatives=findAlternativeMatches(model);
+    const resolution=resolvePairSolution(model);
+    if(!resolution){
+      const alternatives=findAlternativeMatches(model).filter(alternative=>{
+        return !!resolvePairSolution({...model,slot:alternative.slot});
+      });
       if(alternatives.length){
         const suggestions=alternatives.map(alternative=>{
           const physical=canonicalSlotToPhysical(alternative.slot,model.orientationQ);
@@ -595,7 +707,7 @@
         }).join('');
         return '<div class="ov rc-result rc-result-warn">'+
           '<div class="rc-case-heading"><span>TARGET SLOT MISMATCH</span><b>These pieces do not match '+esc(model.physicalSlot)+'</b></div>'+
-          '<p class="rc-slot-warning">The sticker pattern matches another F2L slot. No algorithm will run for '+esc(model.physicalSlot)+' until you correct the selected pieces or explicitly switch slots.</p>'+
+          '<p class="rc-slot-warning">The selected pieces do not form a solvable pair in '+esc(model.physicalSlot)+'. No algorithm will run until you correct the selected pieces or explicitly switch slots.</p>'+
           '<div class="rc-slot-suggestions">'+suggestions+'</div>'+
           '<button class="btn ghost rc-start-over" type="button" data-action="restart">Re-enter pair</button>'+
         '</div>';
@@ -613,8 +725,18 @@
         '<button class="btn ghost rc-start-over" type="button" data-action="restart">Start over</button>'+
       '</div>';
     }
-    const c=match.case;
-    const displayAlgorithm=algorithmForSlot(c.alg,match.slot);
+    const displayAlgorithm=resolution.moves;
+    if(resolution.source==='generated'){
+      const related=resolution.relatedCase
+        ? '<a class="rc-lesson-link" href="#/learn/case/'+encodeURIComponent(resolution.relatedCase.id)+'">Related library example (different orientation): '+esc(resolution.relatedCase.name)+'</a>'
+        : '';
+      return '<div class="ov rc-result rc-result-good">'+
+        '<div class="rc-case-heading"><span>F2L · GENERATED SOLUTION</span><b>Pair + cross preserved · '+displayAlgorithm.length+' moves</b></div>'+
+        '<div class="rc-result-alg" aria-label="Generated algorithm">'+displayAlgorithm.map(m=>'<span>'+esc(m)+'</span>').join('')+'</div>'+
+        '<div class="rc-result-actions"><button class="btn primary rc-play-start" type="button" data-action="start-playback">Start guided algorithm</button>'+related+'</div>'+
+      '</div>';
+    }
+    const c=resolution.match.case;
     return '<div class="ov rc-result rc-result-good">'+
       '<div class="rc-case-heading"><span>'+esc(model.physicalSlot)+' · '+esc(c.classId||c.id)+'</span><b>'+esc(c.name)+'</b></div>'+
       '<div class="rc-result-alg" aria-label="Algorithm">'+displayAlgorithm.map(m=>'<span>'+esc(m)+'</span>').join('')+'</div>'+
@@ -630,7 +752,7 @@
       const link=document.createElement('link');
       link.id='realCubeTapStyles';
       link.rel='stylesheet';
-      link.href='./real-cube.css?v=real-cube-explicit-sticker-colors-20261227';
+      link.href='./real-cube.css?v=real-cube-cross-preserving-pair-solver-20261227';
       document.head.appendChild(link);
     }
     let model=modelFor('FR'),view=null,alive=true,history=[],notice='',pendingColorTarget=null,dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
@@ -879,7 +1001,7 @@
       if(playback)playback.playing=false;
     }
     function playbackState(){
-      const match=playback.match,slot=match.slot;
+      const slot=playback.slot;
       const preview=buildPlaybackPreview(model,slot);
       // Keep caseRef unset: CubeView's generic case highlighter normalizes a complete cube,
       // but this deliberately reconstructed preview only contains a valid target pair.
@@ -905,15 +1027,15 @@
     }
     function startPlayback(){
       if(playbackBusy)return;
-      const match=findMatch(model);
-      if(!match||match.slot!==model.slot){
+      const resolution=resolvePairSolution(model);
+      if(!resolution){
         overlay.innerHTML=resultHTML(model);
         return;
       }
       try{
-        const moves=algorithmForSlot(match.case.alg,match.slot);
-        if(!moves.length)throw new Error('The selected case has no algorithm moves.');
-        playback={match,slot:match.slot,moves,index:0,initialState:null,playing:false,userConfirmed:false,error:''};
+        const moves=resolution.moves;
+        if(!moves.length)throw new Error('The selected pair is already solved.');
+        playback={match:resolution.match,relatedCase:resolution.relatedCase,source:resolution.source,slot:resolution.slot,moves,index:0,initialState:null,playing:false,userConfirmed:false,error:''};
         playback.initialState=playbackState();
         renderPlayback();
       }catch(error){
@@ -928,7 +1050,7 @@
     }
     function playbackSolved(){
       if(!playback)return false;
-      return E.facts(view.state,playback.slot).inSlotSolved;
+      return E.facts(view.state,playback.slot).inSlotSolved&&(playback.source!=='generated'||crossIsSolved(view.state));
     }
     function renderPlayback(){
       if(!playback||!alive)return;
@@ -944,7 +1066,7 @@
         :'<div class="rc-playback-current"><small>MOVE '+(index+1)+' / '+total+'</small><b>'+esc(move)+'</b></div>';
       overlay.innerHTML=
         '<div class="ov rc-result rc-playback">'+
-          '<div class="rc-playback-title"><div><span>'+esc(playback.match.case.classId||playback.match.case.id)+'</span><b>'+esc(playback.match.case.name)+'</b></div><small>'+index+'/'+total+'</small></div>'+
+          '<div class="rc-playback-title"><div><span>'+esc(playback.source==='library'?(playback.match.case.classId||playback.match.case.id):'GENERATED · '+playback.slot)+'</span><b>'+esc(playback.source==='library'?playback.match.case.name:'Pair + cross preserved')+'</b></div><small>'+index+'/'+total+'</small></div>'+
           '<div class="rc-playback-alg">'+playback.moves.map((m,i)=>'<span class="'+(i<index?'done':i===index?'current':'')+'">'+esc(m)+'</span>').join('')+'</div>'+
           '<div class="rc-playback-progress"><i style="width:'+progress+'%"></i></div>'+
           next+error+
@@ -956,7 +1078,7 @@
           '<div class="rc-playback-footer">'+
             '<button type="button" data-action="reset-playback" '+(playbackBusy?'disabled':'')+'>Restart</button>'+
             '<button type="button" data-action="close-playback" '+(playbackBusy?'disabled':'')+'>Back to pair</button>'+
-            '<a href="#/learn/case/'+encodeURIComponent(playback.match.case.id)+'">Lesson</a>'+
+            (playback.match?'<a href="#/learn/case/'+encodeURIComponent(playback.match.case.id)+'">Lesson</a>':playback.relatedCase?'<a href="#/learn/case/'+encodeURIComponent(playback.relatedCase.id)+'">Related example (different orientation): '+esc(playback.relatedCase.name)+'</a>':'')+
           '</div>'+
         '</div>';
     }
@@ -1130,5 +1252,31 @@
     };
   }
 
-  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,physicalStickerColorSelfTest:PHYSICAL_STICKER_COLOR_SELF_TEST,slotInferenceSelfTest:SLOT_INFERENCE_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST,resetSelfTest:RESET_SELF_TEST};
+  function runGeneratedSolverSelfTest(){
+    const failures=[];
+    const model={
+      physicalSlot:'FR',slot:'FR',orientationQ:0,
+      frontCenterFace:'F',rightCenterFace:'R',
+      cornerPos:'UFR',edgePos:'UB',whiteFace:'F',
+      cornerColors:{F:3,U:2,R:1},
+      edgeColors:{U:1,B:2}
+    };
+    const rawMatch=findMatch(model);
+    const resolution=resolvePairSolution(model);
+    if(!resolution)failures.push('The UFR/UB White-Blue-Red / Red-Blue input did not resolve.');
+    if(resolution&&resolution.source!=='generated')failures.push('The UFR/UB screenshot state must not be mislabeled as a library algorithm.');
+    if(resolution&&resolution.relatedCase&&resolution.relatedCase.id!=='f2l-31')failures.push('The closest related library pattern should be F2L 31.');
+    const initial=previewState(model);
+    const result=resolution?E.applySeq(initial,resolution.moves):initial;
+    const pairSolved=E.facts(result,'FR').inSlotSolved;
+    const crossSolved=crossIsSolved(result);
+    if(!pairSolved)failures.push('The generated sequence did not solve the FR pair.');
+    if(!crossSolved)failures.push('The generated sequence did not preserve the solved cross.');
+    if(resolution&&resolution.moves.join(' ')!=="F U' F2 U' F")failures.push('The expected five-move cross-preserving solution changed: '+resolution.moves.join(' '));
+    return {source:resolution&&resolution.source||null,rawMatch:rawMatch&&rawMatch.case.id||null,relatedCase:resolution&&resolution.relatedCase&&resolution.relatedCase.id||null,moves:resolution&&resolution.moves||[],pairSolved,crossSolved,failures};
+  }
+  const GENERATED_SOLVER_SELF_TEST=runGeneratedSolverSelfTest();
+  if(GENERATED_SOLVER_SELF_TEST.failures.length)console.warn('Real Cube generated solver self-test failed:',GENERATED_SOLVER_SELF_TEST.failures);
+
+  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,physicalStickerColorSelfTest:PHYSICAL_STICKER_COLOR_SELF_TEST,slotInferenceSelfTest:SLOT_INFERENCE_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST,resetSelfTest:RESET_SELF_TEST,generatedSolverSelfTest:GENERATED_SOLVER_SELF_TEST};
 })();

@@ -16,6 +16,7 @@ const playback = global.RealF2L.playbackSelfTest;
 const inference = global.RealF2L.slotInferenceSelfTest;
 const reset = global.RealF2L.resetSelfTest;
 const stickerColors = global.RealF2L.physicalStickerColorSelfTest;
+const generatedSolver = global.RealF2L.generatedSolverSelfTest;
 assert.ok(result, 'Real Cube F2L signature self-test should be exposed');
 assert.equal(result.cases, 41, 'The recognition index should include all 41 core F2L cases');
 assert.equal(result.slots, 4, 'Recognition should normalize all four F2L slots');
@@ -26,6 +27,7 @@ assert.ok(playback, 'Algorithm playback self-test should be exposed');
 assert.ok(inference, 'Automatic target-slot inference self-test should be exposed');
 assert.ok(reset, 'Reset-state self-test should be exposed');
 assert.ok(stickerColors, 'Exact physical sticker-color self-test should be exposed');
+assert.ok(generatedSolver, 'Cross-preserving generated pair solver self-test should be exposed');
 assert.equal(orientation.orientations, 4, 'All four horizontal cube orientations should be supported');
 assert.equal(orientation.slotMappings, 16, 'All 4 physical slots should map correctly in each orientation');
 assert.deepEqual(orientation.failures, [], 'Every physical Front/Right center pair should normalize correctly');
@@ -44,6 +46,13 @@ assert.equal(stickerColors.screenshot.match, 'f2l-09', 'The exact UBR/UF White-G
 
 assert.equal(stickerColors.wrongColorChecks, 8, 'Every wrong side-color mutation on the FR corner and edge should be rejected');
 assert.deepEqual(stickerColors.failures, [], 'Exact physical sticker colors should recognize F2L 18 as FR and reject wrong colors');
+assert.equal(generatedSolver.source, 'generated', 'The screenshot pair must use a generated exact-state solution rather than a false library match');
+assert.equal(generatedSolver.rawMatch, null, 'The screenshot input must not be falsely accepted as the exact F2L 31 case');
+assert.equal(generatedSolver.relatedCase, 'f2l-31', 'The result may link F2L 31 as a related example in a different orientation');
+assert.deepEqual(generatedSolver.moves, ['F', "U'", 'F2', "U'", 'F'], 'The exact screenshot pair should have the five-move solution');
+assert.equal(generatedSolver.pairSolved, true, 'The generated sequence must solve the selected FR pair');
+assert.equal(generatedSolver.crossSolved, true, 'The generated sequence must preserve the solved cross');
+assert.deepEqual(generatedSolver.failures, [], 'The generated solution must pass pair and cross verification');
 
 console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases indexed across ' + result.slots + ' target slots.');
 
@@ -57,7 +66,7 @@ assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The 
 assert.ok(realCubeSource.includes('function buildPlaybackPreview(model,slot)'), 'Playback must build its full renderer payload in a testable helper');
 assert.ok(realCubeSource.includes('const preview=buildPlaybackPreview(model,slot)'), 'Playback must use the same tested preview builder at runtime');
 assert.ok(realCubeSource.includes('view.setDecor(preview.decor)'), 'Playback must pass the complete tested decoration object to CubeView');
-assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-explicit-sticker-colors-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-cross-preserving-pair-solver-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
 assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
 assert.ok(realCubeSource.includes('function refreshPlaybackSlotHighlight()'), 'The fixed destination highlight should be refreshed after each move');
 assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
@@ -79,15 +88,15 @@ assert.ok(realCubeSource.includes('function findAlternativeMatches(model)'), 'Ot
 assert.ok(realCubeSource.includes('return selected?findMatchInSlot(model,selected):null;'), 'The primary matcher must only accept the selected slot');
 assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Alternative slots should require an explicit user action');
 assert.ok(realCubeSource.includes("case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;"), 'The explicit alternate-slot action should update the selected slot');
-assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'The visible notation must match the slot-specific playback sequence');
-assert.ok(realCubeSource.includes('match.slot!==model.slot'), 'Playback must refuse to run a case for a different selected slot');
+assert.ok(realCubeSource.includes('const displayAlgorithm=resolution.moves'), 'Visible notation must use the verified library or generated solution');
+assert.ok(realCubeSource.includes('if(E.facts(after,slot).inSlotSolved&&(!crossIsSolved(state)||crossIsSolved(after)))'), 'A library algorithm may only be shown after its pair solution is validated');
 
 assert.ok(realCubeSource.includes('function canonicalSlotToPhysical(slot,q)'), 'Suggested slots must map back to the physical orientation');
 assert.ok(realCubeSource.includes("canonicalSlotToPhysical(canonical,test.q)!==physicalSlot"), 'All 16 physical/canonical slot mappings should round-trip in the orientation test');
 assert.ok(realCubeSource.includes('TARGET SLOT MISMATCH'), 'The user should be warned when the selected slot does not match the entered pieces');
-assert.ok(realCubeSource.includes('No algorithm will run for '), 'A slot mismatch must explicitly block playback');
+assert.ok(realCubeSource.includes('No algorithm will run until you correct the selected pieces'), 'A slot mismatch must explicitly block playback');
 assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Changing to another slot must require a separate user tap');
-assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'Displayed moves must match the chosen target slot');
+assert.ok(realCubeSource.includes('const displayAlgorithm=resolution.moves'), 'Displayed moves must come from the validated resolution');
 
 assert.ok(previewBuilderBlock.includes("mode:'full',blank:true"), 'Playback should render unrelated stickers as blank');
 assert.ok(previewBuilderBlock.includes('E.cubieSlots(d.corner).concat(E.cubieSlots(d.edge))'), 'Playback should highlight the fixed destination corner and edge positions');
@@ -119,7 +128,7 @@ assert.ok(!realCubeSource.includes('function signatureColors(markers,pair,swap)'
 assert.ok(realCubeSource.includes('function chooseStickerColor(colorId)'), 'The UI must record the actual selected sticker color');
 assert.ok(realCubeSource.includes('case \'pick-color\': chooseStickerColor(actionButton.dataset.color); break;'), 'The physical color swatches must feed the recognition model');
 assert.ok(realCubeSource.includes('STEP \'+(step+1)+\' / 9'), 'The input flow should guide users through all nine center, position and color inputs');
-assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-explicit-sticker-colors-20261227'), 'The deployed HTML must load the exact-color recognition build');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-cross-preserving-pair-solver-20261227'), 'The deployed HTML must load the exact-color recognition build');
 
 
 assert.equal((realCubeSource.match(/case 'pick-color':/g)||[]).length, 1, 'The swatch click action should be registered exactly once');
@@ -129,3 +138,8 @@ assert.ok(realCubeSource.includes('if(step===9)'), 'The result card should appea
 assert.ok(realCubeSource.includes('Object.keys(model.cornerColors||{})'), 'The cube should display the actual corner sticker colors entered');
 assert.ok(realCubeSource.includes('Object.keys(model.edgeColors||{})'), 'The cube should display the actual edge sticker colors entered');
 assert.ok(realCubeSource.includes('rc-color-error'), 'Incorrect duplicate-color choices should display a visible warning');
+
+assert.ok(realCubeSource.includes('function findPairAndCrossSolution(state,slot,maxDepth=12,nodeLimit=100000)'), 'The fallback should search the selected pair while preserving the cross');
+assert.ok(realCubeSource.includes('function resolvePairSolution(model)'), 'The trainer must validate library algorithms before displaying them');
+assert.ok(realCubeSource.includes('F2L · GENERATED SOLUTION'), 'A generated result must not be mislabeled as a library case');
+assert.ok(realCubeSource.includes('Pair + cross preserved'), 'Generated playback should state that the cross remains solved');
