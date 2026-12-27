@@ -635,11 +635,11 @@
       const cornerIds=new Set(E.cubieSlots(d.corner));
       const edgeIds=new Set(E.cubieSlots(d.edge));
       const centres=new Set(E.FACE_NORMALS.map(n=>E.slotAt(n,n)));
-      const colourMap={};
+      const colorMap={};
       for(let id=0;id<54;id++){
-        if(centres.has(id))colourMap[id]='var(--c'+E.colorOfId(id)+')';
-        else if(cornerIds.has(id)||edgeIds.has(id))colourMap[id]='var(--c'+E.colorOfId(id)+')';
-        else colourMap[id]='#303943';
+        if(centres.has(id))colorMap[id]='var(--c'+E.colorOfId(id)+')';
+        else if(cornerIds.has(id)||edgeIds.has(id))colorMap[id]='var(--c'+E.colorOfId(id)+')';
+        else colorMap[id]='#303943';
       }
       const targetSlots=playbackPieceSlots(state,slot);
       // Keep caseRef unset: CubeView's generic case highlighter normalizes a complete cube,
