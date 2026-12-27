@@ -123,11 +123,12 @@ const CubeView = (() => {
     render() { const d = this.decor, st = this.state;
       for (let i = 0; i < 54; i++) { const id = st[i], col = Engine.colorOfId(id), el = this.stick[i];
         const isC = d.cornerIds.has(id), isE = d.edgeIds.has(id), isCentre = CENTRES.has(id);
-        let show = d.mode === 'full' ? true : (isCentre || (isC && d.corner) || (isE && d.edge));
+        const blank = !!d.blank;
+        let show = blank ? ((isC && d.corner) || (isE && d.edge)) : d.mode === 'full' ? true : (isCentre || (isC && d.corner) || (isE && d.edge));
         let cls = 'on'; cls += (d.mode === 'full' || show) ? ' lit' : ' dim';
         if (isC && d.corner) cls += ' corner'; if (isE && d.edge) cls += ' edge';
         if (d.slot && d.slotSlots.has(i)) cls += ' slot';
-        el.className = cls; el.style.background = show ? `var(--c${col})` : ''; el.dataset.o = (d.orient && this.orient[i]) || '';
+        el.className = cls; el.style.background = show ? ((d.colorMap && d.colorMap[id]) || `var(--c${col})`) : ''; el.dataset.o = (d.orient && this.orient[i]) || '';
         el.textContent = (d.labels && show) ? Engine.COLOR_LETTERS[col] : ''; } }
     highlight(m) { for (const c of Object.values(this.cubies)) c.el.classList.remove('lay');
       if (m) for (const c of layerCubies(this.cubies, m)) c.el.classList.add('lay'); }
