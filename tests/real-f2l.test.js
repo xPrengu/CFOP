@@ -38,7 +38,8 @@ assert.equal(inference.checks, 492, 'All cases should recover from each of the t
 assert.deepEqual(inference.failures, [], 'The matcher must never silently return or play another slot');
 assert.equal(reset.checks, 16, 'Reset should preserve every physical slot in all four center orientations');
 assert.deepEqual(reset.failures, [], 'Reset should preserve slot/calibration while clearing only pair inputs');
-assert.equal(stickerColors.fixtures, 1, 'The standard FR color reference fixture should be tested');
+assert.equal(stickerColors.fixtures, 2, 'Physical FR regression fixtures should be tested');
+console.log('Screenshot 2 recognition:', JSON.stringify(stickerColors.screenshot2));
 assert.equal(stickerColors.screenshot.slot, 'BR', 'The screenshot center calibration should map physical FR to canonical BR');
 assert.equal(stickerColors.screenshot.match, 'f2l-09', 'The exact UBR/UF White-Green-Red / Green-Red screenshot pair must identify F2L 09');
 
