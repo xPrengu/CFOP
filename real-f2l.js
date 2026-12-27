@@ -133,7 +133,7 @@
     const c=signature(cornerPos,model.cornerColors,positionQ,colorQ);
     const e=signature(edgePos,model.edgeColors,positionQ,colorQ);
     const matches=CASE_INDEX.get(c+'|'+e);
-    return matches&&matches.length?{case:matches[0],slot,q}:null;
+    return matches&&matches.length?{case:matches[0],slot,q:colorQ,positionQ}:null;
   }
   function findMatch(model) {
     const selected=SLOT_NAMES[model.slot]?model.slot:null;
