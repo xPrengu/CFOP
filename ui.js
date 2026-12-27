@@ -1425,7 +1425,8 @@ function pOLLPractice(q) {
       '<button type="button" data-pstage="cross"><b>01</b><span>Cross<small>White cross</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll" class="on" aria-current="page"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
-      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
+      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button>'+
+      '<button type="button" data-pstage="cfop"><b>05</b><span>CFOP<small>Full cube solve</small></span></button></div>'+
     '<section class="practice-config panel"><div class="practice-section-heading"><div><div class="kicker">ORIENTATION OF THE LAST LAYER</div><h2>Choose your OLL case pool</h2><p class="muted small">Start with 2-Look OLL, then move on to the full 57-case set. Each case opens the same interactive cube trainer used by F2L.</p></div><span class="practice-total">57 verified</span></div>'+
     '<div class="practice-modes" id="ollPracticeModes">'+modeOptions.map(([k,t,d])=>'<button type="button" class="practice-mode '+(pf.ollType===k?'on':'')+'" data-oll-mode="'+k+'" aria-pressed="'+(pf.ollType===k)+'"><b>'+t+'</b><small>'+d+'</small></button>').join('')+'</div>'+
     '<div class="practice-filters" id="ollGroupFilter" style="display:'+(pf.ollType==='group'?'grid':'none')+'"><label class="practice-control"><b>OLL shape group</b><select id="ollGroupSelect"><option value="edges"'+(pf.ollGroup==='edges'?' selected':'')+'>Edge orientation (3 cases)</option>'+groups.map(g=>'<option value="'+g.id+'"'+(pf.ollGroup===g.id?' selected':'')+'>'+g.label+' ('+g.items.length+')</option>').join('')+'</select></label></div>'+
@@ -1436,7 +1437,8 @@ function pOLLPractice(q) {
   if(ollPracticePreview)mountPageCubePreview(app,{stage:'oll',context:'practice',anchor:'.practice-stage-nav',caseData:ollPracticePreview,state:ollPracticePreview.start,moves:ollPracticePreview.moves,badge:'OLL · '+String(ollPracticePreview.number).padStart(2,'0'),eyebrow:'PRACTICE PREVIEW',title:'See what an OLL challenge looks like',description:'The yellow stickers are not yet facing up. Inspect the pattern, then play the example before choosing your practice pool.',note:'A verified OLL sample · any equivalent valid solution is accepted.'});
   $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
-  $$('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
+  $('[data-pstage="pll"]').forEach(b=>b.onclick=()=>go('/practice?stage=pll'));
+   $('[data-pstage="cfop"]').forEach(b=>b.onclick=()=>go('/practice?stage=cfop'));
   $$('[data-oll-mode]').forEach(b=>b.onclick=()=>{
     pf.ollType=b.dataset.ollMode;
     $$('[data-oll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -1518,7 +1520,8 @@ function pPLLPractice(q) {
       '<button type="button" data-pstage="cross"><b>01</b><span>Cross<small>White cross</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
-      '<button type="button" data-pstage="pll" class="on" aria-current="page"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
+      '<button type="button" data-pstage="pll" class="on" aria-current="page"><b>04</b><span>PLL<small>21 cases</small></span></button>'+
+      '<button type="button" data-pstage="cfop"><b>05</b><span>CFOP<small>Full cube solve</small></span></button></div>'+
     '<section class="practice-config panel"><div class="practice-section-heading"><div><div class="kicker">PERMUTATION OF THE LAST LAYER</div><h2>Choose your PLL case pool</h2><p class="muted small">Start with T/Y and Ua/Ub/H/Z, then expand to all 21 cases. Every case opens the same interactive trainer used by F2L and OLL.</p></div><span class="practice-total">21 verified</span></div>'+
     '<div class="practice-modes" id="pllPracticeModes">'+options.map(([k,t,d])=>'<button type="button" class="practice-mode '+(pf.pllType===k?'on':'')+'" data-pll-mode="'+k+'" aria-pressed="'+(pf.pllType===k)+'"><b>'+t+'</b><small>'+d+'</small></button>').join('')+'</div>'+
     '<div class="practice-filters" id="pllGroupFilter" style="display:'+(pf.pllType==='group'?'grid':'none')+'"><label class="practice-control"><b>Permutation group</b><select id="pllGroupSelect">'+groups.map(g=>'<option value="'+g.id+'"'+(pf.pllGroup===g.id?' selected':'')+'>'+g.label+' ('+g.items.length+')</option>').join('')+'</select></label></div>'+
@@ -1529,7 +1532,8 @@ function pPLLPractice(q) {
   if(pllPracticePreview)mountPageCubePreview(app,{stage:'pll',context:'practice',anchor:'.practice-stage-nav',caseData:pllPracticePreview,state:pllPracticePreview.start,moves:pllPracticePreview.moves,badge:'PLL · '+pllPracticePreview.shortName,eyebrow:'PRACTICE PREVIEW',title:'Inspect a last-layer permutation',description:'The top face is oriented; the side colours still need to move into place. Play a verified example, then choose the cases you want to practise.',note:'A verified PLL sample · final U alignment is accepted.'});
   $$('[data-pstage="cross"]').forEach(b=>b.onclick=()=>go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b=>b.onclick=()=>go('/practice?stage=f2l'));
-  $$('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
+  $('[data-pstage="oll"]').forEach(b=>b.onclick=()=>go('/practice?stage=oll'));
+   $('[data-pstage="cfop"]').forEach(b=>b.onclick=()=>go('/practice?stage=cfop'));
   $$('[data-pll-mode]').forEach(b=>b.onclick=()=>{
     pf.pllType=b.dataset.pllMode;
     $$('[data-pll-mode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -1797,16 +1801,18 @@ function runCrossPractice(q) {
 
 function pPractice(parts, q) {
   if (parts[1] === 'cross') return runCrossPractice(q);
+  if (parts[1] === 'cfop') return runCFOPPractice(q);
   if (parts[1] === 'run') return runPractice(q);
   if (parts[1] === 'oll') return runOLLPractice(q);
   if (parts[1] === 'pll') return runPLLPractice(q);
   const requestedStage = (q.get('stage') || pf.stage || 'f2l').toLowerCase();
-  pf.stage = ['cross', 'f2l', 'oll', 'pll'].includes(requestedStage) ? requestedStage : 'f2l';
+  pf.stage = ['cross', 'f2l', 'oll', 'pll', 'cfop'].includes(requestedStage) ? requestedStage : 'f2l';
   const unlocked = L.unlockedCases();
   const dueCount = L.dueCases().length;
   if (pf.stage === 'cross') return pCrossPractice();
   if (pf.stage === 'oll') return pOLLPractice(q);
   if (pf.stage === 'pll') return pPLLPractice(q);
+  if (pf.stage === 'cfop') return pCFOPPractice();
   app.innerHTML =
     '<div class="practice-heading"><div><div class="kicker">CFOP TRAINING</div><h1 class="page-title">Practice</h1>' +
     '<p class="sub">Choose a CFOP stage, then practise the same case groups and algorithms you study in Learn.</p></div>' +
@@ -1816,6 +1822,7 @@ function pPractice(parts, q) {
       '<button type="button" data-pstage="f2l" class="' + (pf.stage === 'f2l' ? 'on' : '') + '" aria-current="' + (pf.stage === 'f2l' ? 'page' : 'false') + '"><b>02</b><span>F2L<small>' + unlocked.length + ' unlocked cases</small></span></button>' +
       '<button type="button" data-pstage="oll" class="' + (pf.stage === 'oll' ? 'on' : '') + '" aria-current="' + (pf.stage === 'oll' ? 'page' : 'false') + '"><b>03</b><span>OLL<small>57 verified cases</small></span></button>' +
       '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button>' +
+      '<button type="button" data-pstage="cfop" class="' + (pf.stage === 'cfop' ? 'on' : '') + '" aria-current="' + (pf.stage === 'cfop' ? 'page' : 'false') + '"><b>05</b><span>CFOP<small>Full cube solve</small></span></button>' +
     '</div><div id="practiceStageBody"></div>';
   const stageHost = $('#practiceStageBody');
   if (pf.stage !== 'f2l') {
@@ -1829,7 +1836,8 @@ function pPractice(parts, q) {
   $$('[data-pstage="cross"]').forEach(b => b.onclick = () => go('/practice?stage=cross'));
   $$('[data-pstage="f2l"]').forEach(b => b.onclick = () => go('/practice?stage=f2l'));
   $$('[data-pstage="oll"]').forEach(b => b.onclick = () => go('/practice?stage=oll'));
-  $$('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
+  $('[data-pstage="pll"]').forEach(b => b.onclick = () => go('/practice?stage=pll'));
+  $('[data-pstage="cfop"]').forEach(b => b.onclick = () => go('/practice?stage=cfop'));
   const modeOptions = [
     ['random', 'Random', 'A random available F2L case.'],
     ['level', 'By level', 'Focus on one learning level.'],
