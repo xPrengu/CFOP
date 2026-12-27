@@ -228,163 +228,273 @@
     return list.map(p=>'<option value="'+p.name+'"'+(p.name===value?' selected':'')+'>'+p.name+'</option>').join('');
   }
   function modelFor(slot) {
-    return {slot:slot||'FR',cornerPos:'UFR',edgePos:'UF',whiteFace:null,cornerAFace:null,edgeAFace:null};
+    return {slot:slot||'FR',cornerPos:null,edgePos:null,whiteFace:null,cornerAFace:null,edgeAFace:null};
   }
   function progressStep(model) {
-    if(!model.whiteFace)return 0;
-    if(!model.cornerAFace)return 1;
-    if(!model.edgeAFace)return 2;
-    return 3;
+    if(!model.cornerPos)return 0;
+    if(!model.edgePos)return 1;
+    if(!model.whiteFace)return 2;
+    if(!model.cornerAFace)return 3;
+    if(!model.edgeAFace)return 4;
+    return 5;
   }
   function resultHTML(model) {
     const match=findMatch(model),facts=pairFacts(model);
-    if(match){
-      const c=match.case,alternatives=(c.algs||[]).filter(a=>!a.ref&&a.moves&&a.moves.length);
-      return '<div class="rc-result rc-result-good">'+
-        '<div class="rc-result-eyebrow">MATCH FOUND</div>'+
-        '<div class="rc-result-head"><div><div class="rc-case-id">'+esc(c.classId||c.id)+'</div><h2>'+esc(c.name)+'</h2></div><span class="rc-match-count">41 standard cases</span></div>'+
-        '<div class="rc-result-facts"><span>'+(facts.connected?'Pair already connected':'Pair not connected')+'</span><span>White faces '+facts.whiteDirection+'</span><span>'+(facts.bothTop?'Both on top':'One or both below top')+'</span></div>'+
-        '<div class="rc-algorithm-block"><small>REFERENCE SOLUTION</small><div class="rc-alg">'+esc(c.alg.join(' '))+'</div></div>'+
-        (alternatives.length?'<div class="rc-alternatives"><b>Verified alternatives</b>'+alternatives.map(a=>'<div><span>'+esc(a.moves.join(' '))+'</span><small>'+esc(a.name||'Alternative')+'</small></div>').join('')+'</div>':'')+
-        '<div class="rc-safety-note">This is a pair-level match. The reference F2L solution assumes the cross and any other completed slots are preserved. Check the rest of your physical cube before executing it.</div>'+
-        '<a class="btn primary" href="#/learn/case/'+encodeURIComponent(c.id)+'">Study this case</a>'+
+    if(!match){
+      return '<div class="ov rc-result rc-result-warn">'+
+        '<div class="rc-result-eyebrow">NO EXACT MATCH</div>'+
+        '<b>Check the A stickers</b>'+
+        '<span>The corner and edge A stickers may not be the same real color. Undo or restart and check them again.</span>'+
       '</div>';
     }
-    const relationship=facts.connected
-      ?'The two pieces touch with matching pair colors.'
-      :facts.adjacent?'The pieces touch, but their matching colors are not aligned.':'The pieces are not adjacent.';
-    return '<div class="rc-result rc-result-warn">'+
-      '<div class="rc-result-eyebrow">PAIR ANALYSIS</div><h2>No exact match found</h2>'+
-      '<p>'+esc(relationship)+'</p>'+
-      '<div class="rc-result-facts"><span>Corner '+esc(model.cornerPos)+'</span><span>Edge '+esc(model.edgePos)+'</span><span>White faces '+facts.whiteDirection+'</span></div>'+
-      '<p class="rc-muted">Check that A marks the same real color on both pieces. You can reset the three taps and try again.</p>'+
+    const c=match.case;
+    return '<div class="ov rc-result rc-result-good">'+
+      '<div class="rc-result-eyebrow">MATCH FOUND · '+esc(c.classId||c.id)+'</div>'+
+      '<b class="rc-result-name">'+esc(c.name)+'</b>'+
+      '<div class="rc-algorithm-block"><small>REFERENCE SOLUTION</small><div class="rc-alg">'+esc(c.alg.join(' '))+'</div></div>'+
+      '<div class="rc-result-facts"><span>'+(facts.connected?'Already connected':'Not connected')+'</span><span>White faces '+facts.whiteDirection+'</span></div>'+
+      '<a class="btn primary" href="#/learn/case/'+encodeURIComponent(c.id)+'">Study case</a>'+
+      '<small class="rc-result-note">Pair-level reference. Check your cross and other solved slots before using the algorithm.</small>'+
     '</div>';
   }
 
   function render(host) {
-    let model=modelFor('FR'),view=null,alive=true;
-    host.innerHTML=
-      '<div class="rc-fs-page">'+
-        '<div id="fsTop" class="rc-fs-top">'+
-          '<button class="rc-exit" id="rcExit" type="button" aria-label="Exit Real Cube Mode">← <span>Exit</span></button>'+
-          '<div class="rc-fs-heading"><div class="kicker">F2L · PHYSICAL CUBE</div><h1>Real Cube</h1></div>'+
-          '<div class="rc-fs-status">PAIR RECOGNITION</div>'+
-        '</div>'+
-        '<div class="trainer rc-fs-trainer">'+
-          '<section class="rc-fs-cube-panel">'+
-            '<div class="rc-cube-heading"><div><div class="kicker">BLANK FOCUS CUBE</div><h2>Recreate your pair</h2></div><span>Drag to rotate</span></div>'+
-            '<div id="realCubeHost" class="rc-fs-cube-host"><div class="scene"><div class="cube"></div></div></div>'+
-            '<div class="rc-color-legend"><span><i class="rc-swatch rc-white"></i><b>White</b><small>corner sticker</small></span><span><i class="rc-swatch rc-a"></i><b>A</b><small>matching side color</small></span><span><i class="rc-swatch rc-b"></i><b>B</b><small>other side color</small></span></div>'+
-          '</section>'+
-          '<aside class="rc-fs-controls">'+
-            '<div class="rc-controls-heading"><div class="kicker">PAIR SETUP</div><h2>Where are your pieces?</h2><p>Only the two target pieces are shown. The rest of the cube stays blank.</p></div>'+
-            '<label class="rc-field"><span>Target F2L slot</span><select id="rcTargetSlot">'+Object.keys(SLOT_NAMES).map(k=>'<option value="'+k+'"'+(model.slot===k?' selected':'')+'>'+SLOT_NAMES[k]+'</option>').join('')+'</select></label>'+
-            '<div class="rc-position-grid">'+
-              '<label class="rc-field"><span>Corner position</span><select id="rcCornerPos">'+positionOptions(CORNERS,model.cornerPos)+'</select></label>'+
-              '<label class="rc-field"><span>Edge position</span><select id="rcEdgePos">'+positionOptions(EDGES,model.edgePos)+'</select></label>'+
-            '</div>'+
-            '<section class="rc-tap-guide">'+
-              '<div class="rc-guide-head"><div><div class="kicker">3 QUICK TAPS</div><h3 id="rcStepTitle">Tap the white sticker</h3></div><span id="rcStepCount">1 / 3</span></div>'+
-              '<p id="rcStepCopy">On the corner piece, tap the face where the white sticker is on your real cube.</p>'+
-              '<div class="rc-step-list" id="rcStepList">'+
-                '<span class="on"><i>1</i><b>White</b></span><span><i>2</i><b>Corner A</b></span><span><i>3</i><b>Edge A</b></span>'+
-              '</div>'+
-              '<p class="rc-guide-note">A and B are temporary labels. When asked for A on the edge, tap the sticker that has the same real color as the corner sticker you marked A.</p>'+
-            '</section>'+
-            '<div class="rc-control-actions"><button type="button" class="btn" id="rcReset">Reset taps</button></div>'+
-            '<section class="rc-results" id="rcResults"><div class="rc-results-empty"><div class="kicker">RECOGNITION</div><h3>Your F2L case will appear here</h3><p>Choose the target slot and piece positions, then make the three taps on the cube.</p></div></section>'+
-          '</aside>'+
-        '</div>'+
-      '</div>';
-    const cubeHost=host.querySelector('#realCubeHost'),scene=cubeHost.querySelector('.scene'),cube=cubeHost.querySelector('.cube');
-    const slotEl=host.querySelector('#rcTargetSlot'),cornerEl=host.querySelector('#rcCornerPos'),edgeEl=host.querySelector('#rcEdgePos');
-    view=new CubeView(cube,{yaw:-38,drag:scene});
-    view.setOrient('right');
+    if(!document.getElementById('realCubeTapStyles')) {
+      const link=document.createElement('link');
+      link.id='realCubeTapStyles';
+      link.rel='stylesheet';
+      link.href='./real-cube.css?v=real-cube-tap-workspace-20261227';
+      document.head.appendChild(link);
+    }
+    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null;
+    const slotKeys=Object.keys(SLOT_NAMES);
+    const stepCopy=[
+      ['Tap a corner piece','Select any visible sticker on the corner.'],
+      ['Tap an edge piece','Select any visible sticker on the edge.'],
+      ['Tap its white sticker','Rotate the cube to expose the white face, then tap it.'],
+      ['Mark color A on the corner','Tap either non-white sticker on the selected corner.'],
+      ['Find A on the edge','Tap the edge sticker with the same real color.'],
+      ['Pair identified','The matching F2L case is ready.']
+    ];
 
-    function resetTaps(){
-      model.whiteFace=null;model.cornerAFace=null;model.edgeAFace=null;
-      update();
+    host.innerHTML=
+      '<div id="fsTop" class="cross-fs-top rc-fs-top"></div>'+
+      '<div class="trainer rc-trainer">'+
+        '<div class="cubepanel rc-cubepanel">'+
+          '<div class="cwrap">'+
+            '<div id="cubeHost"><div class="scene rc-cube-scene"><div class="cube"></div></div></div>'+
+            '<div class="lg rc-cube-legend"><span><i class="a"></i>SELECT PIECES</span><span><i class="b"></i>MARK WHITE / A / B</span></div>'+
+          '</div>'+
+        '</div>'+
+        '<div id="side"></div><div id="fsTools" class="rc-tools"></div>'+
+        '<div id="fsOv" class="rc-overlays"></div><div id="fsMenu" hidden></div>'+
+      '</div>';
+
+    const scene=host.querySelector('.rc-cube-scene');
+    const cube=host.querySelector('#cubeHost .cube');
+    const tools=host.querySelector('#fsTools');
+    const overlay=host.querySelector('#fsOv');
+    const top=host.querySelector('#fsTop');
+    view=new CubeView(cube,{yaw:-38,drag:scene});
+    view.setYaw(-38,-28);
+    view.turnOn=false;
+    view.locked=false;
+    view.frontMode=false;
+    view.refFace='F';
+
+    top.innerHTML=
+      '<div class="cross-fs-head rc-real-head">'+
+        '<button class="fsback" id="rcExit" type="button" aria-label="Exit Real Cube">‹</button>'+
+        '<div class="cross-fs-title"><b>REAL CUBE · F2L</b><small>Tap the pair on the virtual cube</small></div>'+
+        '<div class="cross-fs-metrics"><div><b id="rcProgress">0/5</b><small>INPUTS</small></div></div>'+
+      '</div>';
+    top.querySelector('#rcExit').addEventListener('click',()=>{location.hash='#/home';});
+
+    function selectedPosition(name,list){
+      const p=position(list,name);
+      return p?p.pos:null;
     }
-    function currentStageText(){
-      const step=progressStep(model);
-      const text=[
-        ['Tap the white sticker','On the corner piece, tap the face where the white sticker is on your real cube.'],
-        ['Choose color A on the corner','Tap either non-white sticker on the corner. That real color becomes A.'],
-        ['Find the same color on the edge','On the edge piece, tap the sticker with the same real color you just marked A.'],
-        ['Pair entered','The trainer has matched your pair against the verified F2L case set.']
-      ][step];
-      const title=host.querySelector('#rcStepTitle'),copy=host.querySelector('#rcStepCopy'),count=host.querySelector('#rcStepCount'),list=host.querySelector('#rcStepList');
-      if(title)title.textContent=text[0];
-      if(copy)copy.textContent=text[1];
-      if(count)count.textContent=step===3?'Complete':'Step '+(step+1)+' / 3';
-      if(list)list.innerHTML=['White','Corner A','Edge A'].map((name,i)=>{
-        const done=i<step,active=i===step;
-        return '<span class="'+(done?'done ':active?'on':'')+'"><i>'+(done?'✓':i+1)+'</i><b>'+name+'</b></span>';
-      }).join('');
+    function currentColorMap(){
+      const out={};
+      for(let id=0;id<54;id++)out[id]='#303943';
+      const cp=selectedPosition(model.cornerPos,CORNERS);
+      const ep=selectedPosition(model.edgePos,EDGES);
+      if(cp)E.cubieSlots(cp).forEach(id=>out[id]='#46515c');
+      if(ep)E.cubieSlots(ep).forEach(id=>out[id]='#46515c');
+      if(cp&&model.whiteFace)out[E.slotAt(cp,FACE_VECS[model.whiteFace])]=COLORS.white;
+      if(cp&&model.cornerAFace){
+        out[E.slotAt(cp,FACE_VECS[model.cornerAFace])] = 'var(--rc-a)';
+        const b=faceList(cp).find(face=>face!==model.whiteFace&&face!==model.cornerAFace);
+        if(b)out[E.slotAt(cp,FACE_VECS[b])] = 'var(--rc-b)';
+      }
+      if(ep&&model.edgeAFace){
+        out[E.slotAt(ep,FACE_VECS[model.edgeAFace])] = 'var(--rc-a)';
+        const b=faceList(ep).find(face=>face!==model.edgeAFace);
+        if(b)out[E.slotAt(ep,FACE_VECS[b])] = 'var(--rc-b)';
+      }
+      return out;
     }
-    function customColorMap(){return markerColorMap(model.slot);}
+    function markerLabel(name,face){
+      if(name===model.cornerPos){
+        if(face===model.whiteFace)return 'W';
+        if(face===model.cornerAFace)return 'A';
+        if(model.cornerAFace&&face!==model.whiteFace)return 'B';
+      }
+      if(name===model.edgePos&&model.edgeAFace){
+        if(face===model.edgeAFace)return 'A';
+        return 'B';
+      }
+      return '';
+    }
     function decorateCube(){
-      const d=E.SLOT_DEFS[model.slot],cornerIds=new Set(E.cubieSlots(d.corner)),edgeIds=new Set(E.cubieSlots(d.edge));
-      view.setDecor({mode:'focus',blank:true,corner:true,edge:true,slot:false,labels:false,cornerIds,edgeIds,slotSlots:new Set(),colorMap:customColorMap()});
-      view.stick.forEach((el,i)=>{
-        const id=view.state[i],pair=cornerIds.has(id)||edgeIds.has(id);
-        el.classList.toggle('rc-tap-target',pair);
-        el.title=pair?'Tap to mark the sticker':'';
-        el.setAttribute('aria-label',pair?'Selectable pair sticker':'Blank cube sticker');
+      const cp=selectedPosition(model.cornerPos,CORNERS),ep=selectedPosition(model.edgePos,EDGES);
+      const cornerIds=new Set(cp?E.cubieSlots(cp):[]);
+      const edgeIds=new Set(ep?E.cubieSlots(ep):[]);
+      view.setDecor({
+        mode:'full',corner:true,edge:true,slot:false,labels:false,
+        cornerIds,edgeIds,slotSlots:new Set(),colorMap:currentColorMap()
+      });
+      view.stick.forEach((el,index)=>{
+        const pos=E.SLOTS[index].pos;
+        const name=E.pieceName(pos);
+        const face=faceOfNormal(E.SLOTS[index].normal);
+        el.classList.add('rc-hit');
+        el.classList.toggle('rc-hit-corner',name===model.cornerPos);
+        el.classList.toggle('rc-hit-edge',name===model.edgePos);
+        const label=markerLabel(name,face);
+        el.classList.toggle('rc-mark-w',label==='W');
+        el.classList.toggle('rc-mark-a',label==='A');
+        el.classList.toggle('rc-mark-b',label==='B');
+        el.textContent=label;
+        el.setAttribute('role','button');
+        el.setAttribute('aria-label',name+' '+face+(label?' marked '+label:' sticker'));
+        el.title=name+' · '+face;
       });
     }
-    function updateCube(){
-      view.setState(previewState(model));
-      decorateCube();
-    }
-    function updateResult(){
-      const results=host.querySelector('#rcResults');
-      if(progressStep(model)!==3){
-        results.innerHTML='<div class="rc-results-empty"><div class="kicker">RECOGNITION</div><h3>Your F2L case will appear here</h3><p>Complete the three sticker taps to identify the matching case.</p></div>';
+    function renderPrompt(){
+      const step=progressStep(model);
+      if(step===5){
+        overlay.innerHTML=resultHTML(model);
         return;
       }
-      results.innerHTML=resultHTML(model);
+      const copy=stepCopy[step];
+      const heading=notice||copy[0];
+      const subtitle=notice?'Tap the highlighted piece or sticker for this step.':copy[1];
+      overlay.innerHTML=
+        '<div class="ov rc-prompt">'+
+          '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 5</b><span class="rc-progress-dots">'+
+            [0,1,2,3,4].map(i=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
+          '</span></div>'+
+          '<strong>'+esc(heading)+'</strong>'+
+          '<small>'+esc(subtitle)+'</small>'+
+        '</div>';
+    }
+    function renderTools(){
+      tools.innerHTML=
+        slotKeys.map(key=>'<button type="button" class="tb rc-slot-tool '+(model.slot===key?'on':'')+'" data-slot="'+key+'" aria-pressed="'+(model.slot===key)+'" title="'+SLOT_NAMES[key]+'"><b>'+key+'</b><span>Slot</span></button>').join('')+
+        '<span class="rc-tool-divider"></span>'+
+        '<button type="button" class="tb rc-action-tool" data-action="undo" '+(history.length?'':'disabled')+' aria-label="Undo last tap" title="Undo last tap"><b>↶</b><span>Undo</span></button>'+
+        '<button type="button" class="tb rc-action-tool" data-action="reset" '+(progressStep(model)?'':'disabled')+' aria-label="Reset pair" title="Reset pair"><b>↻</b><span>Reset</span></button>';
+      tools.querySelectorAll('[data-slot]').forEach(button=>{
+        button.addEventListener('click',()=>{
+          model=modelFor(button.dataset.slot);
+          history=[];
+          notice='';
+          update();
+        });
+      });
+      const undo=tools.querySelector('[data-action="undo"]');
+      const reset=tools.querySelector('[data-action="reset"]');
+      undo.addEventListener('click',()=>{
+        if(!history.length)return;
+        model=history.pop();
+        notice='';
+        update();
+      });
+      reset.addEventListener('click',resetPair);
     }
     function update(){
       if(!alive)return;
-      updateCube();
-      currentStageText();
-      updateResult();
+      decorateCube();
+      const step=progressStep(model);
+      const progress=top.querySelector('#rcProgress');
+      if(progress)progress.textContent=step+'/5';
+      renderTools();
+      renderPrompt();
+      const resetResult=overlay.querySelector('[data-action="reset"]');
+      if(resetResult)resetResult.addEventListener('click',resetPair);
     }
-    function onStickerClick(index,event){
-      if(!alive)return;
-      const id=view.state[index],face=faceOfNormal(E.SLOTS[index].normal);
-      const d=E.SLOT_DEFS[model.slot],cornerIds=E.cubieSlots(d.corner),edgeIds=E.cubieSlots(d.edge);
-      if(cornerIds.includes(id)){
-        if(!model.whiteFace){model.whiteFace=face;update();}
-        else if(!model.cornerAFace&&face!==model.whiteFace){model.cornerAFace=face;update();}
-      }else if(edgeIds.includes(id)&&model.whiteFace&&model.cornerAFace&&!model.edgeAFace){
-        model.edgeAFace=face;update();
-      }
-      if(event){event.preventDefault();event.stopPropagation();}
-    }
-    view.stick.forEach((el,index)=>{
-      el.addEventListener('pointerdown',event=>{
-        const id=view.state[index],d=E.SLOT_DEFS[model.slot];
-        if(E.cubieSlots(d.corner).includes(id)||E.cubieSlots(d.edge).includes(id))event.stopPropagation();
-      });
-      el.addEventListener('click',event=>onStickerClick(index,event));
-    });
-
-    slotEl.addEventListener('change',event=>{
-      model=modelFor(event.target.value);
-      cornerEl.value=model.cornerPos;edgeEl.value=model.edgePos;
+    function commit(patch){
+      history.push({...model});
+      model={...model,...patch};
+      notice='';
       update();
+    }
+    function resetPair(){
+      model=modelFor(model.slot);
+      history=[];
+      notice='';
+      update();
+    }
+    function reject(message){
+      notice=message;
+      renderPrompt();
+    }
+    function onStickerTap(index,event){
+      if(!alive||dragged||progressStep(model)===5)return;
+      const pos=E.SLOTS[index].pos;
+      const name=E.pieceName(pos);
+      const face=faceOfNormal(E.SLOTS[index].normal);
+      const dimensions=pos.filter(value=>value!==0).length;
+      const step=progressStep(model);
+      if(step===0){
+        if(dimensions!==3)return reject('Choose a corner, not an edge.');
+        return commit({cornerPos:name});
+      }
+      if(step===1){
+        if(dimensions!==2)return reject('Choose an edge, not a corner.');
+        if(name===model.cornerPos)return reject('Choose a different piece for the edge.');
+        return commit({edgePos:name});
+      }
+      if(step===2){
+        if(name!==model.cornerPos)return reject('Tap a sticker on your selected corner.');
+        return commit({whiteFace:face});
+      }
+      if(step===3){
+        if(name!==model.cornerPos)return reject('Tap one of the other stickers on the selected corner.');
+        if(face===model.whiteFace)return reject('White is already marked. Choose one of the two side stickers.');
+        return commit({cornerAFace:face});
+      }
+      if(step===4){
+        if(name!==model.edgePos)return reject('Tap a sticker on your selected edge.');
+        return commit({edgeAFace:face});
+      }
+    }
+
+    scene.addEventListener('pointerdown',event=>{
+      dragStart={x:event.clientX,y:event.clientY};
+      dragged=false;
+      const face=event.target.closest&&event.target.closest('.f');
+      const normal=face&&E.FACE_NORMALS[E.FACE_LETTERS.indexOf(face._L)];
+      pressedIndex=face&&normal?E.slotAt(face._pos,normal):null;
+    },true);
+    scene.addEventListener('click',event=>{
+      const index=pressedIndex;
+      pressedIndex=null;
+      if(index!==null&&!dragged)onStickerTap(index,event);
     });
-    cornerEl.addEventListener('change',event=>{model.cornerPos=event.target.value;resetTaps();});
-    edgeEl.addEventListener('change',event=>{model.edgePos=event.target.value;resetTaps();});
-    host.querySelector('#rcReset').addEventListener('click',resetTaps);
-    host.querySelector('#rcExit').addEventListener('click',()=>{location.hash='#/home';});
+    scene.addEventListener('pointermove',event=>{
+      if(!dragStart)return;
+      if(Math.hypot(event.clientX-dragStart.x,event.clientY-dragStart.y)>9)dragged=true;
+    },true);
+    scene.addEventListener('pointerup',()=>{dragStart=null;},true);
+    scene.addEventListener('pointercancel',()=>{dragStart=null;pressedIndex=null;dragged=true;},true);
 
     update();
     return ()=>{
       alive=false;
       if(view&&view.root)view.root.innerHTML='';
+      scene.replaceChildren();
     };
   }
 
