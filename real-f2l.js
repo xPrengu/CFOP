@@ -45,6 +45,7 @@
     return Object.keys(E.SLOT_DEFS).find(key=>vecKey(E.SLOT_DEFS[key].corner)===vecKey(target));
   }
   function expectedRightFace(q) { return faceOfNormal(rotateY(FACE_VECS.R,q)); }
+  function positionRotationForPhysicalSlot(physicalSlot) { return ((SLOT_ROTATIONS[physicalSlot]||0)+2)%4; }
   function canonicalSlotToPhysical(slot,q) {
     return PHYSICAL_SLOTS.find(physical=>physicalSlotToCanonical(physical,q||0)===slot)||slot;
   }
@@ -127,7 +128,7 @@
     if(!SLOT_NAMES[slot]||!hasExactStickerColors(model,slot))return null;
     const colorQ=SLOT_ROTATIONS[slot]||0;
     const orientationQ=Number.isInteger(model.orientationQ)?model.orientationQ:0;
-    const positionQ=(colorQ-orientationQ+4)%4;
+    const positionQ=positionRotationForPhysicalSlot(model.physicalSlot||slot);
     const cornerPos=position(CORNERS,model.cornerPos).pos;
     const edgePos=position(EDGES,model.edgePos).pos;
     const c=signature(cornerPos,model.cornerColors,positionQ,colorQ);
@@ -259,28 +260,36 @@
     };
   }
 
-  function sampleModelForCase(c,slot) {
-    const q=SLOT_ROTATIONS[slot]||0,inverse=(4-q)%4;
+  function sampleModelForPhysicalSlot(c,physicalSlot,orientationQ=0) {
+    const slot=physicalSlotToCanonical(physicalSlot,orientationQ);
+    const colorQ=SLOT_ROTATIONS[slot]||0;
+    const positionQ=positionRotationForPhysicalSlot(physicalSlot);
+    const inversePosition=(4-positionQ)%4,inverseColor=(4-colorQ)%4;
     const d=E.SLOT_DEFS.FR;
     const corner=E.locate(c.start,d.corner),edge=E.locate(c.start,d.edge);
     function transform(piece) {
       const colors={};
       piece.stickers.forEach(sticker=>{
         const face=faceOfNormal(sticker.normal);
-        const rotatedFace=faceOfNormal(rotateY(FACE_VECS[face],inverse));
-        colors[rotatedFace]=rotateColor(sticker.color,inverse);
+        const inputFace=faceOfNormal(rotateY(FACE_VECS[face],inversePosition));
+        colors[inputFace]=rotateColor(sticker.color,inverseColor);
       });
-      return {pos:rotateY(piece.pos,inverse),colors};
+      return {pos:rotateY(piece.pos,inversePosition),colors};
     }
     const cp=transform(corner),ep=transform(edge);
     return {
-      slot,
+      physicalSlot,slot,orientationQ,
+      frontCenterFace:['F','R','B','L'][orientationQ],
+      rightCenterFace:expectedRightFace(orientationQ),
       cornerPos:E.pieceName(cp.pos),
       edgePos:E.pieceName(ep.pos),
       whiteFace:Object.keys(cp.colors).find(face=>cp.colors[face]===3),
       cornerColors:cp.colors,
       edgeColors:ep.colors
     };
+  }
+  function sampleModelForCase(c,slot) {
+    return sampleModelForPhysicalSlot(c,slot,0);
   }
   function rotateSampleForCenterOrientation(sample,orientationQ){
     const rotateMap=map=>{
@@ -354,9 +363,8 @@
           failures.push(test.front+'/'+physicalSlot+': center color pair normalization mismatch');
         }
         CORE_CASES.forEach(c=>{
-          const sample=rotateSampleForCenterOrientation(sampleModelForCase(c,canonical),test.q);
-          sample.physicalSlot=physicalSlot;
-          sample.slot=canonical;
+          const sample=sampleModelForPhysicalSlot(c,physicalSlot,test.q);
+          if(sample.slot!==canonical)failures.push(test.front+'/'+physicalSlot+': sample canonical slot mapping mismatch');
           sample.frontCenterFace=test.front;
           sample.rightCenterFace=test.right;
           const match=findMatch(sample);
