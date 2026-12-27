@@ -731,8 +731,9 @@
         ? '<a class="rc-lesson-link" href="#/learn/case/'+encodeURIComponent(resolution.relatedCase.id)+'">Related library example (different orientation): '+esc(resolution.relatedCase.name)+'</a>'
         : '';
       return '<div class="ov rc-result rc-result-good">'+
-        '<div class="rc-case-heading"><span>F2L · GENERATED SOLUTION</span><b>Pair + cross preserved · '+displayAlgorithm.length+' moves</b></div>'+
+        '<div class="rc-case-heading"><span>F2L · GENERATED SOLUTION</span><b>Cross-safe if cross is solved · '+displayAlgorithm.length+' moves</b></div>'+
         '<div class="rc-result-alg" aria-label="Generated algorithm">'+displayAlgorithm.map(m=>'<span>'+esc(m)+'</span>').join('')+'</div>'+
+        '<small class="muted">Assumes your cross is already solved.</small>'+
         '<div class="rc-result-actions"><button class="btn primary rc-play-start" type="button" data-action="start-playback">Start guided algorithm</button>'+related+'</div>'+
       '</div>';
     }
@@ -752,7 +753,7 @@
       const link=document.createElement('link');
       link.id='realCubeTapStyles';
       link.rel='stylesheet';
-      link.href='./real-cube.css?v=real-cube-cross-preserving-pair-solver-20261227';
+      link.href='./real-cube.css?v=real-cube-cross-preserving-pair-solver-cross-assumption-20261227';
       document.head.appendChild(link);
     }
     let model=modelFor('FR'),view=null,alive=true,history=[],notice='',pendingColorTarget=null,dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
@@ -1061,12 +1062,12 @@
       const error=playback.error?'<div class="rc-playback-error">'+esc(playback.error)+'</div>':'';
       const next=complete
         ?'<div class="rc-playback-finish '+(solved?'good':'warn')+'">'+
-          (solved?'Virtual pair solved. Copy the same turns on your physical cube.':'The move sequence ended, but the pair did not validate. Restart the demo.')+
+          (solved?'Virtual pair solved; the cross stayed solved in the model. Copy these turns only if your physical cross is already solved.':'The move sequence ended, but the pair did not validate. Restart the demo.')+
           '</div>'
         :'<div class="rc-playback-current"><small>MOVE '+(index+1)+' / '+total+'</small><b>'+esc(move)+'</b></div>';
       overlay.innerHTML=
         '<div class="ov rc-result rc-playback">'+
-          '<div class="rc-playback-title"><div><span>'+esc(playback.source==='library'?(playback.match.case.classId||playback.match.case.id):'GENERATED · '+playback.slot)+'</span><b>'+esc(playback.source==='library'?playback.match.case.name:'Pair + cross preserved')+'</b></div><small>'+index+'/'+total+'</small></div>'+
+          '<div class="rc-playback-title"><div><span>'+esc(playback.source==='library'?(playback.match.case.classId||playback.match.case.id):'GENERATED · '+playback.slot)+'</span><b>'+esc(playback.source==='library'?playback.match.case.name:'Cross-safe if cross is solved')+'</b></div><small>'+index+'/'+total+'</small></div>'+
           '<div class="rc-playback-alg">'+playback.moves.map((m,i)=>'<span class="'+(i<index?'done':i===index?'current':'')+'">'+esc(m)+'</span>').join('')+'</div>'+
           '<div class="rc-playback-progress"><i style="width:'+progress+'%"></i></div>'+
           next+error+
