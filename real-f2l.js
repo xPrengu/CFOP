@@ -146,6 +146,20 @@
       .map(slot=>findMatchInSlot(model,slot))
       .filter(Boolean);
   }
+  function findRelatedLibraryCase(model,slot) {
+    const colorQ=SLOT_ROTATIONS[slot]||0;
+    const expectedPositionQ=(colorQ-(model.orientationQ||0)+4)%4;
+    const cornerPos=position(CORNERS,model.cornerPos).pos;
+    const edgePos=position(EDGES,model.edgePos).pos;
+    for(let offset=1;offset<4;offset++){
+      const positionQ=(expectedPositionQ+offset)%4;
+      const cornerSignature=signature(cornerPos,model.cornerColors,positionQ,colorQ);
+      const edgeSignature=signature(edgePos,model.edgeColors,positionQ,colorQ);
+      const matches=CASE_INDEX.get(cornerSignature+'|'+edgeSignature);
+      if(matches&&matches.length)return {case:matches[0],positionQ};
+    }
+    return null;
+  }
   function algorithmForSlot(algorithm,slot) {
     const q=(4-(SLOT_ROTATIONS[slot]||0))%4;
     const axes={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
@@ -351,7 +365,8 @@
     if(!generatedMoves)return null;
     const generatedAfter=E.applySeq(state,generatedMoves);
     if(!E.facts(generatedAfter,slot).inSlotSolved||!crossIsSolved(generatedAfter))return null;
-    return {source:'generated',match:null,relatedCase:libraryMatch&&libraryMatch.case||null,slot,moves:generatedMoves};
+    const related=libraryMatch?null:findRelatedLibraryCase(model,slot);
+    return {source:'generated',match:null,relatedCase:libraryMatch&&libraryMatch.case||related&&related.case||null,relatedOrientation:related&&related.positionQ,slot,moves:generatedMoves};
   }
 
   function sampleModelForCase(c,slot) {
@@ -713,7 +728,7 @@
     const displayAlgorithm=resolution.moves;
     if(resolution.source==='generated'){
       const related=resolution.relatedCase
-        ? '<a class="rc-lesson-link" href="#/learn/case/'+encodeURIComponent(resolution.relatedCase.id)+'">Related library case: '+esc(resolution.relatedCase.name)+'</a>'
+        ? '<a class="rc-lesson-link" href="#/learn/case/'+encodeURIComponent(resolution.relatedCase.id)+'">Related library example (different orientation): '+esc(resolution.relatedCase.name)+'</a>'
         : '';
       return '<div class="ov rc-result rc-result-good">'+
         '<div class="rc-case-heading"><span>F2L · GENERATED SOLUTION</span><b>Pair + cross preserved · '+displayAlgorithm.length+' moves</b></div>'+
@@ -1063,7 +1078,7 @@
           '<div class="rc-playback-footer">'+
             '<button type="button" data-action="reset-playback" '+(playbackBusy?'disabled':'')+'>Restart</button>'+
             '<button type="button" data-action="close-playback" '+(playbackBusy?'disabled':'')+'>Back to pair</button>'+
-            (playback.match?'<a href="#/learn/case/'+encodeURIComponent(playback.match.case.id)+'">Lesson</a>':playback.relatedCase?'<a href="#/learn/case/'+encodeURIComponent(playback.relatedCase.id)+'">Related case: '+esc(playback.relatedCase.name)+'</a>':'')+
+            (playback.match?'<a href="#/learn/case/'+encodeURIComponent(playback.match.case.id)+'">Lesson</a>':playback.relatedCase?'<a href="#/learn/case/'+encodeURIComponent(playback.relatedCase.id)+'">Related example (different orientation): '+esc(playback.relatedCase.name)+'</a>':'')+
           '</div>'+
         '</div>';
     }
