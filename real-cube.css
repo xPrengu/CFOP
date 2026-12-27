@@ -169,3 +169,25 @@
   .rc-slot-warning{font-size:9px}
   .rc-slot-suggestion{min-height:32px;font-size:9px}
 }
+
+/* Real physical sticker color picker for Real Cube. */
+.rc-color-picker{gap:7px}
+.rc-color-picker>strong{font-size:13px;line-height:1.15}
+.rc-color-picker>small{font-size:9px;line-height:1.3;color:var(--muted)}
+.rc-real-color-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.rc-real-color-option{
+  min-height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border:1px solid rgba(148,163,184,.22);border-radius:8px;background:rgba(18,27,35,.9);
+  color:#eaf2f8;font-size:9px;font-weight:800;cursor:pointer
+}
+.rc-real-color-option i{width:17px;height:17px;border-radius:5px;border:1px solid rgba(255,255,255,.26);box-shadow:0 1px 5px rgba(0,0,0,.32)}
+.rc-real-color-option:active{transform:scale(.97);border-color:var(--accent)}
+.rc-mark-a,.rc-mark-b{color:#081219!important}
+@media(max-width:600px){
+  .rc-color-picker{padding:7px 8px;gap:5px}
+  .rc-real-color-grid{gap:4px}
+  .rc-real-color-option{min-height:34px;font-size:8px;border-radius:7px}
+  .rc-real-color-option i{width:15px;height:15px}
+}
+
+.rc-color-error{color:#fecaca!important;padding:5px 7px;border-radius:6px;background:rgba(127,29,29,.34);font-size:9px}
