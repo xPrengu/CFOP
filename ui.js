@@ -698,17 +698,125 @@ function pLevels() { const s = L.summary(), cur = L.currentLevel();
 
 
 // ---------- learn ----------
-const LF = { q: '', diff: '', mastery: '', slot: '', level: '', sort: 'default' };
+
+const LF = { q: '', diff: '', mastery: '', slot: '', level: '', sort: 'default', groupBy:'white', white:'' };
 const SLOT_NAMES = { FR: 'Front-right', FL: 'Front-left', BR: 'Back-right', BL: 'Back-left' };
-function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1;
+const F2L_WHITE_ORDER=['U','F','R','L','B','D'];
+const F2L_WHITE_META={
+  U:{label:'White Up',short:'Up',description:'The corner’s white sticker faces upward.'},
+  F:{label:'White Front',short:'Front',description:'The corner’s white sticker faces you.'},
+  R:{label:'White Right',short:'Right',description:'The corner’s white sticker faces your right.'},
+  L:{label:'White Left',short:'Left',description:'The corner’s white sticker faces your left.'},
+  B:{label:'White Back',short:'Back',description:'The corner’s white sticker faces away from you.'},
+  D:{label:'White Down',short:'Down',description:'The corner’s white sticker faces downward.'}
+};
+const F2L_ORIENTATION_CACHE=new Map();
+const F2L_CANONICAL_ALG_CACHE=new Map();
+function f2lSlotRotation(slot){
+  return ({FR:[],FL:["y'"],BR:['y'],BL:['y2']})[slot]||[];
+}
+function f2lFaceMap(slot){
+  const rotated=E.applySeq(E.solved(),f2lSlotRotation(slot)),map={};
+  E.FACE_LETTERS.split('').forEach((face,index)=>{
+    const normal=E.FACE_NORMALS[index],centre=E.slotAt(normal,normal);
+    const currentSlot=rotated.findIndex(id=>id===centre);
+    const faceIndex=E.FACE_NORMALS.findIndex(v=>E.same(v,E.SLOTS[currentSlot].normal));
+    map[face]=E.FACE_LETTERS[faceIndex];
+  });
+  return map;
+}
+const F2L_FACE_MAPS={FR:f2lFaceMap('FR'),FL:f2lFaceMap('FL'),BR:f2lFaceMap('BR'),BL:f2lFaceMap('BL')};
+function f2lCanonicalAlgorithm(c){
+  if(F2L_CANONICAL_ALG_CACHE.has(c.id))return F2L_CANONICAL_ALG_CACHE.get(c.id);
+  const map=F2L_FACE_MAPS[c.slot]||F2L_FACE_MAPS.FR;
+  const moves=(c.alg||[]).map(move=>E.isRotation(move)?move:map[move[0]]+move.slice(1));
+  F2L_CANONICAL_ALG_CACHE.set(c.id,moves);
+  return moves;
+}
+function f2lCaseOrientation(c){
+  if(F2L_ORIENTATION_CACHE.has(c.id))return F2L_ORIENTATION_CACHE.get(c.id);
+  try{
+    const state=E.applySeq(c.start,f2lSlotRotation(c.slot));
+    const slot=E.SLOT_DEFS[c.slot];
+    if(!slot)throw new Error('Unknown F2L target slot');
+    const corner=E.locate(state,slot.corner),edge=E.locate(state,slot.edge);
+    const white=corner.stickers.find(sticker=>sticker.color===3);
+    if(!white)throw new Error('White corner sticker was not found');
+    const faceIndex=E.FACE_NORMALS.findIndex(normal=>E.same(normal,white.normal));
+    const whiteFace=E.FACE_LETTERS[faceIndex];
+    const cornerLayer=E.layerOf(corner.pos),edgeLayer=E.layerOf(edge.pos);
+    const delta=corner.pos.map((value,index)=>Math.abs(value-edge.pos[index]));
+    const adjacent=delta.filter(Boolean).length===1&&delta.reduce((sum,value)=>sum+value,0)===1;
+    let connected=adjacent;
+    if(adjacent){
+      for(const edgeSticker of edge.stickers){
+        const cornerSticker=corner.stickers.find(sticker=>E.same(sticker.normal,edgeSticker.normal));
+        if(!cornerSticker||cornerSticker.color!==edgeSticker.color)connected=false;
+      }
+    }
+    const cornerInSlot=E.same(corner.pos,E.SLOT_DEFS.FR.corner);
+    const edgeInSlot=E.same(edge.pos,E.SLOT_DEFS.FR.edge);
+    let relationship='Other placement';
+    if(cornerInSlot&&edgeInSlot)relationship='Both pieces in target slot';
+    else if(cornerInSlot)relationship='Corner in target slot';
+    else if(edgeInSlot)relationship='Edge in target slot';
+    else if(cornerLayer==='top'&&edgeLayer==='top'){
+      relationship=connected?'Connected pair on top':adjacent?'Adjacent, colours do not match':'Separated on top';
+    }
+    const profile={whiteFace,whiteLabel:(F2L_WHITE_META[whiteFace]||{}).label||'Unknown white direction',
+      cornerLayer,edgeLayer,cornerInSlot,edgeInSlot,adjacent,connected,relationship,
+      positionLabel:'Corner '+cornerLayer+' · Edge '+edgeLayer};
+    F2L_ORIENTATION_CACHE.set(c.id,profile);
+    return profile;
+  }catch(error){
+    const fallback={whiteFace:null,whiteLabel:'White direction unknown',cornerLayer:'unknown',edgeLayer:'unknown',
+      cornerInSlot:false,edgeInSlot:false,adjacent:false,connected:false,relationship:'Unclassified placement',
+      positionLabel:'Position not classified'};
+    F2L_ORIENTATION_CACHE.set(c.id,fallback);
+    console.warn('Unable to classify F2L case '+c.id,error);
+    return fallback;
+  }
+}
+const F2L_COMMON_MOVE_PATTERNS=(()=>{
+  const counts=new Map();
+  L.verifiedCases().forEach(c=>{
+    const segments=[];let current=[];
+    f2lCanonicalAlgorithm(c).forEach(move=>{
+      if(E.isRotation(move)){if(current.length)segments.push(current);current=[];}
+      else current.push(move);
+    });
+    if(current.length)segments.push(current);
+    const seen=new Set();
+    segments.forEach(segment=>{
+      for(let i=0;i<=segment.length-3;i++)seen.add(segment.slice(i,i+3).join(' '));
+    });
+    seen.forEach(pattern=>counts.set(pattern,(counts.get(pattern)||0)+1));
+  });
+  return [...counts].filter(([,count])=>count>=3).map(([moves,count])=>({moves,count}))
+    .sort((a,b)=>b.count-a.count||a.moves.localeCompare(b.moves));
+})();
+function f2lCommonMovePattern(c){
+  const segments=[];let current=[];
+  f2lCanonicalAlgorithm(c).forEach(move=>{
+    if(E.isRotation(move)){if(current.length)segments.push(current);current=[];}
+    else current.push(move);
+  });
+  if(current.length)segments.push(current);
+  const present=new Set();
+  segments.forEach(segment=>{for(let i=0;i<=segment.length-3;i++)present.add(segment.slice(i,i+3).join(' '));});
+  return F2L_COMMON_MOVE_PATTERNS.find(pattern=>present.has(pattern.moves))||null;
+}
+
+function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1, orientation=f2lCaseOrientation(c), pattern=f2lCommonMovePattern(c);
   return '<a class="casecard casecard-visual" href="#/learn/case/' + c.id + '">' +
     '<div class="casecard-head"><strong>' + esc(c.name) + '</strong>' + masteryChip(c.id) + '</div>' +
     '<div class="casecard-info"><div class="alg">' + esc(algText(c.alg)) + '</div>' +
-    '<div class="muted small case-meta">' + c.moves + ' moves · ' + (SLOT_NAMES[c.slot] || c.slot) + ' slot' +
+    '<div class="muted small case-meta">' + c.moves + ' moves · ' + (SLOT_NAMES[c.slot] || c.slot) + ' slot · ' + esc(orientation.positionLabel) + ' · ' + esc(orientation.relationship) +
       (st.attempts ? ' · ' + pct(st.accuracy) + ' (' + st.successes + '/' + st.attempts + ')' : '') + '</div>' +
     '<div class="chips">' + diffChip(c.difficulty) +
       (c.core || c.level ? '<span class="chip">Level ' + c.level + '</span>' : '') +
-      '' +
+      (orientation.whiteFace ? '<span class="chip acc">'+esc(orientation.whiteLabel)+'</span>' : '<span class="chip bad">White direction unknown</span>') +
+      (pattern ? '<span class="chip" title="This three-move segment appears in '+pattern.count+' verified F2L solutions">Shared segment · '+esc(pattern.moves)+' ('+pattern.count+')</span>' : '') +
       (c.tag === 'flowchart' ? '<span class="chip acc">From the flowchart</span>' : c.core ? '<span class="chip">Standard case ' + c.classId + '</span>' : '<span class="chip">Additional standard' + (c.classId ? ' · same case as ' + c.classId : '') + '</span>') +
       (alts > 0 ? '<span class="chip ok">+' + alts + ' verified alternative' + (alts > 1 ? 's' : '') + '</span>' : '') +
       (c.verified ? '' : '<span class="chip bad">Unverified: not playable</span>') + '</div></div>' +
