@@ -103,9 +103,12 @@ assert.ok(tapBlock.includes('const stickerColor=E.colorOfId(view.state[index])')
 assert.ok(!tapBlock.includes('E.colorOfId(index)'), 'Center calibration must not assume sticker id equals facelet position after moves');
 
 
+const colorMapHelperBlock = realCubeSource.slice(realCubeSource.indexOf('function modelColorMaps(model)'), realCubeSource.indexOf('function hasExactStickerColors(model,slot)'));
 const physicalColorBlock = realCubeSource.slice(realCubeSource.indexOf('function hasExactStickerColors(model,slot)'), realCubeSource.indexOf('function findMatchInSlot'));
-assert.ok(physicalColorBlock.includes('model.cornerColors'), 'Matching must use the actual corner face-to-color map');
-assert.ok(physicalColorBlock.includes('model.edgeColors'), 'Matching must use the actual edge face-to-color map');
+assert.ok(colorMapHelperBlock.includes('corner:model.cornerColors||{}'), 'The model helper must expose the actual corner face-to-color map');
+assert.ok(colorMapHelperBlock.includes('edge:model.edgeColors||{}'), 'The model helper must expose the actual edge face-to-color map');
+assert.ok(physicalColorBlock.includes('const maps=modelColorMaps(model)'), 'Matching must consume the exact physical color maps');
+assert.ok(physicalColorBlock.includes('const corner=maps.corner,edge=maps.edge'), 'Matching must compare actual corner and edge color maps');
 assert.ok(physicalColorBlock.includes('cornerSide.join(\',\')===expected.join(\',\')'), 'Corner colors must exactly equal the target slot colors');
 assert.ok(physicalColorBlock.includes('edgeSide.join(\',\')===expected.join(\',\')'), 'Edge colors must exactly equal the target slot colors');
 assert.ok(!realCubeSource.includes('function markerAssignments(model)'), 'The abstract W/A/B marker matcher must be removed');
