@@ -68,7 +68,7 @@ function buildCFOPDemoCycle() {
 
     // Finish with any AUF required by the selected verified PLL case.
     const pllFinish = pllCase.moves.slice();
-    let final = E.applySeq(pllEntry, pllFinish);
+    let final = E.applySeq(ollEntry, pllFinish);
     const aufOptions = [[], ['U'], ['U2'], ["U'"]];
     const alignment = aufOptions.find(moves => {
       const candidate = E.applySeq(final, moves);
@@ -77,14 +77,14 @@ function buildCFOPDemoCycle() {
     });
     if (!alignment) return null;
     pllFinish.push(...alignment);
-    final = E.applySeq(pllEntry, pllFinish);
+    final = E.applySeq(ollEntry, pllFinish);
 
     const normalizedFinal = E.normalize(final);
     const validFinal = !!normalizedFinal && normalizedFinal.state.every((value, index) => value === index);
     const validCross = CROSS_TRAINER.isSolved(crossEntry) && !E.isGoal(crossEntry);
     const validF2L = E.isGoal(f2lEntry);
-    const validOLL = E.isGoal(ollEntry) && OLL_DATA.topOriented(ollEntry);
-    const validPLL = E.isGoal(pllEntry) && OLL_DATA.topOriented(pllEntry) && !PLL_DATA.isSolvedAfterAUF(pllEntry);
+    const validOLL = E.isGoal(f2lEntry) && !OLL_DATA.topOriented(f2lEntry);
+    const validPLL = E.isGoal(ollEntry) && OLL_DATA.topOriented(ollEntry) && !PLL_DATA.isSolvedAfterAUF(ollEntry);
     if (!validFinal || !validCross || !validF2L || !validOLL || !validPLL) {
       console.warn('CFOP stage demo failed its state checks; using the safe non-animated preview.', {
         validFinal, validCross, validF2L, validOLL, validPLL
@@ -94,7 +94,7 @@ function buildCFOPDemoCycle() {
 
     return {
       f2lCase, ollCase, pllCase, scrambleMoves,
-      entries: [scrambled, crossEntry, f2lEntry, pllEntry],
+      entries: [scrambled, crossEntry, f2lEntry, ollEntry],
       solutions: [E.invert(crossChallenge.scramble), f2lCase.alg.slice(), ollCase.moves.slice(), pllFinish],
       validation: { validFinal, validCross, validF2L, validOLL, validPLL }
     };
