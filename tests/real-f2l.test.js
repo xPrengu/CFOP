@@ -44,9 +44,9 @@ assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The 
 assert.ok(realCubeSource.includes('function buildPlaybackPreview(model,slot)'), 'Playback must build its full renderer payload in a testable helper');
 assert.ok(realCubeSource.includes('const preview=buildPlaybackPreview(model,slot)'), 'Playback must use the same tested preview builder at runtime');
 assert.ok(realCubeSource.includes('view.setDecor(preview.decor)'), 'Playback must pass the complete tested decoration object to CubeView');
-assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-slot-guard-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-pair-only-slot-highlight-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
 assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
-assert.ok(realCubeSource.includes('function refreshPlaybackPieceHighlight()'), 'The highlighted pair should be refreshed after each move');
+assert.ok(realCubeSource.includes('function refreshPlaybackSlotHighlight()'), 'The highlighted pair should be refreshed after each move');
 assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
 const previewBuilderBlock = realCubeSource.slice(realCubeSource.indexOf('function buildPlaybackPreview(model,slot)'), realCubeSource.indexOf('function sampleModelForCase'));
 assert.ok(previewBuilderBlock.includes('const colorMap={}'), 'The tested preview builder must declare the colorMap passed to CubeView');
@@ -75,3 +75,10 @@ assert.ok(realCubeSource.includes('TARGET SLOT MISMATCH'), 'The user should be w
 assert.ok(realCubeSource.includes('No algorithm will run for '), 'A slot mismatch must explicitly block playback');
 assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Changing to another slot must require a separate user tap');
 assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'Displayed moves must match the chosen target slot');
+
+assert.ok(previewBuilderBlock.includes("mode:'full',blank:true"), 'Playback should render unrelated stickers as blank');
+assert.ok(previewBuilderBlock.includes('E.cubieSlots(d.corner).concat(E.cubieSlots(d.edge))'), 'Playback should highlight the fixed destination corner and edge positions');
+assert.ok(!previewBuilderBlock.includes('centres.has(id)'), 'Centers must not retain their colors during playback');
+const refreshBlock=realCubeSource.slice(realCubeSource.indexOf('function refreshPlaybackSlotHighlight()'),realCubeSource.indexOf('function switchToSuggestedSlot'));
+assert.ok(refreshBlock.includes('E.SLOT_DEFS[playback.slot]'), 'The destination highlight should use the selected slot');
+assert.ok(!refreshBlock.includes('view.state'), 'The destination highlight must not follow the moving pair');
