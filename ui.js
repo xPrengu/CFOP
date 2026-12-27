@@ -124,7 +124,7 @@ function initHeaderCube() {
   const host = $('#headerCubeHost');
   if (!host) return;
   headerCubeStarted = true;
-  headerCubeView = mountCube(host, { stage: 'cross', slot: null, side: 'right' }, E.solved(), { mini: true, noDrag: true });
+  headerCubeView = mountCube(host, { stage: 'cross', slot: null, side: 'right' }, E.solved(), { mini: true, noDrag: true, mode: 'full' });
   headerCubeView.setYaw(-38, 58);
   const motionPreference = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   if (motionPreference && motionPreference.matches) {
@@ -315,7 +315,7 @@ function pHome(){
     '<section class="home-path-section">'+
       '<div class="home-section-heading"><div><div class="home-mini-kicker">YOUR SOLVING JOURNEY</div><h2>Four stages. One complete solve.</h2><p>Choose a stage to update the cube preview and see what you will learn.</p></div><span class="home-section-index">01 — 04</span></div>'+
       '<div class="home-stage-grid">'+stageDefs.map(st=>
-        '<button class="home-stage-card '+st.tone+(st.id==='cross'?' active':'')+'" type="button" data-home-stage="'+st.id+'" aria-pressed="'+(st.id==='cross')+'">'+
+        '<button class="home-stage-card '+st.tone+'" type="button" data-home-stage="'+st.id+'" aria-pressed="false">'+
           '<span class="home-stage-glyph '+st.tone+'" aria-hidden="true">'+Array.from({length:9},()=>'<i></i>').join('')+'</span>'+
           '<span class="home-stage-card-body"><span class="home-stage-number">'+st.number+' / '+st.id.toUpperCase()+'</span><b>'+st.name+'</b><small>'+st.short+'</small><em>'+st.meta+'</em></span>'+
           '<span class="home-stage-arrow" aria-hidden="true">↗</span>'+
@@ -336,9 +336,10 @@ function pHome(){
   const fallbackF2L = L.verifiedCases().find(c => c.core) || L.verifiedCases()[0] || null;
   const fallbackOLL = OLL_DATA.allVerified()[0] || null;
   const fallbackPLL = PLL_DATA.allVerified()[0] || null;
-  const view = mountCube($('#homeCubeHost'), { stage: 'cross', slot: null, side: 'right' },
-    cycle ? cycle.entries[0] : E.solved(), { mode: 'focus' });
-  view.setYaw(-38, -28); view.locked = false; view.turnOn = false;
+  const view = mountCube($('#homeCubeHost'), { stage: 'cfop', slot: null, side: 'right' },
+    E.solved(), { mode: 'full' });
+  // Match the full-cube Practice camera. mountCube uses the same CubeView drag interaction.
+  view.setYaw(-38, 62); view.locked = false; view.turnOn = false;
 
   const stageInfo = [
     { id: 'cross', kicker: 'STAGE 01 · FOUNDATION', state: cycle ? cycle.entries[0] : E.solved(),
@@ -359,7 +360,8 @@ function pHome(){
       stat: '2-Look + full PLL' }
   ];
 
-  let activeIndex = 0, transitionToken = 0, previewBusy = false, homeDisposed = false;
+  let activeIndex = -1, transitionToken = 0, previewBusy = false, homeDisposed = false;
+  let idleScrambleToken = 0, idleMovePromise = null;
 
   function decorateStage(index) {
     const info = stageInfo[index];
@@ -409,7 +411,7 @@ function pHome(){
 
   function setControlsDisabled(disabled) {
     $$('[data-home-stage]').forEach(button => { button.disabled = disabled; });
-    $('#homeReplay').disabled = disabled || !cycle || !stageInfo[activeIndex].solution.length;
+    $('#homeReplay').disabled = disabled || activeIndex < 0 || !cycle || !stageInfo[activeIndex].solution.length;
   }
 
   async function moveThrough(moves, token, duration) {
@@ -423,63 +425,37 @@ function pHome(){
   async function selectStage(index) {
     if (previewBusy || homeDisposed || index < 0 || index >= stageInfo.length) return;
     if (index === activeIndex) return;
-    if (!cycle) {
-      renderStage(index);
-      view.setState(stageInfo[index].state);
-      return;
-    }
+
     const token = ++transitionToken;
+    idleScrambleToken++;
     previewBusy = true;
-    const previousIndex = activeIndex;
     setControlsDisabled(true);
-    // Show selection immediately; the cube follows with legal, animated turns.
-    const info = stageInfo[index], stage = stageDefs[index];
-    $('#homeCubeBadge').textContent = stage.number + ' · ' + stage.name.toUpperCase();
-    $('#homeStageKicker').textContent = info.kicker;
-    $('#homeStageTitle').textContent = stage.short;
-    $('#homeStageDescription').textContent = info.description;
-    $('#homeStageStat').textContent = info.stat;
-    $('#homeLearnLink').href = '#/learn?stage=' + stage.id;
-    $('#homeLearnLink').textContent = 'Learn ' + stage.name;
-    $('#homePracticeLink').href = '#/practice?stage=' + stage.id;
-    $('#homeCubeHost').setAttribute('aria-label', stage.name + ' entry state. Cube is transitioning.');
-    $$('[data-home-stage]').forEach(button => {
-      const selected = button.dataset.homeStage === stage.id;
-      button.classList.toggle('active', selected);
-      button.setAttribute('aria-pressed', String(selected));
-    });
 
     try {
-      let cursor = previousIndex;
-      while (cursor !== index) {
-        const segment = cursor < index ? cursor : cursor - 1;
-        const moves = cursor < index ? cycle.solutions[segment] : E.invert(cycle.solutions[segment]);
-        if (!(await moveThrough(moves, token, 145))) return;
-        cursor += cursor < index ? 1 : -1;
-      }
-      if (token === transitionToken && !homeDisposed) {
-        activeIndex = index;
-        decorateStage(index);
-        $('#homeCubeHost').setAttribute('aria-label', stage.name + ' entry state. Drag to rotate the cube.');
-      }
+      // Let the current CubeView move finish, then show the selected stage state.
+      if (idleMovePromise) await idleMovePromise;
+      if (token !== transitionToken || homeDisposed) return;
+
+      activeIndex = index;
+      view.setState(stageInfo[index].state);
+      renderStage(index);
     } catch (error) {
-      console.warn('Home cube stage transition stopped:', error);
+      console.warn('Home cube stage selection stopped:', error);
       if (token === transitionToken && !homeDisposed) {
-        view.setState(stageInfo[index].state);
         activeIndex = index;
-        decorateStage(index);
+        view.setState(stageInfo[index].state);
+        renderStage(index);
       }
     } finally {
       if (token === transitionToken && !homeDisposed) {
         previewBusy = false;
-        renderStage(activeIndex);
         setControlsDisabled(false);
       }
     }
   }
 
   async function previewStage() {
-    if (!cycle || previewBusy || homeDisposed) return;
+    if (activeIndex < 0 || !cycle || previewBusy || homeDisposed) return;
     const info = stageInfo[activeIndex];
     if (!info.solution.length) return;
     const token = ++transitionToken;
@@ -507,8 +483,41 @@ function pHome(){
   });
   $('#homeReplay').onclick = previewStage;
   $('#smartBtn').onclick = startSmart;
-  renderStage(0);
-  onLeave(() => { homeDisposed = true; transitionToken++; });
+
+  // Keep the full cube moving through fresh random scrambles until a CFOP stage is selected.
+  $('#homeCubeBadge').textContent = 'FULL CUBE · LIVE';
+  $('#homeStageKicker').textContent = 'FULL CUBE · RANDOM SCRAMBLE';
+  $('#homeStageTitle').textContent = 'Explore the whole cube';
+  $('#homeStageDescription').textContent = 'The cube keeps scrambling with random turns. Select Cross, F2L, OLL or PLL to inspect that stage’s focused pattern.';
+  $('#homeStageStat').textContent = 'Random 25-move scrambles';
+  $('#homeLearnLink').href = '#/learn';
+  $('#homeLearnLink').textContent = 'Choose a stage';
+  $('#homePracticeLink').href = '#/practice';
+  $('#homePracticeLink').textContent = 'Choose a stage';
+  $('#homeReplay').textContent = 'Select a stage first';
+  $('#homeReplay').disabled = true;
+  $('#homeCubeHost').setAttribute('aria-label', 'Full scrambled Rubik’s Cube. Drag to rotate. Select a CFOP stage to inspect its focused pattern.');
+
+  const motionPreference = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  if (motionPreference && motionPreference.matches) {
+    view.setState(makeCFOPChallenge().state);
+  } else {
+    const idleToken = ++idleScrambleToken;
+    (async () => {
+      while (!homeDisposed && activeIndex < 0 && idleToken === idleScrambleToken) {
+        const scramble = makeCFOPChallenge().scramble;
+        for (const move of scramble) {
+          if (homeDisposed || activeIndex >= 0 || idleToken !== idleScrambleToken) return;
+          const pendingMove = view.move(move, 240);
+          idleMovePromise = pendingMove;
+          await pendingMove;
+          if (idleMovePromise === pendingMove) idleMovePromise = null;
+        }
+        await sleep(500);
+      }
+    })().catch(error => console.warn('Home random scramble stopped:', error));
+  }
+  onLeave(() => { homeDisposed = true; transitionToken++; idleScrambleToken++; });
 
 }
 
