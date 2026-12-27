@@ -1383,3 +1383,23 @@ body[data-page="review"] #app>.panel .btn{white-space:nowrap}
  .fs-sequence-actions{width:100%;display:grid;grid-template-columns:1fr 1.25fr}
  .fs-sequence-actions .btn{min-height:32px;padding:6px 7px;font-size:10px}
 }
+
+
+/* Learn directly from the current F2L library filters. */
+.f2l-library-learn-action{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:11px 0 14px;padding:14px 15px;border:1px solid rgba(34,211,238,.24);border-radius:13px;background:linear-gradient(110deg,rgba(34,211,238,.09),#151c23 58%,#11171d)}
+.f2l-library-learn-copy{display:grid;gap:4px;min-width:0}
+.f2l-library-learn-copy .kicker{color:var(--accent)}
+.f2l-library-learn-copy>b{font-size:14px;line-height:1.35}
+.f2l-library-learn-copy>small{max-width:52em;color:var(--muted);font-size:10px;line-height:1.45}
+.f2l-library-learn-buttons{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:none}
+.f2l-library-learn-buttons .btn{white-space:nowrap}
+.f2l-library-learn-buttons .btn:disabled{opacity:.42;cursor:not-allowed}
+@media(max-width:700px){
+ .f2l-library-learn-action{align-items:stretch;flex-direction:column;padding:13px}
+ .f2l-library-learn-buttons{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .f2l-library-learn-buttons .btn{min-height:40px}
+}
+@media(max-width:420px){
+ .f2l-library-learn-buttons{grid-template-columns:1fr}
+ .f2l-library-learn-buttons .btn{width:100%;white-space:normal}
+}

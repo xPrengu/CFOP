@@ -356,7 +356,7 @@ function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1;
     '</a>';
 }
 function libFilter() { const rank = c => { const s = L.caseStats(c.id); return s.attempts ? (s.accuracy - Math.min(.3, s.hints / (s.attempts * 10))) : 2; };
-  let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || String(c.level) === LF.level) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
+  let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || (LF.level === '5' ? !!c.core : String(c.level) === LF.level)) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
   if (LF.sort === 'weak') cs = cs.slice().sort((a, b) => rank(a) - rank(b));
   else if (LF.sort === 'recent') cs = cs.slice().sort((a, b) => (L.caseStats(b.id).last || 0) - (L.caseStats(a.id).last || 0));
   else if (LF.sort === 'moves') cs = cs.slice().sort((a, b) => a.moves - b.moves);
@@ -473,6 +473,89 @@ function moveF2LOrder(order, currentIndex, direction) {
   go('/learn/case/' + cases[previousIndex].id + '?order=' + order + '&index=' + previousIndex);
 }
 
+
+const F2L_LIBRARY_QUEUES_KEY='cfop.f2l.library-queues.v1';
+function readF2LLibraryQueues(){
+  try{const value=JSON.parse(localStorage.getItem(F2L_LIBRARY_QUEUES_KEY)||'{}');return value&&typeof value==='object'?value:{};}
+  catch(error){return {};}
+}
+function writeF2LLibraryQueues(value){
+  try{localStorage.setItem(F2L_LIBRARY_QUEUES_KEY,JSON.stringify(value));}
+  catch(error){console.warn('Unable to save filtered F2L learning progress:',error);}
+}
+function f2lLibraryQueueSignature(ids){
+  let hash=2166136261;
+  const source=ids.join('|');
+  for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619);}
+  return 'f2lq-'+(hash>>>0).toString(36);
+}
+function f2lLibraryQueueState(signature){
+  if(!signature)return null;
+  const saved=readF2LLibraryQueues()[signature];
+  if(!saved||!Array.isArray(saved.caseIds))return null;
+  const byId=new Map(L.verifiedCases().map(c=>[c.id,c]));
+  const cases=saved.caseIds.map(id=>byId.get(id)).filter(Boolean);
+  const ids=cases.map(c=>c.id),validIds=new Set(ids);
+  const completed=[...new Set((Array.isArray(saved.completed)?saved.completed:[]).filter(id=>validIds.has(id)))];
+  const total=cases.length,rawIndex=Number.isInteger(saved.index)?saved.index:0;
+  const index=total?Math.max(0,Math.min(total,rawIndex)):0;
+  return {...saved,signature,cases,caseIds:ids,total,index,completed,
+    started:!!saved.started||completed.length>0||index>0,
+    remaining:Math.max(0,total-completed.length),
+    percent:total?Math.round(completed.length/total*100):0};
+}
+function saveF2LLibraryQueue(signature,patch){
+  const queues=readF2LLibraryQueues(),prior=queues[signature]&&typeof queues[signature]==='object'?queues[signature]:{};
+  queues[signature]={...prior,...patch,updatedAt:Date.now()};
+  writeF2LLibraryQueues(queues);
+  return f2lLibraryQueueState(signature);
+}
+function f2lLibraryFilterTitle(){
+  const parts=[];
+  if(LF.level){const level=LF.level==='5'?'F2L Mastery':(L.LEVELS.find(x=>String(x.n)===LF.level)?.name||'Level '+LF.level);parts.push(level);}
+  if(LF.diff)parts.push(LF.diff);
+  if(LF.mastery)parts.push(LF.mastery);
+  if(LF.slot)parts.push(SLOT_NAMES[LF.slot]||LF.slot);
+  if(LF.q)parts.push('Search: '+LF.q.trim());
+  return parts.join(' · ')||'All F2L cases';
+}
+function openF2LLibraryQueue(cases,title,resume){
+  const items=[...new Map((cases||[]).filter(c=>c&&c.verified&&L.byId(c.id)).map(c=>[c.id,c])).values()];
+  if(!items.length){toast('No verified cases match these filters.');return;}
+  const ids=items.map(c=>c.id),signature=f2lLibraryQueueSignature(ids);
+  let state=f2lLibraryQueueState(signature);
+  if(!resume||!state||state.caseIds.join('|')!==ids.join('|')){
+    saveF2LLibraryQueue(signature,{title,caseIds:ids,index:0,completed:[],started:true});
+    state=f2lLibraryQueueState(signature);
+  }else{
+    let index=state.index;
+    if(index>=state.total)index=0;
+    saveF2LLibraryQueue(signature,{title,index,started:true});
+    state=f2lLibraryQueueState(signature);
+  }
+  if(!state||!state.total)return;
+  go('/learn/case/'+state.cases[state.index].id+'?queue=library&queueId='+signature);
+}
+function moveF2LLibraryQueue(signature,currentIndex,direction){
+  const state=f2lLibraryQueueState(signature);
+  if(!state||!state.total){toast('This filtered learning list is no longer available.');return go('/learn?stage=f2l&restore=1');}
+  const index=Math.max(0,Math.min(state.total-1,currentIndex));
+  const completed=new Set(state.completed);
+  if(direction>0){
+    completed.add(state.caseIds[index]);
+    const nextIndex=index+1;
+    saveF2LLibraryQueue(signature,{index:nextIndex,completed:[...completed],started:true});
+    if(nextIndex>=state.total){
+      toast('You completed all '+state.total+' '+state.title+' lessons.');
+      return go('/learn?stage=f2l&restore=1&queueComplete='+signature);
+    }
+    return go('/learn/case/'+state.caseIds[nextIndex]+'?queue=library&queueId='+signature);
+  }
+  const previousIndex=Math.max(0,index-1);
+  saveF2LLibraryQueue(signature,{index:previousIndex,started:true});
+  go('/learn/case/'+state.caseIds[previousIndex]+'?queue=library&queueId='+signature);
+}
+
 function pLearn(parts, q) {
   if (parts[1] === 'case') return pCase(parts[2], q);
   if (parts[1] === 'oll') return pOLLCase(parts[2]);
@@ -567,10 +650,11 @@ function pLearn(parts, q) {
       '<div class="library-toolbar filters f2l-learn-filters"><input id="lfQ" type="search" placeholder="Search name, case ID, or algorithm" value="'+esc(LF.q)+'" aria-label="Search cases">'+
       '<select id="lfD" aria-label="Difficulty">'+opt('','Any difficulty',LF.diff)+['Beginner','Intermediate','Advanced'].map(d=>opt(d,d,LF.diff)).join('')+'</select>'+
       '<select id="lfM" aria-label="Mastery">'+opt('','Any mastery',LF.mastery)+['Not Started','Learning','Practicing','Mastered'].map(d=>opt(d,d,LF.mastery)).join('')+'</select>'+
-      '<select id="lfL" aria-label="Level">'+opt('','Any level',LF.level)+[1,2,3,4].map(n=>opt(String(n),'Level '+n+': '+L.LEVELS[n-1].name,LF.level)).join('')+'</select>'+
+      '<select id="lfL" aria-label="Level">'+opt('','Any level',LF.level)+[1,2,3,4].map(n=>opt(String(n),'Level '+n+': '+L.LEVELS[n-1].name,LF.level)).join('')+opt('5','Level 5: F2L Mastery (all core)',LF.level)+'</select>'+
       '<select id="lfS" aria-label="Target slot">'+opt('','Any slot',LF.slot)+slots.map(k=>opt(k,SLOT_NAMES[k]+' slot',LF.slot)).join('')+'</select>'+
       '<select id="lfO" aria-label="Sort">'+opt('default','Sort: stage order',LF.sort)+opt('weak','Sort: weakest first',LF.sort)+opt('recent','Sort: recently practised',LF.sort)+opt('moves','Sort: fewest moves',LF.sort)+'</select></div>'+
       '<div class="row learn-controls"><span class="muted small" id="f2lFilterCount">'+verifiedTotal+' verified F2L cases</span><span class="row"><button class="btn sm" id="learnExpand">Expand all</button><button class="btn sm" id="learnCollapse">Collapse all</button></span></div>'+
+      '<section class="f2l-library-learn-action"><div class="f2l-library-learn-copy"><div class="kicker">LEARN FROM THIS SELECTION</div><b id="f2lLibraryLearnTitle">Learn the filtered cases</b><small id="f2lLibraryLearnDescription">Follow only the cases currently shown by your filters.</small></div><div class="f2l-library-learn-buttons"><button class="btn primary" id="learnFilteredStart" type="button">Learn these cases</button><button class="btn sm" id="learnFilteredReset" type="button" hidden>Start over</button></div></section>'+
       '<div id="learnBody" class="f2l-case-groups"></div></section>'
     );
     const f2lPreviewCase=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0];
@@ -590,8 +674,17 @@ function pLearn(parts, q) {
         return '<details class="oll-shape-group f2l-learn-group" data-f2l-group="'+key+'" '+(open?'open':'')+'><summary><span class="f2l-group-key">'+key+'</span><span><b>'+key+' · '+esc(L.CATEGORIES[key])+'</b><small>'+groupTips[key]+'</small></span><em>'+list.length+' cases</em></summary><div class="cases">'+(list.map(caseCard).join('')||'<p class="muted small">No cases in this group match the current filters.</p>')+'</div></details>';
       }).join('');
       $('#learnBody',host).innerHTML=html||'<p class="muted">No cases match these filters.</p>';
-      const count=filtered.length;
+      const count=filtered.length,learnable=filtered.filter(c=>c.verified);
       $('#f2lFilterCount',host).textContent=count+' of '+verifiedTotal+' verified F2L cases';
+      const ids=learnable.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),savedQueue=f2lLibraryQueueState(signature);
+      const matches=!!(savedQueue&&savedQueue.caseIds.join('|')===ids.join('|'));
+      const startButton=$('#learnFilteredStart',host),resetButton=$('#learnFilteredReset',host);
+      const levelName=LF.level?(LF.level==='5'?'F2L Mastery':(L.LEVELS.find(x=>String(x.n)===LF.level)?.name||'Level '+LF.level)):'filtered';
+      $('#f2lLibraryLearnTitle',host).textContent=LF.level?'Learn '+levelName+' cases':'Learn the filtered cases';
+      $('#f2lLibraryLearnDescription',host).textContent=learnable.length+' matching verified case'+(learnable.length===1?'':'s')+'. The sequence follows your current filters and sorting.';
+      startButton.disabled=!learnable.length;
+      startButton.textContent=!learnable.length?'No cases to learn':matches&&savedQueue.started?(savedQueue.index>=savedQueue.total?'Review completed set':'Continue · Case '+(savedQueue.index+1)+' of '+savedQueue.total):'Learn '+learnable.length+' case'+(learnable.length===1?'':'s');
+      resetButton.hidden=!(matches&&savedQueue.started&&learnable.length);
       $$('[data-f2l-group]',host).forEach(details=>details.addEventListener('toggle',()=>{
         if(details.open)openGroups.add(details.dataset.f2lGroup);else openGroups.delete(details.dataset.f2lGroup);
       }));
@@ -603,7 +696,9 @@ function pLearn(parts, q) {
     $('#lfL',host).onchange=e=>{LF.level=e.target.value;redraw();};
     $('#lfS',host).onchange=e=>{LF.slot=e.target.value;redraw();};
     $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
-    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
+    $('#learnFilteredStart',host).onclick=()=>{const current=libFilter().filter(c=>c.verified),ids=current.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);openF2LLibraryQueue(current,f2lLibraryFilterTitle(),!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));};
+    $('#learnFilteredReset',host).onclick=()=>openF2LLibraryQueue(libFilter().filter(c=>c.verified),f2lLibraryFilterTitle(),false);
+    $('#learnExpand',host).onclick=()=>{$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
     $('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
     redraw();
   }
@@ -703,33 +798,42 @@ function pCase(id,q) {
   L.markSeen(id);
   const requestedOrder=(q&&q.get('order')||'').toUpperCase();
   const order=['A','B','C'].includes(requestedOrder)&&c.category===requestedOrder?requestedOrder:null;
-  const cases=order?f2lOrderCases(order):[];
-  const index=order?cases.findIndex(item=>item.id===c.id):-1;
-  const sequence=order&&index>=0?{order,cases,index,total:cases.length}:null;
-  if(sequence)saveF2LOrderState(order,{index,started:true});
-  const state=sequence?f2lOrderState(order,cases):null;
-  const backLabel=sequence?'Back to Order '+order:'Back to F2L Learn';
+  const orderCases=order?f2lOrderCases(order):[];
+  const orderIndex=order?orderCases.findIndex(item=>item.id===c.id):-1;
+  const queueId=q&&q.get('queue')==='library'?(q.get('queueId')||''): '';
+  const libraryState=queueId?f2lLibraryQueueState(queueId):null;
+  const libraryIndex=libraryState?libraryState.caseIds.indexOf(c.id):-1;
+  let sequence=null,state=null;
+  if(order&&orderIndex>=0){
+    sequence={kind:'order',order,title:'Order '+order,index:orderIndex,total:orderCases.length,label:'GUIDED F2L · ORDER '+order};
+    state=saveF2LOrderState(order,{index:orderIndex,started:true});
+  }else if(libraryState&&libraryIndex>=0){
+    sequence={kind:'library',order:'FILTERED',title:libraryState.title||'Filtered cases',signature:queueId,index:libraryIndex,total:libraryState.total,label:'FILTERED LEARNING · '+(libraryState.title||'Selected cases').toUpperCase()};
+    state=saveF2LLibraryQueue(queueId,{index:libraryIndex,started:true});
+  }
+  const backLabel=sequence?(sequence.kind==='library'?'Back to '+sequence.title:'Back to Order '+order):'Back to F2L Learn';
+  const moveSequence=direction=>sequence.kind==='library'?moveF2LLibraryQueue(sequence.signature,sequence.index,direction):moveF2LOrder(order,sequence.index,direction);
+  const sectionTitle=sequence&&sequence.kind==='library'?esc(sequence.title):'Order '+order;
   const tracker=sequence?'<section class="f2l-sequence-banner">'+
-    '<div class="f2l-sequence-top"><span>GUIDED F2L · ORDER '+order+'</span><span>ALGORITHM '+(index+1)+' / '+sequence.total+'</span></div>'+
-    '<div class="f2l-sequence-title"><b>'+esc(c.name)+'</b><span>'+(sequence.total-index-1)+' more algorithm'+(sequence.total-index-1===1?'':'s')+' after this one</span></div>'+
+    '<div class="f2l-sequence-top"><span>'+esc(sequence.label)+'</span><span>ALGORITHM '+(sequence.index+1)+' / '+sequence.total+'</span></div>'+
+    '<div class="f2l-sequence-title"><b>'+esc(c.name)+'</b><span>'+(sequence.total-sequence.index-1)+' more algorithm'+(sequence.total-sequence.index-1===1?'':'s')+' after this one</span></div>'+
     '<div class="f2l-sequence-track"><i style="width:'+state.percent+'%"></i></div>'+
-    '<div class="f2l-sequence-meta"><span>'+state.completed.length+' / '+sequence.total+' guided lessons completed</span><span>'+Math.max(0,sequence.total-state.completed.length)+' to go</span></div>'+
-    '<div class="f2l-sequence-quick-actions"><button class="btn sm" id="f2lSequenceQuickPrevious" type="button" '+(index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary sm" id="f2lSequenceQuickNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
+    '<div class="f2l-sequence-meta"><span>'+state.completed.length+' / '+sequence.total+(sequence.kind==='library'?' selected lessons completed':' guided lessons completed')+'</span><span>'+state.remaining+' to go</span></div>'+
+    '<div class="f2l-sequence-quick-actions"><button class="btn sm" id="f2lSequenceQuickPrevious" type="button" '+(sequence.index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary sm" id="f2lSequenceQuickNext" type="button">'+(sequence.index===sequence.total-1?(sequence.kind==='library'?'Complete selection':'Complete Order '+order):'Next algorithm →')+'</button></div>'+
     '</section>':'';
   const footer=sequence?'<section class="f2l-sequence-footer">'+
-    '<div class="f2l-sequence-footer-copy"><span>ORDER '+order+' · ALGORITHM '+(index+1)+' OF '+sequence.total+'</span><b>'+(index===sequence.total-1?'Final algorithm in this order':'Continue through Order '+order)+'</b></div>'+
-    '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
+    '<div class="f2l-sequence-footer-copy"><span>'+sectionTitle.toUpperCase()+' · ALGORITHM '+(sequence.index+1)+' OF '+sequence.total+'</span><b>'+(sequence.index===sequence.total-1?'Final algorithm in this learning set':'Continue through '+sectionTitle)+'</b></div>'+
+    '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(sequence.index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(sequence.index===sequence.total-1?(sequence.kind==='library'?'Complete selection':'Complete Order '+order):'Next algorithm →')+'</button></div>'+
     '</section>':'';
-  app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+backLabel+'</a>'+tracker+'<div id="tr"></div>'+footer;
-  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn',sequence:sequence?{order,index,total:sequence.total}:null,onNext:sequence?()=>moveF2LOrder(order,index,1):null});
+  app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+esc(backLabel)+'</a>'+tracker+'<div id="tr"></div>'+footer;
+  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn',sequence:sequence?{order:sequence.order,index:sequence.index,total:sequence.total,label:sequence.label}:null,onPrevious:sequence?()=>moveSequence(-1):null,onNext:sequence?()=>moveSequence(1):null});
   if(sequence){
-    $('#f2lSequencePrevious').onclick=()=>moveF2LOrder(order,index,-1);
-    $('#f2lSequenceNext').onclick=()=>moveF2LOrder(order,index,1);
-    $('#f2lSequenceQuickPrevious').onclick=()=>moveF2LOrder(order,index,-1);
-    $('#f2lSequenceQuickNext').onclick=()=>moveF2LOrder(order,index,1);
+    $('#f2lSequencePrevious').onclick=()=>moveSequence(-1);
+    $('#f2lSequenceNext').onclick=()=>moveSequence(1);
+    $('#f2lSequenceQuickPrevious').onclick=()=>moveSequence(-1);
+    $('#f2lSequenceQuickNext').onclick=()=>moveSequence(1);
   }
 }
-
 
 function mountOLLCaseTrainer(host,c,opts={}) {
   const mode=opts.mode||'learn',task=opts.task||'recall',isPractice=mode==='practice',started=performance.now();
@@ -1152,12 +1256,12 @@ function mountTrainer(host, o) {
     const ref = a.map((m, i) => { const t = show ? m : hinted[i] || ''; return `<div class="sbox ${t ? 'fill' : ''} ${i === k ? 'next' : ''}"><small>${i + 1}</small>${t ? nice(t) : '\u00b7'}</div>`; }).join('');
     const you = T.entered.map((m, i) => `<div class="sbox fill ${i === k - 1 ? 'cur' : ''} ${i >= a.length ? 'extra' : ''}"><small>${i + 1}</small>${nice(m)}</div>`).join('') + (T.result && T.result.ok ? '' : `<div class="sbox next"><small>${k + 1}</small></div>`);
     const tm = timerBlock();
-    const seqMarkup = sequence ? '<div class="fs-sequence-nav"><div class="fs-sequence-copy"><b>ORDER '+sequence.order+' · ALGORITHM '+(sequence.index+1)+' / '+sequence.total+'</b><small>'+(sequence.total-sequence.index-1)+' more algorithm'+(sequence.total-sequence.index-1===1?'':'s')+' after this</small></div><div class="fs-sequence-actions"><button class="btn sm" type="button" id="fsAlgPrev" '+(sequence.index===0?'disabled':'')+'>Previous</button><button class="btn primary sm" type="button" id="fsAlgNext">'+(sequence.index===sequence.total-1?'Complete order':'Next algorithm')+'</button></div></div>' : '';
+    const seqMarkup = sequence ? '<div class="fs-sequence-nav"><div class="fs-sequence-copy"><b>'+esc(sequence.label||('ORDER '+sequence.order))+' · ALGORITHM '+(sequence.index+1)+' / '+sequence.total+'</b><small>'+(sequence.total-sequence.index-1)+' more algorithm'+(sequence.total-sequence.index-1===1?'':'s')+' after this</small></div><div class="fs-sequence-actions"><button class="btn sm" type="button" id="fsAlgPrev" '+(sequence.index===0?'disabled':'')+'>Previous</button><button class="btn primary sm" type="button" id="fsAlgNext">'+(sequence.index===sequence.total-1?(sequence.label&&sequence.label.startsWith('FILTERED')?'Complete selection':'Complete order'):'Next algorithm')+'</button></div></div>' : '';
     $('#fsTop').innerHTML = `${isLastLayer ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${isPLL ? 'Goal: permute all last-layer corners and edges until the entire cube is solved.' : c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}" title="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}">‹</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
       <div class="fsrow"><span class="lab you">YOU</span><div class="fsb" id="youB">${you}</div><span class="cnt ${k > a.length ? 'over' : ''}">${k}/${a.length}</span></div>${seqMarkup}`;
     $('#fsBack').onclick = () => { if (mode === 'learn' && T.tab === 'practice') switchTab('watch'); else history.back(); };
-    const seqPrev=$('#fsAlgPrev'); if(seqPrev)seqPrev.onclick=()=>moveF2LOrder(sequence.order,sequence.index,-1);
-    const seqNext=$('#fsAlgNext'); if(seqNext)seqNext.onclick=()=>moveF2LOrder(sequence.order,sequence.index,1);
+    const seqPrev=$('#fsAlgPrev'); if(seqPrev)seqPrev.onclick=()=>{if(o.onPrevious)o.onPrevious();};
+    const seqNext=$('#fsAlgNext'); if(seqNext)seqNext.onclick=()=>{if(o.onNext)o.onNext();};
     const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
     const yb = $('#youB'); if (yb) yb.scrollLeft = yb.scrollWidth; }
   function renderTools() { const done = !!(T.result && T.result.ok), k = T.entered.length;
