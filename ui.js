@@ -356,7 +356,7 @@ function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1;
     '</a>';
 }
 function libFilter() { const rank = c => { const s = L.caseStats(c.id); return s.attempts ? (s.accuracy - Math.min(.3, s.hints / (s.attempts * 10))) : 2; };
-  let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || String(c.level) === LF.level) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
+  let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || (LF.level === '5' ? !!c.core : String(c.level) === LF.level)) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
   if (LF.sort === 'weak') cs = cs.slice().sort((a, b) => rank(a) - rank(b));
   else if (LF.sort === 'recent') cs = cs.slice().sort((a, b) => (L.caseStats(b.id).last || 0) - (L.caseStats(a.id).last || 0));
   else if (LF.sort === 'moves') cs = cs.slice().sort((a, b) => a.moves - b.moves);
@@ -471,6 +471,89 @@ function moveF2LOrder(order, currentIndex, direction) {
   const previousIndex = Math.max(0, index - 1);
   saveF2LOrderState(order, { index: previousIndex });
   go('/learn/case/' + cases[previousIndex].id + '?order=' + order + '&index=' + previousIndex);
+}
+
+
+const F2L_LIBRARY_QUEUES_KEY='cfop.f2l.library-queues.v1';
+function readF2LLibraryQueues(){
+  try{const value=JSON.parse(localStorage.getItem(F2L_LIBRARY_QUEUES_KEY)||'{}');return value&&typeof value==='object'?value:{};}
+  catch(error){return {};}
+}
+function writeF2LLibraryQueues(value){
+  try{localStorage.setItem(F2L_LIBRARY_QUEUES_KEY,JSON.stringify(value));}
+  catch(error){console.warn('Unable to save filtered F2L learning progress:',error);}
+}
+function f2lLibraryQueueSignature(ids){
+  let hash=2166136261;
+  const source=ids.join('|');
+  for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619);}
+  return 'f2lq-'+(hash>>>0).toString(36);
+}
+function f2lLibraryQueueState(signature){
+  if(!signature)return null;
+  const saved=readF2LLibraryQueues()[signature];
+  if(!saved||!Array.isArray(saved.caseIds))return null;
+  const byId=new Map(L.verifiedCases().map(c=>[c.id,c]));
+  const cases=saved.caseIds.map(id=>byId.get(id)).filter(Boolean);
+  const ids=cases.map(c=>c.id),validIds=new Set(ids);
+  const completed=[...new Set((Array.isArray(saved.completed)?saved.completed:[]).filter(id=>validIds.has(id)))];
+  const total=cases.length,rawIndex=Number.isInteger(saved.index)?saved.index:0;
+  const index=total?Math.max(0,Math.min(total,rawIndex)):0;
+  return {...saved,signature,cases,caseIds:ids,total,index,completed,
+    started:!!saved.started||completed.length>0||index>0,
+    remaining:Math.max(0,total-completed.length),
+    percent:total?Math.round(completed.length/total*100):0};
+}
+function saveF2LLibraryQueue(signature,patch){
+  const queues=readF2LLibraryQueues(),prior=queues[signature]&&typeof queues[signature]==='object'?queues[signature]:{};
+  queues[signature]={...prior,...patch,updatedAt:Date.now()};
+  writeF2LLibraryQueues(queues);
+  return f2lLibraryQueueState(signature);
+}
+function f2lLibraryFilterTitle(){
+  const parts=[];
+  if(LF.level){const level=LF.level==='5'?'F2L Mastery':(L.LEVELS.find(x=>String(x.n)===LF.level)?.name||'Level '+LF.level);parts.push(level);}
+  if(LF.diff)parts.push(LF.diff);
+  if(LF.mastery)parts.push(LF.mastery);
+  if(LF.slot)parts.push(SLOT_NAMES[LF.slot]||LF.slot);
+  if(LF.q)parts.push('Search: '+LF.q.trim());
+  return parts.join(' · ')||'All F2L cases';
+}
+function openF2LLibraryQueue(cases,title,resume){
+  const items=[...new Map((cases||[]).filter(c=>c&&c.verified&&L.byId(c.id)).map(c=>[c.id,c])).values()];
+  if(!items.length){toast('No verified cases match these filters.');return;}
+  const ids=items.map(c=>c.id),signature=f2lLibraryQueueSignature(ids);
+  let state=f2lLibraryQueueState(signature);
+  if(!resume||!state||state.caseIds.join('|')!==ids.join('|')){
+    saveF2LLibraryQueue(signature,{title,caseIds:ids,index:0,completed:[],started:true});
+    state=f2lLibraryQueueState(signature);
+  }else{
+    let index=state.index;
+    if(index>=state.total)index=0;
+    saveF2LLibraryQueue(signature,{title,index,started:true});
+    state=f2lLibraryQueueState(signature);
+  }
+  if(!state||!state.total)return;
+  go('/learn/case/'+state.cases[state.index].id+'?queue=library&queueId='+signature);
+}
+function moveF2LLibraryQueue(signature,currentIndex,direction){
+  const state=f2lLibraryQueueState(signature);
+  if(!state||!state.total){toast('This filtered learning list is no longer available.');return go('/learn?stage=f2l&restore=1');}
+  const index=Math.max(0,Math.min(state.total-1,currentIndex));
+  const completed=new Set(state.completed);
+  if(direction>0){
+    completed.add(state.caseIds[index]);
+    const nextIndex=index+1;
+    saveF2LLibraryQueue(signature,{index:nextIndex,completed:[...completed],started:true});
+    if(nextIndex>=state.total){
+      toast('You completed all '+state.total+' '+state.title+' lessons.');
+      return go('/learn?stage=f2l&restore=1&queueComplete='+signature);
+    }
+    return go('/learn/case/'+state.caseIds[nextIndex]+'?queue=library&queueId='+signature);
+  }
+  const previousIndex=Math.max(0,index-1);
+  saveF2LLibraryQueue(signature,{index:previousIndex,started:true});
+  go('/learn/case/'+state.caseIds[previousIndex]+'?queue=library&queueId='+signature);
 }
 
 function pLearn(parts, q) {
