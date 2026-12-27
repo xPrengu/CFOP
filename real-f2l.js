@@ -113,6 +113,22 @@
     CASE_INDEX.get(sig).push(c);
   });
 
+  function runSignatureSelfTest() {
+    const failures = [];
+    CORE_CASES.forEach(c => {
+      const d = E.SLOT_DEFS.FR;
+      const corner = locPattern(c.start,d.corner);
+      const edge = locPattern(c.start,d.edge);
+      const cp = CORNERS.find(p=>keyVec(p.pos)===keyVec(corner.pos));
+      const ep = EDGES.find(p=>keyVec(p.pos)===keyVec(edge.pos));
+      if (!cp || !ep) { failures.push(c.id + ': unsupported piece position'); return; }
+      const sample = {slot:'FR',cornerPos:cp.name,edgePos:ep.name,cornerColors:corner.colors,edgeColors:edge.colors};
+      if (buildInputSignature(sample)!==caseSignature(c)) failures.push(c.id + ': signature mismatch');
+    });
+    return { cases:CORE_CASES.length, failures };
+  }
+  const SIGNATURE_SELF_TEST = runSignatureSelfTest();
+  if (SIGNATURE_SELF_TEST.failures.length) console.warn('Real Cube F2L signature self-test failed:',SIGNATURE_SELF_TEST.failures);
   function modelFor(slot) {
     return {
       slot:slot || 'FR',
@@ -321,6 +337,12 @@
       });
     }
     function bind() {
+      host.querySelector('.real-f2l-page').addEventListener('click',e=>{
+        if (!e.target.closest('[data-reset-colors]')) return;
+        model.cornerColors = pieceDefaults(model.slot,true,CORNERS.find(p=>p.name===model.cornerPos).pos);
+        model.edgeColors = pieceDefaults(model.slot,false,EDGES.find(p=>p.name===model.edgePos).pos);
+        refreshColorControls(); refreshPreview(); identify();
+      });
       host.querySelector('#rcTargetSlot').addEventListener('change',e=>{
         model = modelFor(e.target.value);
         renderPage();
@@ -346,5 +368,5 @@
     }
     renderPage();
   }
-  window.RealF2L = {render, caseCount:CORE_CASES.length};
+  window.RealF2L = {render, caseCount:CORE_CASES.length, signatureSelfTest:SIGNATURE_SELF_TEST};
 })();
