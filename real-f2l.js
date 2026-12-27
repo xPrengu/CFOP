@@ -20,6 +20,7 @@
   ];
   const SLOT_ROTATIONS = {FR:0,FL:1,BR:3,BL:2};
   const SLOT_NAMES = {FR:'Front right',FL:'Front left',BR:'Back right',BL:'Back left'};
+  const PHYSICAL_SLOTS = Object.keys(SLOT_NAMES);
   const FRONT_ROTATIONS = {F:0,R:1,B:2,L:3};
   const CORE_CASES = L.coreCases().filter(c => c.verified && c.slot === 'FR');
   const CASE_INDEX = new Map();
