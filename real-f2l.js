@@ -115,6 +115,11 @@
 
   function runSignatureSelfTest() {
     const failures = [];
+    Object.keys(SLOT_ROTATIONS).forEach(slot => {
+      const q = SLOT_ROTATIONS[slot];
+      if (keyVec(rotateY(E.SLOT_DEFS[slot].corner,q)) !== keyVec(E.SLOT_DEFS.FR.corner) ||
+          keyVec(rotateY(E.SLOT_DEFS[slot].edge,q)) !== keyVec(E.SLOT_DEFS.FR.edge)) failures.push(slot + ': slot rotation does not normalize to front-right');
+    });
     CORE_CASES.forEach(c => {
       const d = E.SLOT_DEFS.FR;
       const corner = locPattern(c.start,d.corner);
@@ -210,7 +215,7 @@
   function rotationHint(slot) {
     const q = SLOT_ROTATIONS[slot] || 0;
     if (!q) return 'No cube reorientation needed. The target slot is already front-right.';
-    return 'Turn the whole cube in your hands by ' + (q===1?'y':q===2?'y2':"y'") +
+    return 'Turn the whole cube in your hands by ' + (q===1?"y'":q===2?'y2':'y') +
       ' so the selected target slot becomes front-right. This is a viewing reorientation, not a layer move.';
   }
   function resultHTML(model) {
