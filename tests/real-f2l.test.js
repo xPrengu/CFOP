@@ -30,7 +30,7 @@ assert.equal(playback.slots, 4, 'Playback should support all four F2L slots');
 assert.equal(playback.checks, 164, 'Playback should verify all case and slot combinations');
 assert.deepEqual(playback.failures, [], 'Every transformed algorithm should solve its reconstructed target pair');
 assert.equal(inference.checks, 492, 'All cases should recover from each of the three wrong slot choices');
-assert.deepEqual(inference.failures, [], 'The matcher should infer the correct pair even when the slot button is wrong');
+assert.deepEqual(inference.failures, [], 'The matcher must never silently return or play another slot');
 
 console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases indexed across ' + result.slots + ' target slots.');
 
@@ -59,3 +59,12 @@ assert.ok(!playbackStateBlock.includes('E.targetPositions('), 'Playback state mu
 assert.ok(playbackStateBlock.includes('view.caseRef=null'), 'Playback must disable the renderer case highlighter that expects a complete cube');
 const autoPlaybackBlock = realCubeSource.slice(realCubeSource.indexOf('async function stepPlaybackForwardAuto'), realCubeSource.indexOf('function restartPlayback'));
 assert.ok(autoPlaybackBlock.includes('refreshPlaybackPieceHighlight()'), 'Auto playback must refresh pair highlights without normalizing the whole cube');
+
+
+assert.ok(realCubeSource.includes('function findMatchInSlot(model,slot)'), 'Matching should be available for an explicitly selected slot');
+assert.ok(realCubeSource.includes('function findAlternativeMatches(model)'), 'Other-slot detections should be separated from the selected-slot match');
+assert.ok(realCubeSource.includes('return selected?findMatchInSlot(model,selected):null;'), 'The primary matcher must only accept the selected slot');
+assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Alternative slots should require an explicit user action');
+assert.ok(realCubeSource.includes("case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;"), 'The explicit alternate-slot action should update the selected slot');
+assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'The visible notation must match the slot-specific playback sequence');
+assert.ok(realCubeSource.includes('match.slot!==model.slot'), 'Playback must refuse to run a case for a different selected slot');
