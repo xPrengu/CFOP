@@ -496,7 +496,16 @@
     const screenshot2Match=findMatch(screenshot2Fixture);
     const screenshot2CornerSig=signature(position(CORNERS,'UFR').pos,screenshot2Fixture.cornerColors,0,0);
     const screenshot2EdgeSig=signature(position(EDGES,'UB').pos,screenshot2Fixture.edgeColors,0,0);
-    const screenshot2={match:screenshot2Match?screenshot2Match.case.id:null,slot:screenshot2Match?screenshot2Match.slot:null,cornerSig:screenshot2CornerSig,edgeSig:screenshot2EdgeSig};
+    const screenshot2Matrix=[];
+    for(let positionQ=0;positionQ<4;positionQ++){
+      for(let colorQ=0;colorQ<4;colorQ++){
+        const corner=signature(position(CORNERS,'UFR').pos,screenshot2Fixture.cornerColors,positionQ,colorQ);
+        const edge=signature(position(EDGES,'UB').pos,screenshot2Fixture.edgeColors,positionQ,colorQ);
+        const matches=CASE_INDEX.get(corner+'|'+edge)||[];
+        if(matches.length)screenshot2Matrix.push({positionQ,colorQ,cases:matches.map(c=>c.id)});
+      }
+    }
+    const screenshot2={match:screenshot2Match?screenshot2Match.case.id:null,slot:screenshot2Match?screenshot2Match.slot:null,cornerSig:screenshot2CornerSig,edgeSig:screenshot2EdgeSig,matrix:screenshot2Matrix};
     let wrongColorChecks=0;
     for(const face of Object.keys(fr.cornerColors).filter(f=>f!==fr.whiteFace)){
       SIDE_COLOR_IDS.filter(color=>!expected.includes(color)).forEach(color=>{
