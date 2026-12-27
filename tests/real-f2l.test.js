@@ -46,7 +46,7 @@ assert.ok(realCubeSource.includes('const preview=buildPlaybackPreview(model,slot
 assert.ok(realCubeSource.includes('view.setDecor(preview.decor)'), 'Playback must pass the complete tested decoration object to CubeView');
 assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-pair-only-slot-highlight-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
 assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
-assert.ok(realCubeSource.includes('function refreshPlaybackSlotHighlight()'), 'The highlighted pair should be refreshed after each move');
+assert.ok(realCubeSource.includes('function refreshPlaybackSlotHighlight()'), 'The fixed destination highlight should be refreshed after each move');
 assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
 const previewBuilderBlock = realCubeSource.slice(realCubeSource.indexOf('function buildPlaybackPreview(model,slot)'), realCubeSource.indexOf('function sampleModelForCase'));
 assert.ok(previewBuilderBlock.includes('const colorMap={}'), 'The tested preview builder must declare the colorMap passed to CubeView');
@@ -58,7 +58,7 @@ assert.ok(playbackStateBlock.includes('view.setDecor(preview.decor)'), 'Playback
 assert.ok(!playbackStateBlock.includes('E.targetPositions('), 'Playback state must not use full-cube target normalization');
 assert.ok(playbackStateBlock.includes('view.caseRef=null'), 'Playback must disable the renderer case highlighter that expects a complete cube');
 const autoPlaybackBlock = realCubeSource.slice(realCubeSource.indexOf('async function stepPlaybackForwardAuto'), realCubeSource.indexOf('function restartPlayback'));
-assert.ok(autoPlaybackBlock.includes('refreshPlaybackPieceHighlight()'), 'Auto playback must refresh pair highlights without normalizing the whole cube');
+assert.ok(autoPlaybackBlock.includes('refreshPlaybackSlotHighlight()'), 'Auto playback must refresh the fixed destination without normalizing the whole cube');
 
 
 assert.ok(realCubeSource.includes('function findMatchInSlot(model,slot)'), 'Matching should be available for an explicitly selected slot');
