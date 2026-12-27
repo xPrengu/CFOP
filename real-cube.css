@@ -189,3 +189,5 @@
   .rc-real-color-option{min-height:34px;font-size:8px;border-radius:7px}
   .rc-real-color-option i{width:15px;height:15px}
 }
+
+.rc-color-error{color:#fecaca!important;padding:5px 7px;border-radius:6px;background:rgba(127,29,29,.34);font-size:9px}
