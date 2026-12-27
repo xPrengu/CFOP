@@ -47,8 +47,8 @@ assert.equal(stickerColors.screenshot.match, 'f2l-09', 'The exact UBR/UF White-G
 assert.equal(stickerColors.wrongColorChecks, 8, 'Every wrong side-color mutation on the FR corner and edge should be rejected');
 assert.deepEqual(stickerColors.failures, [], 'Exact physical sticker colors should recognize F2L 18 as FR and reject wrong colors');
 assert.equal(generatedSolver.source, 'generated', 'The screenshot pair must use a generated exact-state solution rather than a false library match');
-assert.equal(generatedSolver.rawMatch, 'f2l-31', 'F2L 31 may appear as the closest geometric library pattern');
-assert.equal(generatedSolver.relatedCase, 'f2l-31', 'The result should link the related F2L 31 library case');
+assert.equal(generatedSolver.rawMatch, null, 'The screenshot input must not be falsely accepted as the exact F2L 31 case');
+assert.equal(generatedSolver.relatedCase, 'f2l-31', 'The result may link F2L 31 as a related example in a different orientation');
 assert.deepEqual(generatedSolver.moves, ['F', "U'", 'F2', "U'", 'F'], 'The exact screenshot pair should have the five-move solution');
 assert.equal(generatedSolver.pairSolved, true, 'The generated sequence must solve the selected FR pair');
 assert.equal(generatedSolver.crossSolved, true, 'The generated sequence must preserve the solved cross');
