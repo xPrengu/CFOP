@@ -466,7 +466,7 @@
     if(!screenshotMatch){
       const cornerCandidates=CORE_CASES.filter(c=>caseSignature(c).split('|')[0]===screenshotCornerSig).map(c=>c.id);
       const edgeCandidates=CORE_CASES.filter(c=>caseSignature(c).split('|')[1]===screenshotEdgeSig).map(c=>c.id);
-      failures.push('Screenshot fixture UBR/UF White-Green-Red / Green-Red was not recognized in FR (canonical '+screenshotSlot+'). Corner signature cases: '+cornerCandidates.join(',')+'. Edge signature cases: '+edgeCandidates.join(',')+'.');
+      failures.push('Screenshot fixture UBR/UF White-Green-Red / Green-Red was not recognized in FR (canonical '+screenshotSlot+'). Corner signature cases: '+cornerCandidates.join(',')+'. Edge signature cases: '+edgeCandidates.join(',')+'. Rotation candidates: '+JSON.stringify(screenshotRotationDiagnostics)+'.');
     }
     const expected=pairColorIds('FR').slice().sort((a,b)=>a-b);
     let wrongColorChecks=0;
