@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 
 global.window = global;
 global.Engine = require('../engine.js');
@@ -32,3 +33,10 @@ assert.equal(inference.checks, 492, 'All cases should recover from each of the t
 assert.deepEqual(inference.failures, [], 'The matcher should infer the correct pair even when the slot button is wrong');
 
 console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases indexed across ' + result.slots + ' target slots.');
+
+
+const realCubeSource = fs.readFileSync(require.resolve('../real-f2l.js'), 'utf8');
+assert.match(realCubeSource, /overlay\\.addEventListener\\('click',onOverlayClick,true\\)/, 'Real Cube controls should use one persistent delegated click handler');
+assert.match(realCubeSource, /data-action="start-playback"/, 'The result should expose a guided algorithm action');
+assert.match(realCubeSource, /case 'start-playback': startPlayback\\(\\); break;/, 'The guided algorithm action should start the player');
+assert.match(realCubeSource, /async function stepPlaybackForward\\(\\)/, 'The player should animate a move on demand');
