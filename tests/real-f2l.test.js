@@ -36,10 +36,15 @@ console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases ind
 
 
 const realCubeSource = fs.readFileSync(require.resolve('../real-f2l.js'), 'utf8');
+const indexHtml = fs.readFileSync(require.resolve('../index.html'), 'utf8');
 assert.ok(realCubeSource.includes("overlay.addEventListener('click',onOverlayClick,true)"), 'Real Cube controls should use one persistent delegated click handler');
 assert.ok(realCubeSource.includes('data-action="start-playback"'), 'The result should expose a guided algorithm action');
 assert.ok(realCubeSource.includes("case 'start-playback': startPlayback(); break;"), 'The guided algorithm action should start the player');
 assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The player should animate a move on demand');
+assert.ok(realCubeSource.includes('function buildPlaybackPreview(model,slot)'), 'Playback must build its full renderer payload in a testable helper');
+assert.ok(realCubeSource.includes('const preview=buildPlaybackPreview(model,slot)'), 'Playback must use the same tested preview builder at runtime');
+assert.ok(realCubeSource.includes('view.setDecor(preview.decor)'), 'Playback must pass the complete tested decoration object to CubeView');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-colormap-runtime-20261227-v2'), 'The HTML must load the newly cache-busted Real Cube script');
 assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
 assert.ok(realCubeSource.includes('slotSlots:targetSlots'), 'The initial playback highlight should use direct cubie locations');
 assert.ok(realCubeSource.includes('function refreshPlaybackPieceHighlight()'), 'The highlighted pair should be refreshed after each move');
