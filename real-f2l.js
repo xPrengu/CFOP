@@ -252,20 +252,21 @@
     if(!d)throw new Error('Unknown F2L target slot: '+slot);
     const cornerIds=new Set(E.cubieSlots(d.corner));
     const edgeIds=new Set(E.cubieSlots(d.edge));
-    const centres=new Set(E.FACE_NORMALS.map(n=>E.slotAt(n,n)));
+    // Only the five pair stickers retain their colors. The destination is a fixed
+    // set of board positions, not the moving pair or the placeholder cubies.
     const colorMap={};
     for(let id=0;id<54;id++){
-      colorMap[id]=(centres.has(id)||cornerIds.has(id)||edgeIds.has(id))
+      colorMap[id]=(cornerIds.has(id)||edgeIds.has(id))
         ?'var(--c'+E.colorOfId(id)+')'
         :'#303943';
     }
-    const slotSlots=playbackPieceSlots(state,slot);
+    const slotSlots=new Set(E.cubieSlots(d.corner).concat(E.cubieSlots(d.edge)));
     if(Object.keys(colorMap).length!==54)throw new Error('Playback color map must contain all 54 stickers.');
     if(slotSlots.size!==5)throw new Error('Playback must highlight one corner and one edge.');
     return {
       state,
       decor:{
-        mode:'full',corner:true,edge:true,slot:true,
+        mode:'full',blank:true,corner:true,edge:true,slot:true,
         cornerIds,edgeIds,slotSlots,colorMap
       }
     };
@@ -374,14 +375,24 @@
           if(!preview.decor||!preview.decor.colorMap||Object.keys(preview.decor.colorMap).length!==54){
             failures.push(slot+'/'+c.id+': playback did not produce the 54-sticker color map passed to CubeView');
           }
-          if(preview.decor.slotSlots.size!==5){
-            failures.push(slot+'/'+c.id+': initial preview did not highlight exactly one corner and one edge');
+          const targetSlots=new Set(E.cubieSlots(E.SLOT_DEFS[slot].corner).concat(E.cubieSlots(E.SLOT_DEFS[slot].edge)));
+          const targetKey=[...targetSlots].sort((a,b)=>a-b).join(',');
+          if(!preview.decor.blank)failures.push(slot+'/'+c.id+': playback did not hide unrelated stickers');
+          const colored=Object.entries(preview.decor.colorMap).filter(([,color])=>color!=='#303943').map(([id])=>Number(id));
+          if(colored.length!==5||colored.some(id=>!preview.decor.cornerIds.has(id)&&!preview.decor.edgeIds.has(id))){
+            failures.push(slot+'/'+c.id+': only the five pair stickers should retain their colors');
+          }
+          if([...preview.decor.slotSlots].sort((a,b)=>a-b).join(',')!==targetKey){
+            failures.push(slot+'/'+c.id+': destination highlight did not identify the fixed target slot');
           }
           let stepped=initial;
           moves.forEach((move,index)=>{
             stepped=E.applyMove(stepped,move);
             if(playbackPieceSlots(stepped,match.slot).size!==5){
-              failures.push(slot+'/'+c.id+': pair highlight failed after move '+(index+1));
+              failures.push(slot+'/'+c.id+': pair tracking failed after move '+(index+1));
+            }
+            if([...preview.decor.slotSlots].sort((a,b)=>a-b).join(',')!==targetKey){
+              failures.push(slot+'/'+c.id+': destination highlight moved after move '+(index+1));
             }
           });
           const facts=E.facts(stepped,match.slot);
@@ -707,9 +718,10 @@
       view.setState(preview.state);
       return preview.state;
     }
-    function refreshPlaybackPieceHighlight(){
+    function refreshPlaybackSlotHighlight(){
       if(!playback)return;
-      view.setDecor({slot:true,slotSlots:playbackPieceSlots(view.state,playback.slot)});
+      const target=E.SLOT_DEFS[playback.slot];
+      view.setDecor({slot:true,slotSlots:new Set(E.cubieSlots(target.corner).concat(E.cubieSlots(target.edge)))});
     }
     function switchToSuggestedSlot(physicalSlot){
       if(!PHYSICAL_SLOTS.includes(physicalSlot))return;
@@ -819,7 +831,7 @@
       playbackBusy=true;stopPlaybackAuto();renderPlayback();
       try{
         await view.move(playback.moves[playback.index],playbackSpeed);
-        refreshPlaybackPieceHighlight();
+        refreshPlaybackSlotHighlight();
         playback.index++;playback.error='';
       }catch(error){
         playback.error=error.message||'Could not animate this move.';playback.playing=false;
@@ -830,7 +842,7 @@
       playbackBusy=true;stopPlaybackAuto();renderPlayback();
       try{
         await view.move(E.invMove(playback.moves[playback.index-1]),playbackSpeed);
-        refreshPlaybackPieceHighlight();
+        refreshPlaybackSlotHighlight();
         playback.index--;playback.error='';
       }catch(error){playback.error=error.message||'Could not reverse this move.';}
       finally{playbackBusy=false;renderPlayback();}
@@ -852,7 +864,7 @@
       playbackBusy=true;
       try{
         await view.move(playback.moves[playback.index],playbackSpeed);
-        refreshPlaybackPieceHighlight();
+        refreshPlaybackSlotHighlight();
         playback.index++;playback.error='';
       }catch(error){playback.error=error.message||'Could not animate this move.';playback.playing=false;}
       finally{playbackBusy=false;renderPlayback();}
@@ -860,7 +872,7 @@
     function restartPlayback(){
       if(!playback||playbackBusy)return;
       stopPlaybackAuto();view.setState(playback.initialState);
-      refreshPlaybackPieceHighlight();
+      refreshPlaybackSlotHighlight();
       playback.index=0;playback.userConfirmed=false;renderPlayback();
     }
     function closePlayback(){
