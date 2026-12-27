@@ -1516,7 +1516,6 @@ body[data-page="review"] #app>.panel .btn{white-space:nowrap}
 .logo-cube-host .cubie .f i{inset:5%;border-radius:1px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}
 .logo-cube-host .cubie .f i.corner,.logo-cube-host .cubie .f i.edge{box-shadow:none}
 .logo-label{display:inline-block;white-space:nowrap}
-.home-cube-host .scene{touch-action:pan-y}
 .home-cube-host .cubie{will-change:transform}
 .home-stage-card:disabled{opacity:.55;cursor:wait;transform:none}
 .home-stage-card[aria-pressed="true"] .home-stage-number{color:var(--accent)}
