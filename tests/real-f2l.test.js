@@ -36,7 +36,7 @@ console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases ind
 
 
 const realCubeSource = fs.readFileSync(require.resolve('../real-f2l.js'), 'utf8');
-assert.match(realCubeSource, /overlay\\.addEventListener\\('click',onOverlayClick,true\\)/, 'Real Cube controls should use one persistent delegated click handler');
-assert.match(realCubeSource, /data-action="start-playback"/, 'The result should expose a guided algorithm action');
-assert.match(realCubeSource, /case 'start-playback': startPlayback\\(\\); break;/, 'The guided algorithm action should start the player');
-assert.match(realCubeSource, /async function stepPlaybackForward\\(\\)/, 'The player should animate a move on demand');
+assert.ok(realCubeSource.includes("overlay.addEventListener('click',onOverlayClick,true)"), 'Real Cube controls should use one persistent delegated click handler');
+assert.ok(realCubeSource.includes('data-action="start-playback"'), 'The result should expose a guided algorithm action');
+assert.ok(realCubeSource.includes("case 'start-playback': startPlayback(); break;"), 'The guided algorithm action should start the player');
+assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The player should animate a move on demand');
