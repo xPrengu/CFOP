@@ -44,7 +44,7 @@ assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The 
 assert.ok(realCubeSource.includes('function buildPlaybackPreview(model,slot)'), 'Playback must build its full renderer payload in a testable helper');
 assert.ok(realCubeSource.includes('const preview=buildPlaybackPreview(model,slot)'), 'Playback must use the same tested preview builder at runtime');
 assert.ok(realCubeSource.includes('view.setDecor(preview.decor)'), 'Playback must pass the complete tested decoration object to CubeView');
-assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-colormap-runtime-20261227-v2'), 'The HTML must load the newly cache-busted Real Cube script');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-slot-guard-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
 assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
 assert.ok(realCubeSource.includes('function refreshPlaybackPieceHighlight()'), 'The highlighted pair should be refreshed after each move');
 assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
