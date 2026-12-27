@@ -376,38 +376,28 @@
     return 7;
   }
   function resultHTML(model) {
-    const match=findMatch(model),facts=pairFacts(model);
-    const frontColor=E.COLOR_NAMES[E.FACE_LETTERS.indexOf(model.frontCenterFace)];
-    const rightColor=E.COLOR_NAMES[E.FACE_LETTERS.indexOf(model.rightCenterFace)];
-    const centerSummary='<div class="rc-result-facts"><span>Front: '+esc(frontColor)+'</span><span>Right: '+esc(rightColor)+'</span></div>';
+    const match=findMatch(model);
     if(!match){
       const debug=diagnosticDetails(model);
       return '<div class="ov rc-result rc-result-warn">'+
-        '<div class="rc-result-eyebrow">PAIR NOT RECOGNIZED</div>'+
-        '<b>This input does not match a verified F2L case</b>'+centerSummary+
+        '<div class="rc-case-heading"><span>F2L · INPUT CHECK</span><b>Pair not recognized</b></div>'+
         '<div class="rc-diagnostics">'+
           '<div><span>Expected pair</span><b>'+debug.expected.map(esc).join(' + ')+'</b></div>'+
           '<div><span>Corner / edge</span><b>'+esc(debug.cornerPos)+' / '+esc(debug.edgePos)+'</b></div>'+
-          '<div><span>White / A on corner</span><b>'+esc(debug.whiteFace||'—')+' / '+esc(debug.cornerAFace||'—')+'</b></div>'+
-          '<div><span>A on edge</span><b>'+esc(debug.edgeAFace||'—')+'</b></div>'+
+          '<div><span>White / corner A</span><b>'+esc(debug.whiteFace||'—')+' / '+esc(debug.cornerAFace||'—')+'</b></div>'+
+          '<div><span>Edge A</span><b>'+esc(debug.edgeAFace||'—')+'</b></div>'+
         '</div>'+
-        '<span>Check that the corner and edge belong to the same target pair, that White is marked on the corner, and that A marks the same real color on both pieces. The matcher also checked the other three center-pair combinations.</span>'+
-        '<button class="btn ghost" type="button" data-action="restart">Start over</button>'+
+        '<button class="btn ghost rc-start-over" type="button" data-action="restart">Start over</button>'+
       '</div>';
     }
     const c=match.case;
-    const pair=pairColorIds(match.slot).map(id=>E.COLOR_NAMES[id]);
-    const inferred=match.inferred
-      ?'<div class="rc-inferred">Detected '+pair.map(esc).join(' + ')+' pair. This differs from the selected slot, so the trainer corrected the target automatically.</div>'
-      :'';
     return '<div class="ov rc-result rc-result-good">'+
-      '<div class="rc-result-eyebrow">MATCH FOUND · '+esc(c.classId||c.id)+'</div>'+
-      '<b class="rc-result-name">'+esc(c.name)+'</b>'+centerSummary+inferred+
-      '<div class="rc-result-facts"><span>Pair: '+pair.map(esc).join(' + ')+'</span><span>'+(facts.connected?'Already connected':'Not connected')+'</span><span>White faces '+facts.whiteDirection+'</span></div>'+
-      '<div class="rc-algorithm-block"><small>REFERENCE SOLUTION</small><div class="rc-alg">'+esc(c.alg.join(' '))+'</div></div>'+
-      '<button class="btn primary" type="button" data-action="playback">Perform algorithm on my cube</button>'+
-      '<a class="btn ghost" href="#/learn/case/'+encodeURIComponent(c.id)+'">Study this lesson</a>'+
-      '<small class="rc-result-note">The virtual cube will demonstrate the turns in your center orientation. Follow the same turns on your physical cube.</small>'+
+      '<div class="rc-case-heading"><span>'+esc(c.classId||c.id)+'</span><b>'+esc(c.name)+'</b></div>'+
+      '<div class="rc-result-alg" aria-label="Algorithm">'+c.alg.map(m=>'<span>'+esc(m)+'</span>').join('')+'</div>'+
+      '<div class="rc-result-actions">'+
+        '<button class="btn primary rc-play-start" type="button" data-action="start-playback">Start guided algorithm</button>'+
+        '<a class="rc-lesson-link" href="#/learn/case/'+encodeURIComponent(c.id)+'">Open lesson</a>'+
+      '</div>'+
     '</div>';
   }
 
@@ -450,6 +440,7 @@
     const tools=host.querySelector('#fsTools');
     const overlay=host.querySelector('#fsOv');
     const top=host.querySelector('#fsTop');
+    overlay.addEventListener('click',onOverlayClick,true);
     view=new CubeView(cube,{yaw:-38,drag:scene});
     view.setYaw(-38,-28);
     cameraFrontFace='F';
@@ -542,10 +533,6 @@
       const step=progressStep(model);
       if(step===7){
         overlay.innerHTML=resultHTML(model);
-        const play=overlay.querySelector('[data-action="playback"]');
-        if(play)play.addEventListener('click',startPlayback);
-        const restart=overlay.querySelector('[data-action="restart"]');
-        if(restart)restart.addEventListener('click',resetCalibration);
         return;
       }
       const copy=stepCopy[step],heading=notice||copy[0];
@@ -644,16 +631,28 @@
       return state;
     }
     function startPlayback(){
+      if(playbackBusy)return;
       const match=findMatch(model);
-      if(!match)return;
-      const moves=algorithmForSlot(match.case.alg,match.slot);
-      playback={
-        match,slot:match.slot,moves,index:0,
-        initialState:null,playing:false,
-        userConfirmed:false
-      };
-      playback.initialState=playbackState();
-      renderPlayback();
+      if(!match){
+        notice='The pair no longer matches a verified case. Recheck the selected stickers.';
+        renderPrompt();
+        return;
+      }
+      try{
+        const moves=algorithmForSlot(match.case.alg,match.slot);
+        if(!moves.length)throw new Error('The selected case has no algorithm moves.');
+        playback={match,slot:match.slot,moves,index:0,initialState:null,playing:false,userConfirmed:false,error:''};
+        playback.initialState=playbackState();
+        renderPlayback();
+      }catch(error){
+        playback=null;
+        overlay.innerHTML=
+          '<div class="ov rc-result rc-result-warn">'+
+            '<div class="rc-case-heading"><span>PLAYBACK ERROR</span><b>Could not prepare this algorithm</b></div>'+
+            '<div class="rc-playback-error">'+esc(error.message||'Unknown error')+'</div>'+
+            '<button type="button" class="btn ghost" data-action="restart">Start over</button>'+
+          '</div>';
+      }
     }
     function playbackSolved(){
       if(!playback)return false;
@@ -662,74 +661,86 @@
     function renderPlayback(){
       if(!playback||!alive)return;
       const total=playback.moves.length,index=playback.index;
-      const complete=index>=total;
-      const solved=complete&&playbackSolved();
+      const complete=index>=total,solved=complete&&playbackSolved();
       const move=complete?'DONE':playback.moves[index];
+      const progress=Math.round(index/Math.max(1,total)*100);
+      const error=playback.error?'<div class="rc-playback-error">'+esc(playback.error)+'</div>':'';
       const next=complete
         ?'<div class="rc-playback-finish '+(solved?'good':'warn')+'">'+
-          (solved?'The virtual pair is solved. Now copy the same turns on your physical cube.':'The virtual sequence ended, but the target pair did not validate. Restart and check the input before using it.')+
+          (solved?'Virtual pair solved. Copy the same turns on your physical cube.':'The move sequence ended, but the pair did not validate. Restart the demo.')+
           '</div>'
-        :'<div class="rc-playback-current"><small>TURN '+(index+1)+' / '+total+'</small><b>'+esc(move)+'</b><span>Perform <strong>'+esc(move)+'</strong> on your real cube, then tap Next.</span></div>';
+        :'<div class="rc-playback-current"><small>MOVE '+(index+1)+' / '+total+'</small><b>'+esc(move)+'</b></div>';
       overlay.innerHTML=
         '<div class="ov rc-result rc-playback">'+
-          '<div class="rc-result-eyebrow">FOLLOW ALONG ON YOUR PHYSICAL CUBE</div>'+
-          '<div class="rc-playback-head"><b>'+esc(playback.match.case.name)+'</b><span>'+index+'/'+total+'</span></div>'+
-          '<div class="rc-playback-progress"><i style="width:'+Math.round(index/Math.max(1,total)*100)+'%"></i></div>'+
-          next+
-          '<div class="rc-playback-alg">'+playback.moves.map((m,i)=>'<span class="'+(i<index?'done':i===index?'current':'')+'">'+esc(m)+'</span>').join(' ')+'</div>'+
-          '<div class="rc-playback-speed">'+
-            '<button type="button" data-speed="slow" class="'+(playbackSpeed===720?'on':'')+'">Slow</button>'+
-            '<button type="button" data-speed="normal" class="'+(playbackSpeed===420?'on':'')+'">Normal</button>'+
-            '<button type="button" data-speed="fast" class="'+(playbackSpeed===240?'on':'')+'">Fast</button>'+
-          '</div>'+
+          '<div class="rc-playback-title"><div><span>'+esc(playback.match.case.classId||playback.match.case.id)+'</span><b>'+esc(playback.match.case.name)+'</b></div><small>'+index+'/'+total+'</small></div>'+
+          '<div class="rc-playback-alg">'+playback.moves.map((m,i)=>'<span class="'+(i<index?'done':i===index?'current':'')+'">'+esc(m)+'</span>').join('')+'</div>'+
+          '<div class="rc-playback-progress"><i style="width:'+progress+'%"></i></div>'+
+          next+error+
           '<div class="rc-playback-actions">'+
             '<button type="button" class="btn ghost" data-action="previous" '+(index===0||playbackBusy?'disabled':'')+'>Back</button>'+
             '<button type="button" class="btn primary" data-action="next" '+(complete||playbackBusy?'disabled':'')+'>Next move</button>'+
-            '<button type="button" class="btn ghost" data-action="auto">'+(playback.playing?'Pause':'Auto play')+'</button>'+
+            '<button type="button" class="btn ghost" data-action="auto" '+(playbackBusy?'disabled':'')+'>'+(playback.playing?'Pause':'Auto')+'</button>'+
           '</div>'+
-          '<div class="rc-playback-actions secondary">'+
-            '<button type="button" class="btn ghost" data-action="reset-playback" '+(playbackBusy?'disabled':'')+'>Restart demo</button>'+
-            '<button type="button" class="btn ghost" data-action="close-playback" '+(playbackBusy?'disabled':'')+'>Back to pair</button>'+
-            '<a class="btn ghost" href="#/learn/case/'+encodeURIComponent(playback.match.case.id)+'">Study lesson</a>'+
+          '<div class="rc-playback-footer">'+
+            '<button type="button" data-action="reset-playback" '+(playbackBusy?'disabled':'')+'>Restart</button>'+
+            '<button type="button" data-action="close-playback" '+(playbackBusy?'disabled':'')+'>Back to pair</button>'+
+            '<a href="#/learn/case/'+encodeURIComponent(playback.match.case.id)+'">Lesson</a>'+
           '</div>'+
-          '<small class="rc-result-note">'+(playback.userConfirmed?'You marked this algorithm complete on your physical cube.':'The app animates the virtual cube; turn your handheld cube yourself to match each move.')+'</small>'+
-          (complete?'<button type="button" class="btn primary" data-action="confirm-done">I completed it on my cube</button>':'')+
         '</div>';
-      overlay.querySelectorAll('[data-speed]').forEach(button=>{
-        button.addEventListener('click',()=>{
-          playbackSpeed=button.dataset.speed==='slow'?720:button.dataset.speed==='fast'?240:420;
+    }
+    function onOverlayClick(event){
+      const target=event.target&&event.target.closest?event.target:null;
+      if(!target)return;
+      const speedButton=target.closest('button[data-speed]');
+      const actionButton=target.closest('button[data-action]');
+      const button=speedButton||actionButton;
+      if(!button||!overlay.contains(button)||button.disabled)return;
+      event.preventDefault();
+      event.stopPropagation();
+      try{
+        if(speedButton){
+          playbackSpeed=speedButton.dataset.speed==='slow'?720:speedButton.dataset.speed==='fast'?240:420;
           renderPlayback();
-        });
-      });
-      overlay.querySelector('[data-action="previous"]').addEventListener('click',stepPlaybackBack);
-      overlay.querySelector('[data-action="next"]').addEventListener('click',stepPlaybackForward);
-      overlay.querySelector('[data-action="auto"]').addEventListener('click',togglePlaybackAuto);
-      overlay.querySelector('[data-action="reset-playback"]').addEventListener('click',restartPlayback);
-      overlay.querySelector('[data-action="close-playback"]').addEventListener('click',closePlayback);
-      const done=overlay.querySelector('[data-action="confirm-done"]');
-      if(done)done.addEventListener('click',()=>{playback.userConfirmed=true;renderPlayback();});
+          return;
+        }
+        switch(actionButton.dataset.action){
+          case 'start-playback': startPlayback(); break;
+          case 'restart': resetCalibration(); break;
+          case 'previous': stepPlaybackBack(); break;
+          case 'next': stepPlaybackForward(); break;
+          case 'auto': togglePlaybackAuto(); break;
+          case 'reset-playback': restartPlayback(); break;
+          case 'close-playback': closePlayback(); break;
+          case 'confirm-done':
+            if(playback){playback.userConfirmed=true;renderPlayback();}
+            break;
+        }
+      }catch(error){
+        if(playback){
+          playback.playing=false;playback.error=error.message||'Playback action failed.';renderPlayback();
+        }else{
+          overlay.innerHTML='<div class="ov rc-result rc-result-warn"><b>Could not start playback</b><div class="rc-playback-error">'+esc(error.message||'Unknown error')+'</div></div>';
+        }
+      }
     }
     async function stepPlaybackForward(){
       if(!playback||playbackBusy||playback.index>=playback.moves.length)return;
       playbackBusy=true;stopPlaybackAuto();renderPlayback();
       try{
         await view.move(playback.moves[playback.index],playbackSpeed);
-        playback.index++;
-      }finally{
-        playbackBusy=false;
-        renderPlayback();
-      }
+        playback.index++;playback.error='';
+      }catch(error){
+        playback.error=error.message||'Could not animate this move.';playback.playing=false;
+      }finally{playbackBusy=false;renderPlayback();}
     }
     async function stepPlaybackBack(){
       if(!playback||playbackBusy||playback.index<=0)return;
       playbackBusy=true;stopPlaybackAuto();renderPlayback();
       try{
         await view.move(E.invMove(playback.moves[playback.index-1]),playbackSpeed);
-        playback.index--;
-      }finally{
-        playbackBusy=false;
-        renderPlayback();
-      }
+        playback.index--;playback.error='';
+      }catch(error){playback.error=error.message||'Could not reverse this move.';}
+      finally{playbackBusy=false;renderPlayback();}
     }
     function togglePlaybackAuto(){
       if(!playback)return;
@@ -748,15 +759,17 @@
       playbackBusy=true;
       try{
         await view.move(playback.moves[playback.index],playbackSpeed);
-        playback.index++;
-      }finally{playbackBusy=false;renderPlayback();}
+        playback.index++;playback.error='';
+      }catch(error){playback.error=error.message||'Could not animate this move.';playback.playing=false;}
+      finally{playbackBusy=false;renderPlayback();}
     }
     function restartPlayback(){
-      if(!playback)return;
-      stopPlaybackAuto();playbackBusy=false;view.setState(playback.initialState);
+      if(!playback||playbackBusy)return;
+      stopPlaybackAuto();view.setState(playback.initialState);
       playback.index=0;playback.userConfirmed=false;renderPlayback();
     }
     function closePlayback(){
+      if(playbackBusy)return;
       stopPlaybackAuto();playback=null;view.caseRef=null;
       view.setState(E.solved());
       update();
