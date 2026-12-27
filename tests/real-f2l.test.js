@@ -88,15 +88,15 @@ assert.ok(realCubeSource.includes('function findAlternativeMatches(model)'), 'Ot
 assert.ok(realCubeSource.includes('return selected?findMatchInSlot(model,selected):null;'), 'The primary matcher must only accept the selected slot');
 assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Alternative slots should require an explicit user action');
 assert.ok(realCubeSource.includes("case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;"), 'The explicit alternate-slot action should update the selected slot');
-assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'The visible notation must match the slot-specific playback sequence');
-assert.ok(realCubeSource.includes('match.slot!==model.slot'), 'Playback must refuse to run a case for a different selected slot');
+assert.ok(realCubeSource.includes('const displayAlgorithm=resolution.moves'), 'Visible notation must use the verified library or generated solution');
+assert.ok(realCubeSource.includes('if(E.facts(after,slot).inSlotSolved&&(!crossIsSolved(state)||crossIsSolved(after)))'), 'A library algorithm may only be shown after its pair solution is validated');
 
 assert.ok(realCubeSource.includes('function canonicalSlotToPhysical(slot,q)'), 'Suggested slots must map back to the physical orientation');
 assert.ok(realCubeSource.includes("canonicalSlotToPhysical(canonical,test.q)!==physicalSlot"), 'All 16 physical/canonical slot mappings should round-trip in the orientation test');
 assert.ok(realCubeSource.includes('TARGET SLOT MISMATCH'), 'The user should be warned when the selected slot does not match the entered pieces');
-assert.ok(realCubeSource.includes('No algorithm will run for '), 'A slot mismatch must explicitly block playback');
+assert.ok(realCubeSource.includes('No algorithm will run until you correct the selected pieces'), 'A slot mismatch must explicitly block playback');
 assert.ok(realCubeSource.includes('data-action="switch-slot"'), 'Changing to another slot must require a separate user tap');
-assert.ok(realCubeSource.includes('const displayAlgorithm=algorithmForSlot(c.alg,match.slot)'), 'Displayed moves must match the chosen target slot');
+assert.ok(realCubeSource.includes('const displayAlgorithm=resolution.moves'), 'Displayed moves must come from the validated resolution');
 
 assert.ok(previewBuilderBlock.includes("mode:'full',blank:true"), 'Playback should render unrelated stickers as blank');
 assert.ok(previewBuilderBlock.includes('E.cubieSlots(d.corner).concat(E.cubieSlots(d.edge))'), 'Playback should highlight the fixed destination corner and edge positions');
