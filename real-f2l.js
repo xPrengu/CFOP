@@ -334,8 +334,17 @@
           }
           const initial=previewState({...sample,slot:match.slot});
           const moves=algorithmForSlot(match.case.alg,match.slot);
-          const result=E.applySeq(initial,moves);
-          const facts=E.facts(result,match.slot);
+          if(playbackPieceSlots(initial,match.slot).size!==5){
+            failures.push(slot+'/'+c.id+': initial preview could not locate exactly one corner and one edge');
+          }
+          let stepped=initial;
+          moves.forEach((move,index)=>{
+            stepped=E.applyMove(stepped,move);
+            if(playbackPieceSlots(stepped,match.slot).size!==5){
+              failures.push(slot+'/'+c.id+': pair highlight failed after move '+(index+1));
+            }
+          });
+          const facts=E.facts(stepped,match.slot);
           if(!facts.inSlotSolved)failures.push(slot+'/'+c.id+': transformed algorithm did not solve the target pair');
         }catch(error){
           failures.push(slot+'/'+c.id+': '+error.message);
@@ -780,6 +789,7 @@
       playbackBusy=true;
       try{
         await view.move(playback.moves[playback.index],playbackSpeed);
+        refreshPlaybackPieceHighlight();
         playback.index++;playback.error='';
       }catch(error){playback.error=error.message||'Could not animate this move.';playback.playing=false;}
       finally{playbackBusy=false;renderPlayback();}
