@@ -1,11 +1,11 @@
 // Cube-state engine. Every sticker has an id (its slot in the solved cube).
 // State = array of 54 ids: state[slot] = id of the sticker currently in that slot.
-// Faces order: U R F D L B -> 0..5. Solved colours: U yellow, R red, F green, D white, L orange, B blue.
+// Faces order: U R F D L B -> 0..5. Solved colours: U yellow, R red, F blue, D white, L orange, B green.
 const Engine = (() => {
   const FACE_NORMALS = [[0,1,0],[1,0,0],[0,0,1],[0,-1,0],[-1,0,0],[0,0,-1]];
   const FACE_LETTERS = 'URFDLB';
-  const COLOR_NAMES = ['Yellow','Red','Green','White','Orange','Blue'];
-  const COLOR_LETTERS = ['Y','R','G','W','O','B'];
+  const COLOR_NAMES = ['Yellow','Red','Blue','White','Orange','Green'];
+  const COLOR_LETTERS = ['Y','R','B','W','O','G'];
   const SLOTS = [], SLOT_INDEX = {};
   const key = (p, n) => p.join(',') + '|' + n.join(',');
   for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
