@@ -118,17 +118,43 @@
     return out;
   }
   function findMatch(model) {
-    const q=SLOT_ROTATIONS[model.slot]||0;
+    const preferred=SLOT_NAMES[model.slot]?model.slot:null;
+    const candidates=preferred
+      ?[preferred,...Object.keys(SLOT_NAMES).filter(slot=>slot!==preferred)]
+      :Object.keys(SLOT_NAMES);
     const cornerPos=position(CORNERS,model.cornerPos).pos;
     const edgePos=position(EDGES,model.edgePos).pos;
-    const markers=markerAssignments(model), pair=pairColorIds(model.slot);
-    for(const swap of [false,true]){
-      const c=signature(cornerPos,signatureColors(markers.corner,pair,swap),q);
-      const e=signature(edgePos,signatureColors(markers.edge,pair,swap),q);
-      const matches=CASE_INDEX.get(c+'|'+e);
-      if(matches&&matches.length)return {case:matches[0],swap};
+    const markers=markerAssignments(model);
+    for(const slot of candidates){
+      const q=SLOT_ROTATIONS[slot]||0;
+      const pair=pairColorIds(slot);
+      for(const swap of [false,true]){
+        const c=signature(cornerPos,signatureColors(markers.corner,pair,swap),q);
+        const e=signature(edgePos,signatureColors(markers.edge,pair,swap),q);
+        const matches=CASE_INDEX.get(c+'|'+e);
+        if(matches&&matches.length)return {case:matches[0],swap,slot,q,inferred:slot!==preferred};
+      }
     }
     return null;
+  }
+  function algorithmForSlot(algorithm,slot) {
+    const q=(4-(SLOT_ROTATIONS[slot]||0))%4;
+    const axes={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
+    return algorithm.map(move=>{
+      const base=move[0],suffix=move.slice(1);
+      if(FACE_VECS[base]){
+        return faceOfNormal(rotateY(FACE_VECS[base],q))+suffix;
+      }
+      if(axes[base]){
+        const rotated=rotateY(axes[base],q);
+        const axisIndex=rotated.findIndex(v=>v!==0);
+        const axis='xyz'[axisIndex];
+        if(rotated[axisIndex]>0)return axis+suffix;
+        const inverseSuffix=suffix==="'"?'':suffix===''?"'":suffix;
+        return axis+inverseSuffix;
+      }
+      return move;
+    });
   }
   function pairFacts(model) {
     const cp=position(CORNERS,model.cornerPos).pos;
@@ -147,6 +173,20 @@
       adjacent,connected,shared,
       whiteDirection:whiteFace==='U'?'up':whiteFace==='D'?'down':'side',
       bothTop:cp[1]===1&&ep[1]===1
+    };
+  }
+  function diagnosticDetails(model) {
+    const markers=markerAssignments(model);
+    const expected=pairColorIds(model.slot).map(id=>E.COLOR_NAMES[id]);
+    const facts=pairFacts(model);
+    return {
+      expected,
+      facts,
+      cornerPos:model.cornerPos,
+      edgePos:model.edgePos,
+      whiteFace:model.whiteFace,
+      cornerAFace:Object.keys(markers.corner).find(face=>markers.corner[face]==='A'),
+      edgeAFace:Object.keys(markers.edge).find(face=>markers.edge[face]==='A')
     };
   }
   function markerColorMap(slot) {
@@ -269,6 +309,32 @@
 
   if(ORIENTATION_SELF_TEST.failures.length)console.warn('Real Cube center orientation self-test failed:',ORIENTATION_SELF_TEST.failures);
 
+  function runPlaybackSelfTest(){
+    const failures=[];
+    Object.keys(SLOT_ROTATIONS).forEach(slot=>{
+      CORE_CASES.forEach(c=>{
+        try{
+          const sample=sampleModelForCase(c,slot);
+          const match=findMatch(sample);
+          if(!match||match.case.id!==c.id){
+            failures.push(slot+'/'+c.id+': algorithm playback could not identify its reference case');
+            return;
+          }
+          const initial=previewState({...sample,slot:match.slot});
+          const moves=algorithmForSlot(match.case.alg,match.slot);
+          const result=E.applySeq(initial,moves);
+          const facts=E.facts(result,match.slot);
+          if(!facts.inSlotSolved)failures.push(slot+'/'+c.id+': transformed algorithm did not solve the target pair');
+        }catch(error){
+          failures.push(slot+'/'+c.id+': '+error.message);
+        }
+      });
+    });
+    return {cases:CORE_CASES.length,slots:Object.keys(SLOT_ROTATIONS).length,checks:CORE_CASES.length*Object.keys(SLOT_ROTATIONS).length,failures};
+  }
+  const PLAYBACK_SELF_TEST=runPlaybackSelfTest();
+  if(PLAYBACK_SELF_TEST.failures.length)console.warn('Real Cube algorithm playback self-test failed:',PLAYBACK_SELF_TEST.failures);
+
   function positionOptions(list,value) {
     return list.map(p=>'<option value="'+p.name+'"'+(p.name===value?' selected':'')+'>'+p.name+'</option>').join('');
   }
@@ -296,20 +362,33 @@
     const rightColor=E.COLOR_NAMES[E.FACE_LETTERS.indexOf(model.rightCenterFace)];
     const centerSummary='<div class="rc-result-facts"><span>Front: '+esc(frontColor)+'</span><span>Right: '+esc(rightColor)+'</span></div>';
     if(!match){
+      const debug=diagnosticDetails(model);
       return '<div class="ov rc-result rc-result-warn">'+
-        '<div class="rc-result-eyebrow">NO EXACT MATCH</div>'+
-        '<b>Pair not recognized</b>'+centerSummary+
-        '<span>Check the selected front and right centers, then confirm A marks the same physical color on both pieces. Use Undo to correct the last tap.</span>'+
+        '<div class="rc-result-eyebrow">PAIR NOT RECOGNIZED</div>'+
+        '<b>This input does not match a verified F2L case</b>'+centerSummary+
+        '<div class="rc-diagnostics">'+
+          '<div><span>Expected pair</span><b>'+debug.expected.map(esc).join(' + ')+'</b></div>'+
+          '<div><span>Corner / edge</span><b>'+esc(debug.cornerPos)+' / '+esc(debug.edgePos)+'</b></div>'+
+          '<div><span>White / A on corner</span><b>'+esc(debug.whiteFace||'—')+' / '+esc(debug.cornerAFace||'—')+'</b></div>'+
+          '<div><span>A on edge</span><b>'+esc(debug.edgeAFace||'—')+'</b></div>'+
+        '</div>'+
+        '<span>Check that the corner and edge belong to the same target pair, that White is marked on the corner, and that A marks the same real color on both pieces. The matcher also checked the other three center-pair combinations.</span>'+
+        '<button class="btn ghost" type="button" data-action="restart">Start over</button>'+
       '</div>';
     }
     const c=match.case;
+    const pair=pairColorIds(match.slot).map(id=>E.COLOR_NAMES[id]);
+    const inferred=match.inferred
+      ?'<div class="rc-inferred">Detected '+pair.map(esc).join(' + ')+' pair. This differs from the selected slot, so the trainer corrected the target automatically.</div>'
+      :'';
     return '<div class="ov rc-result rc-result-good">'+
       '<div class="rc-result-eyebrow">MATCH FOUND · '+esc(c.classId||c.id)+'</div>'+
-      '<b class="rc-result-name">'+esc(c.name)+'</b>'+centerSummary+
+      '<b class="rc-result-name">'+esc(c.name)+'</b>'+centerSummary+inferred+
+      '<div class="rc-result-facts"><span>Pair: '+pair.map(esc).join(' + ')+'</span><span>'+(facts.connected?'Already connected':'Not connected')+'</span><span>White faces '+facts.whiteDirection+'</span></div>'+
       '<div class="rc-algorithm-block"><small>REFERENCE SOLUTION</small><div class="rc-alg">'+esc(c.alg.join(' '))+'</div></div>'+
-      '<div class="rc-result-facts"><span>'+(facts.connected?'Already connected':'Not connected')+'</span><span>White faces '+facts.whiteDirection+'</span></div>'+
-      '<a class="btn primary" href="#/learn/case/'+encodeURIComponent(c.id)+'">Study case</a>'+
-      '<small class="rc-result-note">Pair-level reference. Check your cross and other solved slots before using the algorithm.</small>'+
+      '<button class="btn primary" type="button" data-action="playback">Perform algorithm on my cube</button>'+
+      '<a class="btn ghost" href="#/learn/case/'+encodeURIComponent(c.id)+'">Study this lesson</a>'+
+      '<small class="rc-result-note">The virtual cube will demonstrate the turns in your center orientation. Follow the same turns on your physical cube.</small>'+
     '</div>';
   }
 
@@ -321,7 +400,7 @@
       link.href='./real-cube.css?v=center-orientation-blue-front-green-back-20261227';
       document.head.appendChild(link);
     }
-    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F';
+    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
     const slotKeys=Object.keys(SLOT_NAMES);
     const stepCopy=[
       ['Choose your FRONT center','Keep yellow on top. Rotate the virtual cube and tap the center color facing you on your real cube.'],
@@ -444,6 +523,10 @@
       const step=progressStep(model);
       if(step===7){
         overlay.innerHTML=resultHTML(model);
+        const play=overlay.querySelector('[data-action="playback"]');
+        if(play)play.addEventListener('click',startPlayback);
+        const restart=overlay.querySelector('[data-action="restart"]');
+        if(restart)restart.addEventListener('click',resetCalibration);
         return;
       }
       const copy=stepCopy[step],heading=notice||copy[0];
@@ -479,6 +562,7 @@
     }
     function update(){
       if(!alive)return;
+      if(playback){renderPlayback();return;}
       syncOrientationCamera();
       decorateCube();
       const step=progressStep(model);
@@ -496,17 +580,169 @@
       update();
     }
     function resetPair(){
-      model=modelFor(model.physicalSlot);
+      stopPlaybackAuto();
+      playback=null;
+      model=modelFor(model.physicalSlot,model.orientationQ,model.frontCenterFace,model.rightCenterFace);
       history=[];
       notice='';
       update();
+    }
+    function resetCalibration(){
+      stopPlaybackAuto();playback=null;
+      model=modelFor('FR');history=[];notice='';
+      view.setState(E.solved());view.caseRef=null;update();
     }
     function reject(message){
       notice=message;
       renderPrompt();
     }
+    function stopPlaybackAuto(){
+      if(playbackTimer)clearTimeout(playbackTimer);
+      playbackTimer=null;
+      if(playback)playback.playing=false;
+    }
+    function playbackState(){
+      const match=playback.match,slot=match.slot;
+      const state=previewState({...model,slot});
+      const d=E.SLOT_DEFS[slot];
+      const cornerIds=new Set(E.cubieSlots(d.corner));
+      const edgeIds=new Set(E.cubieSlots(d.edge));
+      const centres=new Set(E.FACE_NORMALS.map(n=>E.slotAt(n,n)));
+      const colourMap={};
+      for(let id=0;id<54;id++){
+        if(centres.has(id))colourMap[id]='var(--c'+E.colorOfId(id)+')';
+        else if(cornerIds.has(id)||edgeIds.has(id))colourMap[id]='var(--c'+E.colorOfId(id)+')';
+        else colourMap[id]='#303943';
+      }
+      view.caseRef={slot};
+      view.setDecor({
+        mode:'full',corner:true,edge:true,slot:true,
+        cornerIds,edgeIds,
+        slotSlots:new Set(E.targetPositions(state,slot)),
+        colorMap
+      });
+      view.setState(state);
+      return state;
+    }
+    function startPlayback(){
+      const match=findMatch(model);
+      if(!match)return;
+      const moves=algorithmForSlot(match.case.alg,match.slot);
+      playback={
+        match,slot:match.slot,moves,index:0,
+        initialState:playbackState(),playing:false,
+        userConfirmed:false
+      };
+      renderPlayback();
+    }
+    function playbackSolved(){
+      if(!playback)return false;
+      return E.facts(view.state,playback.slot).inSlotSolved;
+    }
+    function renderPlayback(){
+      if(!playback||!alive)return;
+      const total=playback.moves.length,index=playback.index;
+      const complete=index>=total;
+      const solved=complete&&playbackSolved();
+      const move=complete?'DONE':playback.moves[index];
+      const next=complete
+        ?'<div class="rc-playback-finish '+(solved?'good':'warn')+'">'+
+          (solved?'The virtual pair is solved. Now copy the same turns on your physical cube.':'The virtual sequence ended, but the target pair did not validate. Restart and check the input before using it.')+
+          '</div>'
+        :'<div class="rc-playback-current"><small>TURN '+(index+1)+' / '+total+'</small><b>'+esc(move)+'</b><span>Perform <strong>'+esc(move)+'</strong> on your real cube, then tap Next.</span></div>';
+      overlay.innerHTML=
+        '<div class="ov rc-result rc-playback">'+
+          '<div class="rc-result-eyebrow">FOLLOW ALONG ON YOUR PHYSICAL CUBE</div>'+
+          '<div class="rc-playback-head"><b>'+esc(playback.match.case.name)+'</b><span>'+index+'/'+total+'</span></div>'+
+          '<div class="rc-playback-progress"><i style="width:'+Math.round(index/Math.max(1,total)*100)+'%"></i></div>'+
+          next+
+          '<div class="rc-playback-alg">'+playback.moves.map((m,i)=>'<span class="'+(i<index?'done':i===index?'current':'')+'">'+esc(m)+'</span>').join(' ')+'</div>'+
+          '<div class="rc-playback-speed">'+
+            '<button type="button" data-speed="slow" class="'+(playbackSpeed===720?'on':'')+'">Slow</button>'+
+            '<button type="button" data-speed="normal" class="'+(playbackSpeed===420?'on':'')+'">Normal</button>'+
+            '<button type="button" data-speed="fast" class="'+(playbackSpeed===240?'on':'')+'">Fast</button>'+
+          '</div>'+
+          '<div class="rc-playback-actions">'+
+            '<button type="button" class="btn ghost" data-action="previous" '+(index===0||playbackBusy?'disabled':'')+'>Back</button>'+
+            '<button type="button" class="btn primary" data-action="next" '+(complete||playbackBusy?'disabled':'')+'>Next move</button>'+
+            '<button type="button" class="btn ghost" data-action="auto">'+(playback.playing?'Pause':'Auto play')+'</button>'+
+          '</div>'+
+          '<div class="rc-playback-actions secondary">'+
+            '<button type="button" class="btn ghost" data-action="reset-playback">Restart demo</button>'+
+            '<button type="button" class="btn ghost" data-action="close-playback">Back to pair</button>'+
+            '<a class="btn ghost" href="#/learn/case/'+encodeURIComponent(playback.match.case.id)+'">Study lesson</a>'+
+          '</div>'+
+          '<small class="rc-result-note">'+(playback.userConfirmed?'You marked this algorithm complete on your physical cube.':'The app animates the virtual cube; turn your handheld cube yourself to match each move.')+'</small>'+
+          (complete?'<button type="button" class="btn primary" data-action="confirm-done">I completed it on my cube</button>':'')+
+        '</div>';
+      overlay.querySelectorAll('[data-speed]').forEach(button=>{
+        button.addEventListener('click',()=>{
+          playbackSpeed=button.dataset.speed==='slow'?720:button.dataset.speed==='fast'?240:420;
+          renderPlayback();
+        });
+      });
+      overlay.querySelector('[data-action="previous"]').addEventListener('click',stepPlaybackBack);
+      overlay.querySelector('[data-action="next"]').addEventListener('click',stepPlaybackForward);
+      overlay.querySelector('[data-action="auto"]').addEventListener('click',togglePlaybackAuto);
+      overlay.querySelector('[data-action="reset-playback"]').addEventListener('click',restartPlayback);
+      overlay.querySelector('[data-action="close-playback"]').addEventListener('click',closePlayback);
+      const done=overlay.querySelector('[data-action="confirm-done"]');
+      if(done)done.addEventListener('click',()=>{playback.userConfirmed=true;renderPlayback();});
+    }
+    async function stepPlaybackForward(){
+      if(!playback||playbackBusy||playback.index>=playback.moves.length)return;
+      playbackBusy=true;stopPlaybackAuto();renderPlayback();
+      try{
+        await view.move(playback.moves[playback.index],playbackSpeed);
+        playback.index++;
+      }finally{
+        playbackBusy=false;
+        renderPlayback();
+      }
+    }
+    async function stepPlaybackBack(){
+      if(!playback||playbackBusy||playback.index<=0)return;
+      playbackBusy=true;stopPlaybackAuto();renderPlayback();
+      try{
+        await view.move(E.invMove(playback.moves[playback.index-1]),playbackSpeed);
+        playback.index--;
+      }finally{
+        playbackBusy=false;
+        renderPlayback();
+      }
+    }
+    function togglePlaybackAuto(){
+      if(!playback)return;
+      if(playback.playing){stopPlaybackAuto();renderPlayback();return;}
+      playback.playing=true;renderPlayback();
+      const run=async()=>{
+        if(!playback||!playback.playing)return;
+        if(playback.index>=playback.moves.length){stopPlaybackAuto();renderPlayback();return;}
+        await stepPlaybackForwardAuto();
+        if(playback&&playback.playing)playbackTimer=setTimeout(run,180);
+      };
+      run();
+    }
+    async function stepPlaybackForwardAuto(){
+      if(!playback||playbackBusy||playback.index>=playback.moves.length)return;
+      playbackBusy=true;
+      try{
+        await view.move(playback.moves[playback.index],playbackSpeed);
+        playback.index++;
+      }finally{playbackBusy=false;renderPlayback();}
+    }
+    function restartPlayback(){
+      if(!playback)return;
+      stopPlaybackAuto();playbackBusy=false;view.setState(playback.initialState);
+      playback.index=0;playback.userConfirmed=false;renderPlayback();
+    }
+    function closePlayback(){
+      stopPlaybackAuto();playback=null;view.caseRef=null;
+      view.setState(E.solved());
+      update();
+    }
     function onStickerTap(index,event){
-      if(!alive||dragged||progressStep(model)===7)return;
+      if(!alive||dragged||playback||progressStep(model)===7)return;
       const pos=E.SLOTS[index].pos;
       const name=E.pieceName(pos);
       const face=faceOfNormal(E.SLOTS[index].normal);
@@ -575,6 +811,7 @@
     update();
     return ()=>{
       alive=false;
+      stopPlaybackAuto();
       if(view&&view.root)view.root.innerHTML='';
       scene.replaceChildren();
     };
