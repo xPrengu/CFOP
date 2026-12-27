@@ -470,7 +470,7 @@
         if(reset.slot!==expectedSlot)failures.push(label+': canonical slot was not recalculated correctly');
         if(reset.cornerPos||reset.edgePos||reset.whiteFace||Object.keys(reset.cornerColors).length||Object.keys(reset.edgeColors).length)
           failures.push(label+': pair inputs were not cleared');
-        if(progressStep(reset)!==2)failures.push(label+': reset should return to input 3/7 while keeping both centers');
+        if(progressStep(reset)!==2)failures.push(label+': reset should return to input 3/9 while keeping both centers');
       });
     });
     return {checks:PHYSICAL_SLOTS.length*orientations.length,failures};
@@ -478,6 +478,17 @@
   const RESET_SELF_TEST=runResetSelfTest();
   if(RESET_SELF_TEST.failures.length)console.warn('Real Cube reset self-test failed:',RESET_SELF_TEST.failures);
 
+  function nextStickerColorTarget(model) {
+    const corner=position(CORNERS,model.cornerPos);
+    const edge=position(EDGES,model.edgePos);
+    if(!corner||!edge||!model.whiteFace)return null;
+    const cornerColors=model.cornerColors||{},edgeColors=model.edgeColors||{};
+    const cornerFace=faceList(corner.pos).find(face=>face!==model.whiteFace&&!Object.prototype.hasOwnProperty.call(cornerColors,face));
+    if(cornerFace)return {piece:'corner',pieceName:model.cornerPos,face:cornerFace};
+    const edgeFace=faceList(edge.pos).find(face=>!Object.prototype.hasOwnProperty.call(edgeColors,face));
+    if(edgeFace)return {piece:'edge',pieceName:model.edgePos,face:edgeFace};
+    return null;
+  }
   function progressStep(model) {
     if(!model.frontCenterFace)return 0;
     if(!model.rightCenterFace)return 1;
@@ -513,8 +524,9 @@
         '<div class="rc-diagnostics">'+
           '<div><span>Expected pair</span><b>'+debug.expected.map(esc).join(' + ')+'</b></div>'+
           '<div><span>Corner / edge</span><b>'+esc(debug.cornerPos)+' / '+esc(debug.edgePos)+'</b></div>'+
-          '<div><span>White / corner A</span><b>'+esc(debug.whiteFace||'—')+' / '+esc(debug.cornerAFace||'—')+'</b></div>'+
-          '<div><span>Edge A</span><b>'+esc(debug.edgeAFace||'—')+'</b></div>'+
+          '<div><span>White sticker</span><b>'+esc(debug.whiteFace||'—')+'</b></div>'+
+          '<div><span>Corner colors</span><b>'+esc(debug.cornerColors.join(' · ')||'—')+'</b></div>'+
+          '<div><span>Edge colors</span><b>'+esc(debug.edgeColors.join(' · ')||'—')+'</b></div>'+
         '</div>'+
         '<button class="btn ghost rc-start-over" type="button" data-action="restart">Start over</button>'+
       '</div>';
@@ -539,17 +551,15 @@
       link.href='./real-cube.css?v=real-cube-slot-guard-20261227';
       document.head.appendChild(link);
     }
-    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
+    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',pendingColorTarget=null,dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
     const slotKeys=Object.keys(SLOT_NAMES);
     const stepCopy=[
-      ['Choose your FRONT center','Keep yellow on top. Rotate the virtual cube and tap the center color facing you on your real cube.'],
-      ['Choose your RIGHT center','Tap the center color on the right side of your real cube. The trainer checks that the centers are adjacent.'],
-      ['Tap a corner piece','Select the location of the corner in your real cube.'],
-      ['Tap an edge piece','Select the location of its matching edge in your real cube.'],
-      ['Tap the white sticker','Rotate the cube to expose the white sticker on that corner.'],
-      ['Mark color A on the corner','Tap either non-white sticker on the selected corner.'],
-      ['Find A on the edge','Tap the edge sticker with the same real color.'],
-      ['Pair identified','The matching F2L case is ready.']
+      ['Choose your FRONT center','Keep yellow on top. Tap the center color facing you on your real cube.'],
+      ['Choose your RIGHT center','Tap the center color on the right side of your real cube.'],
+      ['Tap a corner piece','Select the corner piece you want to pair.'],
+      ['Tap an edge piece','Select the edge piece that belongs with that corner.'],
+      ['Mark the white sticker','Tap the face of the white sticker on your selected corner.']
+    ];
     ];
 
     host.innerHTML=
@@ -583,7 +593,7 @@
       '<div class="cross-fs-head rc-real-head">'+
         '<button class="fsback" id="rcExit" type="button" aria-label="Exit Real Cube">‹</button>'+
         '<div class="cross-fs-title"><b>REAL CUBE · F2L</b><small>Match your center colors, then tap the pair</small></div>'+
-        '<div class="cross-fs-metrics"><div><b id="rcProgress">0/7</b><small>INPUTS</small></div></div>'+
+        '<div class="cross-fs-metrics"><div><b id="rcProgress">0/9</b><small>INPUTS</small></div></div>'+
       '</div>';
     top.querySelector('#rcExit').addEventListener('click',()=>{location.hash='#/home';});
 
