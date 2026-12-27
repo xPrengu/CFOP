@@ -457,16 +457,27 @@
     const screenshotMatch=findMatch(screenshotFixture);
     const screenshotCornerSig=signature(position(CORNERS,'UBR').pos,screenshotFixture.cornerColors,SLOT_ROTATIONS[screenshotSlot]);
     const screenshotEdgeSig=signature(position(EDGES,'UF').pos,screenshotFixture.edgeColors,SLOT_ROTATIONS[screenshotSlot]);
-    const screenshotRotationDiagnostics=[0,1,2,3].map(rotation=>{
-      const corner=signature(position(CORNERS,'UBR').pos,screenshotFixture.cornerColors,rotation);
-      const edge=signature(position(EDGES,'UF').pos,screenshotFixture.edgeColors,rotation);
-      return {rotation,cases:(CASE_INDEX.get(corner+'|'+edge)||[]).map(c=>c.id)};
-    });
+    const screenshotRotationDiagnostics=[];
+    for(let positionQ=0;positionQ<4;positionQ++){
+      for(let colorQ=0;colorQ<4;colorQ++){
+        const separated=(pos,colors)=>{
+          const normalizedPos=rotateY(pos,positionQ),normalizedColors={};
+          Object.keys(colors).forEach(face=>{
+            const targetFace=faceOfNormal(rotateY(FACE_VECS[face],positionQ));
+            normalizedColors[targetFace]=rotateColor(colors[face],colorQ);
+          });
+          return vecKey(normalizedPos)+':'+Object.keys(normalizedColors).sort().map(face=>face+'='+normalizedColors[face]).join(',');
+        };
+        const corner=separated(position(CORNERS,'UBR').pos,screenshotFixture.cornerColors);
+        const edge=separated(position(EDGES,'UF').pos,screenshotFixture.edgeColors);
+        screenshotRotationDiagnostics.push({positionQ,colorQ,cases:(CASE_INDEX.get(corner+'|'+edge)||[]).map(c=>c.id)});
+      }
+    }
     if(screenshotSlot!=='BR')failures.push('Screenshot fixture: physical FR with Red-front/Green-right should normalize to canonical BR, got '+screenshotSlot+'.');
     if(!screenshotMatch){
       const cornerCandidates=CORE_CASES.filter(c=>caseSignature(c).split('|')[0]===screenshotCornerSig).map(c=>c.id);
       const edgeCandidates=CORE_CASES.filter(c=>caseSignature(c).split('|')[1]===screenshotEdgeSig).map(c=>c.id);
-      failures.push('Screenshot fixture UBR/UF White-Green-Red / Green-Red was not recognized in FR (canonical '+screenshotSlot+'). Corner signature cases: '+cornerCandidates.join(',')+'. Edge signature cases: '+edgeCandidates.join(',')+'. Rotation candidates: '+JSON.stringify(screenshotRotationDiagnostics)+'.');
+      failures.push('Screenshot fixture UBR/UF White-Green-Red / Green-Red was not recognized in FR (canonical '+screenshotSlot+'). Corner signature cases: '+cornerCandidates.join(',')+'. Edge signature cases: '+edgeCandidates.join(',')+'. Position/color rotation matrix: '+JSON.stringify(screenshotRotationDiagnostics.filter(item=>item.cases.length||item.positionQ===0&&item.colorQ===0))+'.');
     }
     const expected=pairColorIds('FR').slice().sort((a,b)=>a-b);
     let wrongColorChecks=0;
