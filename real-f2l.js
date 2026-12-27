@@ -24,7 +24,7 @@
   const FRONT_ROTATIONS = {F:0,R:1,B:2,L:3};
   const CORE_CASES = L.coreCases().filter(c => c.verified && c.slot === 'FR');
   const CASE_INDEX = new Map();
-  const COLORS = {white:'#f7f9fc',a:'#52c8e8',b:'#f0a35b'};
+  const SIDE_COLOR_IDS = [1,2,4,5];
 
   function vecKey(v) { return v.join(','); }
   function faceOfNormal(v) {
@@ -99,43 +99,40 @@
     CASE_INDEX.get(sig).push(c);
   });
 
-  function markerAssignments(model) {
-    const cornerFaces=faceList(position(CORNERS,model.cornerPos).pos);
-    const edgeFaces=faceList(position(EDGES,model.edgePos).pos);
-    const white=cornerFaces.includes(model.whiteFace)?model.whiteFace:cornerFaces[0];
-    const cornerA=cornerFaces.includes(model.cornerAFace)&&model.cornerAFace!==white
-      ?model.cornerAFace:cornerFaces.find(f=>f!==white);
-    const cornerB=cornerFaces.find(f=>f!==white&&f!==cornerA);
-    const edgeA=edgeFaces.includes(model.edgeAFace)?model.edgeAFace:edgeFaces[0];
-    const edgeB=edgeFaces.find(f=>f!==edgeA);
+  function modelColorMaps(model) {
     return {
-      corner:Object.fromEntries([[white,'W'],[cornerA,'A'],[cornerB,'B']]),
-      edge:Object.fromEntries([[edgeA,'A'],[edgeB,'B']])
+      corner:model.cornerColors||{},
+      edge:model.edgeColors||{}
     };
   }
-  function signatureColors(markers,pair,swap) {
-    const a=swap?pair[1]:pair[0], b=swap?pair[0]:pair[1], out={};
-    Object.keys(markers).forEach(face=>{
-      out[face]=markers[face]==='W'?3:markers[face]==='A'?a:b;
-    });
-    return out;
+  function hasExactStickerColors(model,slot) {
+    const cp=position(CORNERS,model.cornerPos);
+    const ep=position(EDGES,model.edgePos);
+    if(!cp||!ep||!model.whiteFace)return false;
+    const maps=modelColorMaps(model),cornerFaces=faceList(cp.pos),edgeFaces=faceList(ep.pos);
+    const corner=maps.corner,edge=maps.edge;
+    if(!cornerFaces.includes(model.whiteFace)||corner[model.whiteFace]!==3)return false;
+    if(Object.keys(corner).length!==3||Object.keys(edge).length!==2)return false;
+    if(!cornerFaces.every(face=>Number.isInteger(corner[face])&&corner[face]>=0&&corner[face]<=5))return false;
+    if(!edgeFaces.every(face=>Number.isInteger(edge[face])&&edge[face]>=0&&edge[face]<=5))return false;
+    const expected=pairColorIds(slot).slice().sort((a,b)=>a-b);
+    const cornerSide=cornerFaces.filter(face=>face!==model.whiteFace).map(face=>corner[face]).sort((a,b)=>a-b);
+    const edgeSide=edgeFaces.map(face=>edge[face]).sort((a,b)=>a-b);
+    if(cornerSide.length!==2||edgeSide.length!==2)return false;
+    if(cornerSide.some(color=>!SIDE_COLOR_IDS.includes(color))||edgeSide.some(color=>!SIDE_COLOR_IDS.includes(color)))return false;
+    if(cornerSide[0]===cornerSide[1]||edgeSide[0]===edgeSide[1])return false;
+    return cornerSide.join(',')===expected.join(',')&&edgeSide.join(',')===expected.join(',');
   }
   function findMatchInSlot(model,slot) {
-    if(!SLOT_NAMES[slot])return null;
+    if(!SLOT_NAMES[slot]||!hasExactStickerColors(model,slot))return null;
     const q=SLOT_ROTATIONS[slot]||0;
     const cornerPos=position(CORNERS,model.cornerPos).pos;
     const edgePos=position(EDGES,model.edgePos).pos;
-    const markers=markerAssignments(model);
-    const pair=pairColorIds(slot);
-    for(const swap of [false,true]){
-      const c=signature(cornerPos,signatureColors(markers.corner,pair,swap),q);
-      const e=signature(edgePos,signatureColors(markers.edge,pair,swap),q);
-      const matches=CASE_INDEX.get(c+'|'+e);
-      if(matches&&matches.length)return {case:matches[0],swap,slot,q};
-    }
-    return null;
+    const c=signature(cornerPos,model.cornerColors,q);
+    const e=signature(edgePos,model.edgeColors,q);
+    const matches=CASE_INDEX.get(c+'|'+e);
+    return matches&&matches.length?{case:matches[0],slot,q}:null;
   }
-  // Never silently accept a case for a different slot than the user selected.
   function findMatch(model) {
     const selected=SLOT_NAMES[model.slot]?model.slot:null;
     return selected?findMatchInSlot(model,selected):null;
@@ -176,8 +173,8 @@
         ep[0]*n[0]+ep[1]*n[1]+ep[2]*n[2]===1;
     });
     const adjacent=diff.filter(v=>v!==0).length===1&&diff.reduce((a,b)=>a+b,0)===1;
-    const markers=markerAssignments(model);
-    const connected=adjacent&&shared.length===2&&shared.every(f=>markers.corner[f]===markers.edge[f]);
+    const corner=model.cornerColors||{},edge=model.edgeColors||{};
+    const connected=adjacent&&shared.length===2&&shared.every(face=>corner[face]!==undefined&&corner[face]===edge[face]);
     const whiteFace=model.whiteFace||faceList(cp)[0];
     return {
       adjacent,connected,shared,
@@ -186,27 +183,15 @@
     };
   }
   function diagnosticDetails(model) {
-    const markers=markerAssignments(model);
     const expected=pairColorIds(model.slot).map(id=>E.COLOR_NAMES[id]);
     const facts=pairFacts(model);
+    const colorNames=map=>Object.keys(map||{}).map(face=>face+': '+E.COLOR_NAMES[map[face]]);
     return {
-      expected,
-      facts,
-      cornerPos:model.cornerPos,
-      edgePos:model.edgePos,
+      expected,facts,cornerPos:model.cornerPos,edgePos:model.edgePos,
       whiteFace:model.whiteFace,
-      cornerAFace:Object.keys(markers.corner).find(face=>markers.corner[face]==='A'),
-      edgeAFace:Object.keys(markers.edge).find(face=>markers.edge[face]==='A')
+      cornerColors:colorNames(model.cornerColors),
+      edgeColors:colorNames(model.edgeColors)
     };
-  }
-  function markerColorMap(slot) {
-    const pair=pairColorIds(slot), cornerIds=E.cubieSlots(E.SLOT_DEFS[slot].corner), edgeIds=E.cubieSlots(E.SLOT_DEFS[slot].edge);
-    const out={};
-    cornerIds.concat(edgeIds).forEach(id=>{
-      const color=E.colorOfId(id);
-      out[id]=color===3?COLORS.white:color===pair[0]?'var(--rc-a)':'var(--rc-b)';
-    });
-    return out;
   }
   // The temporary playback state only models the selected pair; unrelated stickers are placeholders.
   // Locate the two cubies directly instead of calling Engine.targetPositions(), which normalizes a full cube.
@@ -221,22 +206,22 @@
   }
 
   function previewState(model) {
-    const pair=pairColorIds(model.slot), d=E.SLOT_DEFS[model.slot];
-    const cornerIds=E.cubieSlots(d.corner), edgeIds=E.cubieSlots(d.edge);
-    const markers=markerAssignments(model), usedSlots=new Set(), stickerToSlot=new Map();
-    const cornerPos=position(CORNERS,model.cornerPos).pos, edgePos=position(EDGES,model.edgePos).pos;
-    const cornerByColor=new Map([[3,cornerIds.find(id=>E.colorOfId(id)===3)],[pair[0],cornerIds.find(id=>E.colorOfId(id)===pair[0])],[pair[1],cornerIds.find(id=>E.colorOfId(id)===pair[1])]]);
-    const edgeByColor=new Map([[pair[0],edgeIds.find(id=>E.colorOfId(id)===pair[0])],[pair[1],edgeIds.find(id=>E.colorOfId(id)===pair[1])]]);
-    function place(pos,faceMarkers,idsByMarker) {
-      Object.keys(faceMarkers).forEach(face=>{
-        const marker=faceMarkers[face];
-        const id=idsByMarker.get(marker==='W'?3:marker==='A'?pair[0]:pair[1]);
+    const d=E.SLOT_DEFS[model.slot];
+    const cornerIds=E.cubieSlots(d.corner),edgeIds=E.cubieSlots(d.edge);
+    const cornerPos=position(CORNERS,model.cornerPos).pos,edgePos=position(EDGES,model.edgePos).pos;
+    const cornerByColor=new Map(cornerIds.map(id=>[E.colorOfId(id),id]));
+    const edgeByColor=new Map(edgeIds.map(id=>[E.colorOfId(id),id]));
+    const usedSlots=new Set(),stickerToSlot=new Map();
+    function place(pos,faceColors,idsByColor) {
+      Object.keys(faceColors).forEach(face=>{
+        const color=faceColors[face],id=idsByColor.get(color);
+        if(id===undefined)throw new Error('The selected '+face+' sticker color does not belong to the target F2L cubie.');
         const slot=E.slotAt(pos,FACE_VECS[face]);
         stickerToSlot.set(id,slot);usedSlots.add(slot);
       });
     }
-    place(cornerPos,markers.corner,cornerByColor);
-    place(edgePos,markers.edge,edgeByColor);
+    place(cornerPos,model.cornerColors,cornerByColor);
+    place(edgePos,model.edgeColors,edgeByColor);
     const state=new Array(54);
     stickerToSlot.forEach((slot,id)=>{state[slot]=id;});
     const selected=new Set(cornerIds.concat(edgeIds));
@@ -273,32 +258,26 @@
   }
 
   function sampleModelForCase(c,slot) {
-    const q=SLOT_ROTATIONS[slot]||0, inverse=(4-q)%4;
+    const q=SLOT_ROTATIONS[slot]||0,inverse=(4-q)%4;
     const d=E.SLOT_DEFS.FR;
-    const corner=E.locate(c.start,d.corner), edge=E.locate(c.start,d.edge);
+    const corner=E.locate(c.start,d.corner),edge=E.locate(c.start,d.edge);
     function transform(piece) {
       const colors={};
-      piece.stickers.forEach(s=>{
-        const face=faceOfNormal(s.normal);
+      piece.stickers.forEach(sticker=>{
+        const face=faceOfNormal(sticker.normal);
         const rotatedFace=faceOfNormal(rotateY(FACE_VECS[face],inverse));
-        colors[rotatedFace]=rotateColor(s.color,inverse);
+        colors[rotatedFace]=rotateColor(sticker.color,inverse);
       });
       return {pos:rotateY(piece.pos,inverse),colors};
     }
-    const cp=transform(corner),ep=transform(edge),pair=pairColorIds(slot);
-    const markerFace=(colors,marker)=>{
-      return Object.keys(colors).find(face=>{
-        const color=colors[face];
-        return marker==='W'?color===3:marker==='A'?color===pair[0]:color===pair[1];
-      });
-    };
+    const cp=transform(corner),ep=transform(edge);
     return {
       slot,
       cornerPos:E.pieceName(cp.pos),
       edgePos:E.pieceName(ep.pos),
-      whiteFace:markerFace(cp.colors,'W'),
-      cornerAFace:markerFace(cp.colors,'A'),
-      edgeAFace:markerFace(ep.colors,'A')
+      whiteFace:Object.keys(cp.colors).find(face=>cp.colors[face]===3),
+      cornerColors:cp.colors,
+      edgeColors:ep.colors
     };
   }
   function runSignatureSelfTest() {
@@ -350,9 +329,20 @@
         if(mapped.join(',')!==base.join(',')){
           failures.push(test.front+'/'+physicalSlot+': center color pair normalization mismatch');
         }
+        CORE_CASES.forEach(c=>{
+          const sample=sampleModelForCase(c,canonical);
+          sample.physicalSlot=physicalSlot;
+          sample.orientationQ=test.q;
+          sample.frontCenterFace=test.front;
+          sample.rightCenterFace=test.right;
+          const match=findMatch(sample);
+          if(!match||match.case.id!==c.id||match.slot!==canonical){
+            failures.push(test.front+'/'+physicalSlot+'/'+c.id+': exact physical sticker colors did not normalize to the selected slot');
+          }
+        });
       });
     });
-    return {orientations:expected.length,slotMappings:expected.length*PHYSICAL_SLOTS.length,failures};
+    return {orientations:expected.length,slotMappings:expected.length*PHYSICAL_SLOTS.length,exactColorCases:expected.length*PHYSICAL_SLOTS.length*CORE_CASES.length,failures};
   }
   const ORIENTATION_SELF_TEST=runOrientationSelfTest();
 
@@ -435,6 +425,48 @@
   const SLOT_INFERENCE_SELF_TEST=runSlotInferenceSelfTest();
   if(SLOT_INFERENCE_SELF_TEST.failures.length)console.warn('Real Cube target-slot inference self-test failed:',SLOT_INFERENCE_SELF_TEST.failures);
 
+  function runPhysicalStickerColorSelfTest(){
+    const failures=[];
+    const frCase=CORE_CASES.find(c=>c.id==='f2l-18');
+    if(!frCase){
+      failures.push('F2L 18 FR regression fixture was not found in the verified core cases.');
+      return {fixtures:0,wrongColorChecks:0,failures};
+    }
+    const fr=sampleModelForCase(frCase,'FR');
+    fr.physicalSlot='FR';fr.orientationQ=0;fr.frontCenterFace='F';fr.rightCenterFace='R';
+    const cornerSet=Object.values(fr.cornerColors).sort((a,b)=>a-b);
+    const edgeSet=Object.values(fr.edgeColors).sort((a,b)=>a-b);
+    if(cornerSet.join(',')!=='1,2,3')failures.push('Blue-front/Red-right FR fixture: F2L 18 corner must be White + Red + Blue.');
+    if(edgeSet.join(',')!=='1,2')failures.push('Blue-front/Red-right FR fixture: F2L 18 edge must be Red + Blue.');
+    const correct=findMatch(fr);
+    if(!correct||correct.case.id!=='f2l-18'||correct.slot!=='FR'){
+      failures.push('Blue-front/Red-right FR fixture did not identify F2L 18 in FR.');
+    }
+    const otherSlotMatches=findAlternativeMatches(fr);
+    if(otherSlotMatches.length){
+      failures.push('Blue-front/Red-right FR fixture incorrectly suggested another slot: '+otherSlotMatches.map(match=>match.slot).join(', '));
+    }
+    const expected=pairColorIds('FR').slice().sort((a,b)=>a-b);
+    let wrongColorChecks=0;
+    for(const face of Object.keys(fr.cornerColors).filter(f=>f!==fr.whiteFace)){
+      SIDE_COLOR_IDS.filter(color=>!expected.includes(color)).forEach(color=>{
+        const bad={...fr,cornerColors:{...fr.cornerColors,[face]:color}};
+        if(findMatchInSlot(bad,'FR'))failures.push('FR accepted wrong corner sticker color '+E.COLOR_NAMES[color]+' on '+face+'.');
+        wrongColorChecks++;
+      });
+    }
+    for(const face of Object.keys(fr.edgeColors)){
+      SIDE_COLOR_IDS.filter(color=>!expected.includes(color)).forEach(color=>{
+        const bad={...fr,edgeColors:{...fr.edgeColors,[face]:color}};
+        if(findMatchInSlot(bad,'FR'))failures.push('FR accepted wrong edge sticker color '+E.COLOR_NAMES[color]+' on '+face+'.');
+        wrongColorChecks++;
+      });
+    }
+    return {fixtures:1,wrongColorChecks,failures};
+  }
+  const PHYSICAL_STICKER_COLOR_SELF_TEST=runPhysicalStickerColorSelfTest();
+  if(PHYSICAL_STICKER_COLOR_SELF_TEST.failures.length)console.warn('Real Cube exact sticker-color self-test failed:',PHYSICAL_STICKER_COLOR_SELF_TEST.failures);
+
   const PLAYBACK_SELF_TEST=runPlaybackSelfTest();
   if(PLAYBACK_SELF_TEST.failures.length)console.warn('Real Cube algorithm playback self-test failed:',PLAYBACK_SELF_TEST.failures);
 
@@ -446,7 +478,7 @@
     return {
       physicalSlot:physical,slot:q===null?physical:physicalSlotToCanonical(physical,q),
       orientationQ:q,frontCenterFace:frontCenterFace||null,rightCenterFace:rightCenterFace||null,
-      cornerPos:null,edgePos:null,whiteFace:null,cornerAFace:null,edgeAFace:null
+      cornerPos:null,edgePos:null,whiteFace:null,cornerColors:{},edgeColors:{}
     };
   }
   function resetPairModel(current) {
@@ -470,7 +502,7 @@
         const current={
           ...modelFor(physicalSlot,q,front,right),
           cornerPos:'UFR',edgePos:'UF',
-          whiteFace:'U',cornerAFace:'F',edgeAFace:'F'
+          whiteFace:'U',cornerColors:{U:3,R:1,F:2},edgeColors:{F:2,R:1}
         };
         const reset=resetPairModel(current);
         const expectedSlot=physicalSlotToCanonical(physicalSlot,q);
@@ -479,9 +511,9 @@
         if(reset.orientationQ!==q||reset.frontCenterFace!==front||reset.rightCenterFace!==right)
           failures.push(label+': center calibration was not preserved');
         if(reset.slot!==expectedSlot)failures.push(label+': canonical slot was not recalculated correctly');
-        if(reset.cornerPos||reset.edgePos||reset.whiteFace||reset.cornerAFace||reset.edgeAFace)
+        if(reset.cornerPos||reset.edgePos||reset.whiteFace||Object.keys(reset.cornerColors).length||Object.keys(reset.edgeColors).length)
           failures.push(label+': pair inputs were not cleared');
-        if(progressStep(reset)!==2)failures.push(label+': reset should return to input 3/7 while keeping both centers');
+        if(progressStep(reset)!==2)failures.push(label+': reset should return to input 3/9 while keeping both centers');
       });
     });
     return {checks:PHYSICAL_SLOTS.length*orientations.length,failures};
@@ -489,15 +521,26 @@
   const RESET_SELF_TEST=runResetSelfTest();
   if(RESET_SELF_TEST.failures.length)console.warn('Real Cube reset self-test failed:',RESET_SELF_TEST.failures);
 
+  function nextStickerColorTarget(model) {
+    const corner=position(CORNERS,model.cornerPos);
+    const edge=position(EDGES,model.edgePos);
+    if(!corner||!edge||!model.whiteFace)return null;
+    const cornerColors=model.cornerColors||{},edgeColors=model.edgeColors||{};
+    const cornerFace=faceList(corner.pos).find(face=>face!==model.whiteFace&&!Object.prototype.hasOwnProperty.call(cornerColors,face));
+    if(cornerFace)return {piece:'corner',pieceName:model.cornerPos,face:cornerFace};
+    const edgeFace=faceList(edge.pos).find(face=>!Object.prototype.hasOwnProperty.call(edgeColors,face));
+    if(edgeFace)return {piece:'edge',pieceName:model.edgePos,face:edgeFace};
+    return null;
+  }
   function progressStep(model) {
     if(!model.frontCenterFace)return 0;
     if(!model.rightCenterFace)return 1;
     if(!model.cornerPos)return 2;
     if(!model.edgePos)return 3;
     if(!model.whiteFace)return 4;
-    if(!model.cornerAFace)return 5;
-    if(!model.edgeAFace)return 6;
-    return 7;
+    const cornerAssigned=Object.keys(model.cornerColors||{}).filter(face=>face!==model.whiteFace).length;
+    const edgeAssigned=Object.keys(model.edgeColors||{}).length;
+    return Math.min(9,5+cornerAssigned+edgeAssigned);
   }
   function resultHTML(model) {
     const match=findMatch(model);
@@ -524,8 +567,9 @@
         '<div class="rc-diagnostics">'+
           '<div><span>Expected pair</span><b>'+debug.expected.map(esc).join(' + ')+'</b></div>'+
           '<div><span>Corner / edge</span><b>'+esc(debug.cornerPos)+' / '+esc(debug.edgePos)+'</b></div>'+
-          '<div><span>White / corner A</span><b>'+esc(debug.whiteFace||'—')+' / '+esc(debug.cornerAFace||'—')+'</b></div>'+
-          '<div><span>Edge A</span><b>'+esc(debug.edgeAFace||'—')+'</b></div>'+
+          '<div><span>White sticker</span><b>'+esc(debug.whiteFace||'—')+'</b></div>'+
+          '<div><span>Corner colors</span><b>'+esc(debug.cornerColors.join(' · ')||'—')+'</b></div>'+
+          '<div><span>Edge colors</span><b>'+esc(debug.edgeColors.join(' · ')||'—')+'</b></div>'+
         '</div>'+
         '<button class="btn ghost rc-start-over" type="button" data-action="restart">Start over</button>'+
       '</div>';
@@ -547,20 +591,17 @@
       const link=document.createElement('link');
       link.id='realCubeTapStyles';
       link.rel='stylesheet';
-      link.href='./real-cube.css?v=real-cube-slot-guard-20261227';
+      link.href='./real-cube.css?v=real-cube-explicit-sticker-colors-20261227';
       document.head.appendChild(link);
     }
-    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
+    let model=modelFor('FR'),view=null,alive=true,history=[],notice='',pendingColorTarget=null,dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
     const slotKeys=Object.keys(SLOT_NAMES);
     const stepCopy=[
-      ['Choose your FRONT center','Keep yellow on top. Rotate the virtual cube and tap the center color facing you on your real cube.'],
-      ['Choose your RIGHT center','Tap the center color on the right side of your real cube. The trainer checks that the centers are adjacent.'],
-      ['Tap a corner piece','Select the location of the corner in your real cube.'],
-      ['Tap an edge piece','Select the location of its matching edge in your real cube.'],
-      ['Tap the white sticker','Rotate the cube to expose the white sticker on that corner.'],
-      ['Mark color A on the corner','Tap either non-white sticker on the selected corner.'],
-      ['Find A on the edge','Tap the edge sticker with the same real color.'],
-      ['Pair identified','The matching F2L case is ready.']
+      ['Choose your FRONT center','Keep yellow on top. Tap the center color facing you on your real cube.'],
+      ['Choose your RIGHT center','Tap the center color on the right side of your real cube.'],
+      ['Tap a corner piece','Select the corner piece you want to pair.'],
+      ['Tap an edge piece','Select the edge piece that belongs with that corner.'],
+      ['Mark the white sticker','Tap the face of the white sticker on your selected corner.']
     ];
 
     host.innerHTML=
@@ -569,7 +610,7 @@
         '<div class="cubepanel rc-cubepanel">'+
           '<div class="cwrap">'+
             '<div id="cubeHost"><div class="scene rc-cube-scene"><div class="cube"></div></div></div>'+
-            '<div class="lg rc-cube-legend"><span><i class="a"></i>SELECT PIECES</span><span><i class="b"></i>MARK WHITE / A / B</span></div>'+
+            '<div class="lg rc-cube-legend"><span><i class="a"></i>SELECT PIECES</span><span><i class="b"></i>ENTER REAL STICKER COLORS</span></div>'+
           '</div>'+
         '</div>'+
         '<div id="side"></div><div id="fsTools" class="rc-tools"></div>'+
@@ -594,7 +635,7 @@
       '<div class="cross-fs-head rc-real-head">'+
         '<button class="fsback" id="rcExit" type="button" aria-label="Exit Real Cube">‹</button>'+
         '<div class="cross-fs-title"><b>REAL CUBE · F2L</b><small>Match your center colors, then tap the pair</small></div>'+
-        '<div class="cross-fs-metrics"><div><b id="rcProgress">0/7</b><small>INPUTS</small></div></div>'+
+        '<div class="cross-fs-metrics"><div><b id="rcProgress">0/9</b><small>INPUTS</small></div></div>'+
       '</div>';
     top.querySelector('#rcExit').addEventListener('click',()=>{location.hash='#/home';});
 
@@ -609,31 +650,25 @@
       const ep=selectedPosition(model.edgePos,EDGES);
       if(cp)E.cubieSlots(cp).forEach(id=>out[id]='#46515c');
       if(ep)E.cubieSlots(ep).forEach(id=>out[id]='#46515c');
-      if(cp&&model.whiteFace)out[E.slotAt(cp,FACE_VECS[model.whiteFace])]=COLORS.white;
-      if(cp&&model.cornerAFace){
-        out[E.slotAt(cp,FACE_VECS[model.cornerAFace])] = 'var(--rc-a)';
-        const b=faceList(cp).find(face=>face!==model.whiteFace&&face!==model.cornerAFace);
-        if(b)out[E.slotAt(cp,FACE_VECS[b])] = 'var(--rc-b)';
+      if(cp){
+        Object.keys(model.cornerColors||{}).forEach(face=>{
+          out[E.slotAt(cp,FACE_VECS[face])] = 'var(--c'+model.cornerColors[face]+')';
+        });
       }
-      if(ep&&model.edgeAFace){
-        out[E.slotAt(ep,FACE_VECS[model.edgeAFace])] = 'var(--rc-a)';
-        const b=faceList(ep).find(face=>face!==model.edgeAFace);
-        if(b)out[E.slotAt(ep,FACE_VECS[b])] = 'var(--rc-b)';
+      if(ep){
+        Object.keys(model.edgeColors||{}).forEach(face=>{
+          out[E.slotAt(ep,FACE_VECS[face])] = 'var(--c'+model.edgeColors[face]+')';
+        });
       }
       return out;
     }
     function markerLabel(name,face){
       if(name===model.frontCenterFace)return 'F';
       if(name===model.rightCenterFace)return 'R';
-      if(name===model.cornerPos){
-        if(face===model.whiteFace)return 'W';
-        if(face===model.cornerAFace)return 'A';
-        if(model.cornerAFace&&face!==model.whiteFace)return 'B';
-      }
-      if(name===model.edgePos&&model.edgeAFace){
-        if(face===model.edgeAFace)return 'A';
-        return 'B';
-      }
+      if(name===model.cornerPos&&Object.prototype.hasOwnProperty.call(model.cornerColors||{},face))
+        return E.COLOR_LETTERS[model.cornerColors[face]];
+      if(name===model.edgePos&&Object.prototype.hasOwnProperty.call(model.edgeColors||{},face))
+        return E.COLOR_LETTERS[model.edgeColors[face]];
       return '';
     }
     function decorateCube(){
@@ -672,16 +707,47 @@
     }
     function renderPrompt(){
       const step=progressStep(model);
-      if(step===7){
+      if(step===9){
         overlay.innerHTML=resultHTML(model);
+        return;
+      }
+      if(step>=5){
+        const target=pendingColorTarget||nextStickerColorTarget(model);
+        if(pendingColorTarget){
+          const swatches=SIDE_COLOR_IDS.map(color=>
+            '<button type="button" class="rc-real-color-option" data-action="pick-color" data-color="'+color+'">'+
+              '<i style="background:var(--c'+color+')"></i><span>'+esc(E.COLOR_NAMES[color])+'</span>'+
+            '</button>'
+          ).join('');
+          overlay.innerHTML=
+            '<div class="ov rc-prompt rc-color-picker">'+
+              '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 9</b><span class="rc-progress-dots">'+
+                Array.from({length:9},(_,i)=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
+              '</span></div>'+
+              '<strong>What color is the '+esc(target.face)+' sticker?</strong>'+
+              '<small>Choose the real color on your physical '+(target.piece==='corner'?'corner':'edge')+'.</small>'+
+              (notice?'<small class="rc-color-error">'+esc(notice)+'</small>':'')+
+              '<div class="rc-real-color-grid">'+swatches+'</div>'+
+            '</div>';
+        }else if(target){
+          overlay.innerHTML=
+            '<div class="ov rc-prompt">'+
+              '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 9</b><span class="rc-progress-dots">'+
+                Array.from({length:9},(_,i)=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
+              '</span></div>'+
+              '<strong>Tap the '+esc(target.face)+' sticker on the '+(target.piece==='corner'?'corner':'edge')+'</strong>'+
+              '<small>Then select its real sticker color.</small>'+
+              (notice?'<small class="rc-color-error">'+esc(notice)+'</small>':'')+
+            '</div>';
+        }
         return;
       }
       const copy=stepCopy[step],heading=notice||copy[0];
       const subtitle=notice?'Check the highlighted center or sticker and try again.':copy[1];
       overlay.innerHTML=
         '<div class="ov rc-prompt">'+
-          '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 7</b><span class="rc-progress-dots">'+
-            Array.from({length:7},(_,i)=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
+          '<div class="rc-prompt-meta"><b>STEP '+(step+1)+' / 9</b><span class="rc-progress-dots">'+
+            Array.from({length:9},(_,i)=>'<i class="'+(i<step?'done':i===step?'active':'')+'"></i>').join('')+
           '</span></div>'+
           '<strong>'+esc(heading)+'</strong>'+
           '<small>'+esc(subtitle)+'</small>'+
@@ -696,14 +762,14 @@
       tools.querySelectorAll('[data-slot]').forEach(button=>{
         button.addEventListener('click',()=>{
           model=modelFor(button.dataset.slot,model.orientationQ,model.frontCenterFace,model.rightCenterFace);
-          history=[];
+          pendingColorTarget=null;history=[];
           notice='';
           update();
         });
       });
       tools.querySelector('[data-action="undo"]').addEventListener('click',()=>{
         if(!history.length)return;
-        model=history.pop();notice='';update();
+        model=history.pop();pendingColorTarget=null;notice='';update();
       });
       tools.querySelector('[data-action="reset"]').addEventListener('click',resetPair);
     }
@@ -714,18 +780,38 @@
       decorateCube();
       const step=progressStep(model);
       const progress=top.querySelector('#rcProgress');
-      if(progress)progress.textContent=step+'/7';
+      if(progress)progress.textContent=step+'/9';
       renderTools();
       renderPrompt();
       const resetResult=overlay.querySelector('[data-action="reset"]');
       if(resetResult)resetResult.addEventListener('click',resetPair);
     }
+    function cloneModel(source){
+      return {...source,cornerColors:{...(source.cornerColors||{})},edgeColors:{...(source.edgeColors||{})}};
+    }
     function commit(patch){
-      history.push({...model});
+      history.push(cloneModel(model));
       model={...model,...patch};
+      pendingColorTarget=null;
       notice='';
       update();
     }
+    function chooseStickerColor(colorId){
+      if(!pendingColorTarget)return;
+      const color=Number(colorId);
+      if(!SIDE_COLOR_IDS.includes(color))return reject('Choose one of the four side colors.');
+      const target=pendingColorTarget;
+      const current=target.piece==='corner'?model.cornerColors:model.edgeColors;
+      if(Object.keys(current).some(face=>face!==target.face&&current[face]===color)){
+        notice='This piece cannot have the same color on two stickers. Check the real sticker and choose again.';
+        renderPrompt();
+        return;
+      }
+      pendingColorTarget=null;
+      if(target.piece==='corner')commit({cornerColors:{...model.cornerColors,[target.face]:color}});
+      else commit({edgeColors:{...model.edgeColors,[target.face]:color}});
+    }
+
     function resetPair(){
       // Ignore reset taps while a move is mid-animation; otherwise stop autoplay,
       // clear the old playback, and restore the solved reference cube for the next scan.
@@ -733,7 +819,7 @@
       stopPlaybackAuto();
       playback=null;
       model=resetPairModel(model);
-      history=[];
+      pendingColorTarget=null;history=[];
       notice='';
       view.caseRef=null;
       view.setState(E.solved());
@@ -741,7 +827,7 @@
     }
     function resetCalibration(){
       stopPlaybackAuto();playback=null;
-      model=modelFor('FR');history=[];notice='';
+      model=modelFor('FR');pendingColorTarget=null;history=[];notice='';
       view.setState(E.solved());view.caseRef=null;update();
     }
     function reject(message){
@@ -852,6 +938,7 @@
         }
         switch(actionButton.dataset.action){
           case 'start-playback': startPlayback(); break;
+          case 'pick-color': chooseStickerColor(actionButton.dataset.color); break;
           case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;
           case 'restart': resetCalibration(); break;
           case 'previous': stepPlaybackBack(); break;
@@ -927,13 +1014,11 @@
       update();
     }
     function onStickerTap(index,event){
-      if(!alive||dragged||playback||progressStep(model)===7)return;
+      if(!alive||dragged||playback||progressStep(model)===9)return;
       const pos=E.SLOTS[index].pos;
       const name=E.pieceName(pos);
       const face=faceOfNormal(E.SLOTS[index].normal);
       const dimensions=pos.filter(value=>value!==0).length;
-      // Read the color of the sticker currently occupying this facelet, not the
-      // solved-face color implied by its index. This remains correct after moves.
       const stickerColor=E.colorOfId(view.state[index]);
       const step=progressStep(model);
       if(step===0){
@@ -964,16 +1049,17 @@
       }
       if(step===4){
         if(name!==model.cornerPos)return reject('Tap a sticker on your selected corner.');
-        return commit({whiteFace:face});
+        return commit({whiteFace:face,cornerColors:{[face]:3}});
       }
-      if(step===5){
-        if(name!==model.cornerPos)return reject('Tap one of the other stickers on the selected corner.');
-        if(face===model.whiteFace)return reject('White is already marked. Choose one of the two side stickers.');
-        return commit({cornerAFace:face});
-      }
-      if(step===6){
-        if(name!==model.edgePos)return reject('Tap a sticker on your selected edge.');
-        return commit({edgeAFace:face});
+      if(step>=5){
+        if(pendingColorTarget)return reject('Choose the actual sticker color from the color buttons above.');
+        const target=nextStickerColorTarget(model);
+        if(!target)return reject('All sticker colors have already been entered.');
+        if(name!==target.pieceName)return reject('Tap the selected '+target.piece+' piece.');
+        if(face!==target.face)return reject('Tap the '+target.face+' sticker on the selected '+target.piece+'.');
+        pendingColorTarget=target;
+        notice='';
+        renderPrompt();
       }
     }
 
@@ -1005,5 +1091,5 @@
     };
   }
 
-  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,slotInferenceSelfTest:SLOT_INFERENCE_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST,resetSelfTest:RESET_SELF_TEST};
+  window.RealF2L={render,caseCount:CORE_CASES.length,signatureSelfTest:SIGNATURE_SELF_TEST,orientationSelfTest:ORIENTATION_SELF_TEST,physicalStickerColorSelfTest:PHYSICAL_STICKER_COLOR_SELF_TEST,slotInferenceSelfTest:SLOT_INFERENCE_SELF_TEST,playbackSelfTest:PLAYBACK_SELF_TEST,resetSelfTest:RESET_SELF_TEST};
 })();

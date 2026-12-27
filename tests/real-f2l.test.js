@@ -15,6 +15,7 @@ const orientation = global.RealF2L.orientationSelfTest;
 const playback = global.RealF2L.playbackSelfTest;
 const inference = global.RealF2L.slotInferenceSelfTest;
 const reset = global.RealF2L.resetSelfTest;
+const stickerColors = global.RealF2L.physicalStickerColorSelfTest;
 assert.ok(result, 'Real Cube F2L signature self-test should be exposed');
 assert.equal(result.cases, 41, 'The recognition index should include all 41 core F2L cases');
 assert.equal(result.slots, 4, 'Recognition should normalize all four F2L slots');
@@ -24,9 +25,11 @@ assert.ok(orientation, 'Center orientation self-test should be exposed');
 assert.ok(playback, 'Algorithm playback self-test should be exposed');
 assert.ok(inference, 'Automatic target-slot inference self-test should be exposed');
 assert.ok(reset, 'Reset-state self-test should be exposed');
+assert.ok(stickerColors, 'Exact physical sticker-color self-test should be exposed');
 assert.equal(orientation.orientations, 4, 'All four horizontal cube orientations should be supported');
 assert.equal(orientation.slotMappings, 16, 'All 4 physical slots should map correctly in each orientation');
 assert.deepEqual(orientation.failures, [], 'Every physical Front/Right center pair should normalize correctly');
+assert.equal(orientation.exactColorCases, 656, 'Exact sticker-color recognition should cover 41 cases × 4 slots × 4 center orientations');
 assert.equal(playback.cases, 41, 'Playback should cover all standard F2L cases');
 assert.equal(playback.slots, 4, 'Playback should support all four F2L slots');
 assert.equal(playback.checks, 164, 'Playback should verify all case and slot combinations');
@@ -35,6 +38,9 @@ assert.equal(inference.checks, 492, 'All cases should recover from each of the t
 assert.deepEqual(inference.failures, [], 'The matcher must never silently return or play another slot');
 assert.equal(reset.checks, 16, 'Reset should preserve every physical slot in all four center orientations');
 assert.deepEqual(reset.failures, [], 'Reset should preserve slot/calibration while clearing only pair inputs');
+assert.equal(stickerColors.fixtures, 1, 'A Blue-front/Red-right FR reference fixture should be tested');
+assert.equal(stickerColors.wrongColorChecks, 8, 'Every wrong side-color mutation on the FR corner and edge should be rejected');
+assert.deepEqual(stickerColors.failures, [], 'Exact physical sticker colors should recognize F2L 18 as FR and reject wrong colors');
 
 console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases indexed across ' + result.slots + ' target slots.');
 
@@ -48,7 +54,7 @@ assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The 
 assert.ok(realCubeSource.includes('function buildPlaybackPreview(model,slot)'), 'Playback must build its full renderer payload in a testable helper');
 assert.ok(realCubeSource.includes('const preview=buildPlaybackPreview(model,slot)'), 'Playback must use the same tested preview builder at runtime');
 assert.ok(realCubeSource.includes('view.setDecor(preview.decor)'), 'Playback must pass the complete tested decoration object to CubeView');
-assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-reset-state-fix-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-explicit-sticker-colors-20261227'), 'The HTML must load the newly cache-busted Real Cube script');
 assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
 assert.ok(realCubeSource.includes('function refreshPlaybackSlotHighlight()'), 'The fixed destination highlight should be refreshed after each move');
 assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
@@ -95,3 +101,28 @@ assert.ok(resetBlock.includes('view.setState(E.solved())'), 'Reset must restore 
 const tapBlock = realCubeSource.slice(realCubeSource.indexOf('function onStickerTap(index,event)'), realCubeSource.indexOf('scene.addEventListener', realCubeSource.indexOf('function onStickerTap(index,event)')));
 assert.ok(tapBlock.includes('const stickerColor=E.colorOfId(view.state[index])'), 'Center calibration must read the actual sticker color currently occupying the tapped position');
 assert.ok(!tapBlock.includes('E.colorOfId(index)'), 'Center calibration must not assume sticker id equals facelet position after moves');
+
+
+const colorMapHelperBlock = realCubeSource.slice(realCubeSource.indexOf('function modelColorMaps(model)'), realCubeSource.indexOf('function hasExactStickerColors(model,slot)'));
+const physicalColorBlock = realCubeSource.slice(realCubeSource.indexOf('function hasExactStickerColors(model,slot)'), realCubeSource.indexOf('function findMatchInSlot'));
+assert.ok(colorMapHelperBlock.includes('corner:model.cornerColors||{}'), 'The model helper must expose the actual corner face-to-color map');
+assert.ok(colorMapHelperBlock.includes('edge:model.edgeColors||{}'), 'The model helper must expose the actual edge face-to-color map');
+assert.ok(physicalColorBlock.includes('const maps=modelColorMaps(model)'), 'Matching must consume the exact physical color maps');
+assert.ok(physicalColorBlock.includes('const corner=maps.corner,edge=maps.edge'), 'Matching must compare actual corner and edge color maps');
+assert.ok(physicalColorBlock.includes('cornerSide.join(\',\')===expected.join(\',\')'), 'Corner colors must exactly equal the target slot colors');
+assert.ok(physicalColorBlock.includes('edgeSide.join(\',\')===expected.join(\',\')'), 'Edge colors must exactly equal the target slot colors');
+assert.ok(!realCubeSource.includes('function markerAssignments(model)'), 'The abstract W/A/B marker matcher must be removed');
+assert.ok(!realCubeSource.includes('function signatureColors(markers,pair,swap)'), 'The guessed A/B color swapping must be removed');
+assert.ok(realCubeSource.includes('function chooseStickerColor(colorId)'), 'The UI must record the actual selected sticker color');
+assert.ok(realCubeSource.includes('case \'pick-color\': chooseStickerColor(actionButton.dataset.color); break;'), 'The physical color swatches must feed the recognition model');
+assert.ok(realCubeSource.includes('STEP \'+(step+1)+\' / 9'), 'The input flow should guide users through all nine center, position and color inputs');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-explicit-sticker-colors-20261227'), 'The deployed HTML must load the exact-color recognition build');
+
+
+assert.equal((realCubeSource.match(/case 'pick-color':/g)||[]).length, 1, 'The swatch click action should be registered exactly once');
+assert.ok(realCubeSource.includes('function nextStickerColorTarget(model)'), 'The input flow must request each remaining corner and edge sticker face');
+assert.ok(realCubeSource.includes('return Math.min(9,5+cornerAssigned+edgeAssigned)'), 'The result must wait for all four side sticker colors');
+assert.ok(realCubeSource.includes('if(step===9)'), 'The result card should appear only after all nine inputs');
+assert.ok(realCubeSource.includes('Object.keys(model.cornerColors||{})'), 'The cube should display the actual corner sticker colors entered');
+assert.ok(realCubeSource.includes('Object.keys(model.edgeColors||{})'), 'The cube should display the actual edge sticker colors entered');
+assert.ok(realCubeSource.includes('rc-color-error'), 'Incorrect duplicate-color choices should display a visible warning');
