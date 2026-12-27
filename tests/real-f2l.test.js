@@ -128,7 +128,7 @@ assert.ok(!realCubeSource.includes('function signatureColors(markers,pair,swap)'
 assert.ok(realCubeSource.includes('function chooseStickerColor(colorId)'), 'The UI must record the actual selected sticker color');
 assert.ok(realCubeSource.includes('case \'pick-color\': chooseStickerColor(actionButton.dataset.color); break;'), 'The physical color swatches must feed the recognition model');
 assert.ok(realCubeSource.includes('STEP \'+(step+1)+\' / 9'), 'The input flow should guide users through all nine center, position and color inputs');
-assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-explicit-sticker-colors-20261227'), 'The deployed HTML must load the exact-color recognition build');
+assert.ok(indexHtml.includes('real-f2l.js?v=real-cube-cross-preserving-pair-solver-20261227'), 'The deployed HTML must load the exact-color recognition build');
 
 
 assert.equal((realCubeSource.match(/case 'pick-color':/g)||[]).length, 1, 'The swatch click action should be registered exactly once');
