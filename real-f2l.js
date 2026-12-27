@@ -548,7 +548,7 @@
       const link=document.createElement('link');
       link.id='realCubeTapStyles';
       link.rel='stylesheet';
-      link.href='./real-cube.css?v=real-cube-slot-guard-20261227';
+      link.href='./real-cube.css?v=real-cube-explicit-sticker-colors-20261227';
       document.head.appendChild(link);
     }
     let model=modelFor('FR'),view=null,alive=true,history=[],notice='',pendingColorTarget=null,dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
@@ -560,7 +560,6 @@
       ['Tap an edge piece','Select the edge piece that belongs with that corner.'],
       ['Mark the white sticker','Tap the face of the white sticker on your selected corner.']
     ];
-    ];
 
     host.innerHTML=
       '<div id="fsTop" class="cross-fs-top rc-fs-top"></div>'+
@@ -568,7 +567,7 @@
         '<div class="cubepanel rc-cubepanel">'+
           '<div class="cwrap">'+
             '<div id="cubeHost"><div class="scene rc-cube-scene"><div class="cube"></div></div></div>'+
-            '<div class="lg rc-cube-legend"><span><i class="a"></i>SELECT PIECES</span><span><i class="b"></i>MARK WHITE / A / B</span></div>'+
+            '<div class="lg rc-cube-legend"><span><i class="a"></i>SELECT PIECES</span><span><i class="b"></i>ENTER REAL STICKER COLORS</span></div>'+
           '</div>'+
         '</div>'+
         '<div id="side"></div><div id="fsTools" class="rc-tools"></div>'+
@@ -894,6 +893,7 @@
         }
         switch(actionButton.dataset.action){
           case 'start-playback': startPlayback(); break;
+          case 'pick-color': chooseStickerColor(actionButton.dataset.color); break;
           case 'pick-color': chooseStickerColor(actionButton.dataset.color); break;
           case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;
           case 'restart': resetCalibration(); break;
