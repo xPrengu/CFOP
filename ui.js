@@ -64,7 +64,6 @@ function buildCFOPDemoCycle() {
     const crossEntry = E.applySeq(scrambled, E.invert(crossChallenge.scramble));
     const f2lEntry = E.applySeq(crossEntry, E.invert(f2lSetup));
     const ollEntry = E.applySeq(f2lEntry, E.invert(ollSetup));
-    const pllEntry = E.applySeq(ollEntry, E.invert(pllSetup));
 
     // Finish with any AUF required by the selected verified PLL case.
     const pllFinish = pllCase.moves.slice();
