@@ -12,6 +12,7 @@ assert.deepEqual(global.Engine.COLOR_LETTERS, ['Y','R','B','W','O','G'], 'Cube f
 const result = global.RealF2L.signatureSelfTest;
 const orientation = global.RealF2L.orientationSelfTest;
 const playback = global.RealF2L.playbackSelfTest;
+const inference = global.RealF2L.slotInferenceSelfTest;
 assert.ok(result, 'Real Cube F2L signature self-test should be exposed');
 assert.equal(result.cases, 41, 'The recognition index should include all 41 core F2L cases');
 assert.equal(result.slots, 4, 'Recognition should normalize all four F2L slots');
@@ -19,6 +20,7 @@ assert.deepEqual(result.failures, [], 'Every core F2L case should round-trip thr
 
 assert.ok(orientation, 'Center orientation self-test should be exposed');
 assert.ok(playback, 'Algorithm playback self-test should be exposed');
+assert.ok(inference, 'Automatic target-slot inference self-test should be exposed');
 assert.equal(orientation.orientations, 4, 'All four horizontal cube orientations should be supported');
 assert.equal(orientation.slotMappings, 16, 'All 4 physical slots should map correctly in each orientation');
 assert.deepEqual(orientation.failures, [], 'Every physical Front/Right center pair should normalize correctly');
@@ -26,5 +28,7 @@ assert.equal(playback.cases, 41, 'Playback should cover all standard F2L cases')
 assert.equal(playback.slots, 4, 'Playback should support all four F2L slots');
 assert.equal(playback.checks, 164, 'Playback should verify all case and slot combinations');
 assert.deepEqual(playback.failures, [], 'Every transformed algorithm should solve its reconstructed target pair');
+assert.equal(inference.checks, 492, 'All cases should recover from each of the three wrong slot choices');
+assert.deepEqual(inference.failures, [], 'The matcher should infer the correct pair even when the slot button is wrong');
 
 console.log('Real Cube F2L tests passed: ' + result.cases + ' standard cases indexed across ' + result.slots + ' target slots.');
