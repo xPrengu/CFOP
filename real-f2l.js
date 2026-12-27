@@ -452,6 +452,10 @@
     if(!correct||correct.case.id!=='f2l-18'||correct.slot!=='FR'){
       failures.push('Blue-front/Red-right FR fixture did not identify F2L 18 in FR.');
     }
+    const otherSlotMatches=findAlternativeMatches(fr);
+    if(otherSlotMatches.length){
+      failures.push('Blue-front/Red-right FR fixture incorrectly suggested another slot: '+otherSlotMatches.map(match=>match.slot).join(', '));
+    }
     const expected=pairColorIds('FR').slice().sort((a,b)=>a-b);
     let wrongColorChecks=0;
     for(const face of Object.keys(fr.cornerColors).filter(f=>f!==fr.whiteFace)){
