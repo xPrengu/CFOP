@@ -1,6 +1,9 @@
 name: Real Cube F2L tests
 
 on:
+  push:
+    branches:
+      - "feature/real-cube-f2l-*"
   pull_request:
     paths:
       - "engine.js"
