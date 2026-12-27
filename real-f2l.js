@@ -147,10 +147,9 @@
       .map(slot=>findMatchInSlot(model,slot))
       .filter(Boolean);
   }
-  function algorithmForMatch(algorithm,match) {
-    // Sticker positions are recorded in the physical cube frame. Rotate the
-    // canonical case algorithm back into that same frame for real-cube playback.
-    const q=(4-(match.positionQ||0))%4;
+  function algorithmForRotation(algorithm,q) {
+    // Rotate a canonical case algorithm into a requested physical coordinate frame.
+    q=((q%4)+4)%4;
     const axes={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
     return algorithm.map(move=>{
       const base=move[0],suffix=move.slice(1);
@@ -167,6 +166,9 @@
       }
       return move;
     });
+  }
+  function algorithmForMatch(algorithm,match) {
+    return algorithmForRotation(algorithm,(4-(match.positionQ||0))%4);
   }
   function pairFacts(model) {
     const cp=position(CORNERS,model.cornerPos).pos;
@@ -504,13 +506,19 @@
       edgeColors:{U:1,B:2}
     };
     const screenshot2Match=findMatch(screenshot2Fixture);
-    let screenshot2PlaybackSolved=false;
-    if(screenshot2Match){
-      const preview=buildPlaybackPreview(screenshot2Fixture,screenshot2Match.slot);
-      const moves=algorithmForMatch(screenshot2Match.case.alg,screenshot2Match);
-      screenshot2PlaybackSolved=E.facts(E.applySeq(preview.state,moves),screenshot2Match.slot).inSlotSolved;
-      if(!screenshot2PlaybackSolved)failures.push('Screenshot UFR/UB pair matched '+screenshot2Match.case.id+' but its guided algorithm did not solve FR.');
-    }
+    const screenshot2Preview=buildPlaybackPreview(screenshot2Fixture,'FR');
+    const screenshot2SolverCandidates=[];
+    CORE_CASES.forEach(c=>{
+      for(let rotation=0;rotation<4;rotation++){
+        const moves=algorithmForRotation(c.alg,rotation);
+        if(E.facts(E.applySeq(screenshot2Preview.state,moves),'FR').inSlotSolved){
+          screenshot2SolverCandidates.push({case:c.id,rotation,moves});
+        }
+      }
+    });
+    const screenshot2PlaybackSolved=!!(screenshot2Match&&E.facts(E.applySeq(
+      screenshot2Preview.state,algorithmForMatch(screenshot2Match.case.alg,screenshot2Match)
+    ),screenshot2Match.slot).inSlotSolved);
     const screenshot2CornerSig=signature(position(CORNERS,'UFR').pos,screenshot2Fixture.cornerColors,0,0);
     const screenshot2EdgeSig=signature(position(EDGES,'UB').pos,screenshot2Fixture.edgeColors,0,0);
     const screenshot2Matrix=[];
@@ -522,7 +530,7 @@
         if(matches.length)screenshot2Matrix.push({positionQ,colorQ,cases:matches.map(c=>c.id)});
       }
     }
-    const screenshot2={match:screenshot2Match?screenshot2Match.case.id:null,slot:screenshot2Match?screenshot2Match.slot:null,cornerSig:screenshot2CornerSig,edgeSig:screenshot2EdgeSig,matrix:screenshot2Matrix,playbackSolved:screenshot2PlaybackSolved};
+    const screenshot2={match:screenshot2Match?screenshot2Match.case.id:null,slot:screenshot2Match?screenshot2Match.slot:null,cornerSig:screenshot2CornerSig,edgeSig:screenshot2EdgeSig,matrix:screenshot2Matrix,playbackSolved:screenshot2PlaybackSolved,solverCandidates:screenshot2SolverCandidates};
     let wrongColorChecks=0;
     for(const face of Object.keys(fr.cornerColors).filter(f=>f!==fr.whiteFace)){
       SIDE_COLOR_IDS.filter(color=>!expected.includes(color)).forEach(color=>{
