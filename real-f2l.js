@@ -225,13 +225,11 @@
     place(cornerPos,model.cornerColors,cornerByColor);
     place(edgePos,model.edgeColors,edgeByColor);
     const crossIds=E.CROSS.flatMap(pos=>E.cubieSlots(pos));
-    if(crossIds.some(id=>usedSlots.has(id))){
-      throw new Error('This pair overlaps a cross position. Real Cube currently expects the cross to be solved before F2L pairing.');
-    }
+    const preserveCross=!crossIds.some(id=>usedSlots.has(id));
     const state=new Array(54);
     stickerToSlot.forEach((slot,id)=>{state[slot]=id;});
-    crossIds.forEach(id=>{state[id]=id;usedSlots.add(id);});
-    const reserved=new Set(cornerIds.concat(edgeIds,crossIds));
+    if(preserveCross)crossIds.forEach(id=>{state[id]=id;usedSlots.add(id);});
+    const reserved=new Set(cornerIds.concat(edgeIds,preserveCross?crossIds:[]));
     const remainingIds=Array.from({length:54},(_,i)=>i).filter(id=>!reserved.has(id));
     const remainingSlots=Array.from({length:54},(_,i)=>i).filter(slot=>!usedSlots.has(slot));
     remainingSlots.forEach((slot,i)=>{state[slot]=remainingIds[i];});
@@ -267,7 +265,7 @@
   const PATTERN_TABLE_CACHE=new Map();
   const FACE_SEARCH_MOVES=E.MOVE_LIST.filter(move=>!E.isRotation(move));
   const FACE_AXIS={U:0,D:0,R:1,L:1,F:2,B:2};
-  const FACE_ORDER={U:0,D:1,R:2,L:3,F:4,B:5};
+  const FACE_RANK={U:0,D:1,R:2,L:3,F:4,B:5};
   function patternTable(ids) {
     const cacheKey=ids.join(',');
     if(PATTERN_TABLE_CACHE.has(cacheKey))return PATTERN_TABLE_CACHE.get(cacheKey);
@@ -321,7 +319,7 @@
         for(const move of FACE_SEARCH_MOVES){
           const face=move[0];
           if(face===lastFace)continue;
-          if(lastFace&&FACE_AXIS[face]===FACE_AXIS[lastFace]&&FACE_ORDER[face]<FACE_ORDER[lastFace])continue;
+          if(lastFace&&FACE_AXIS[face]===FACE_AXIS[lastFace]&&FACE_RANK[face]<FACE_RANK[lastFace])continue;
           const permutation=E.PERMS[move];
           const next=positions.map(slot=>permutation[slot]);
           if(visit(next,depth+1,face,path.concat(move)))return true;
@@ -344,10 +342,11 @@
     if(libraryMatch){
       const libraryMoves=algorithmForSlot(libraryMatch.case.alg,slot);
       const after=E.applySeq(state,libraryMoves);
-      if(E.facts(after,slot).inSlotSolved&&crossIsSolved(after)){
+      if(E.facts(after,slot).inSlotSolved&&(!crossIsSolved(state)||crossIsSolved(after))){
         return {source:'library',match:libraryMatch,relatedCase:libraryMatch.case,slot,moves:libraryMoves};
       }
     }
+    if(!crossIsSolved(state))return null;
     const generatedMoves=findPairAndCrossSolution(state,slot);
     if(!generatedMoves)return null;
     const generatedAfter=E.applySeq(state,generatedMoves);
@@ -1036,7 +1035,7 @@
     }
     function playbackSolved(){
       if(!playback)return false;
-      return E.facts(view.state,playback.slot).inSlotSolved;
+      return E.facts(view.state,playback.slot).inSlotSolved&&(playback.source!=='generated'||crossIsSolved(view.state));
     }
     function renderPlayback(){
       if(!playback||!alive)return;
