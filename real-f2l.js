@@ -502,6 +502,13 @@
       edgeColors:{U:1,B:2}
     };
     const screenshot2Match=findMatch(screenshot2Fixture);
+    let screenshot2PlaybackSolved=false;
+    if(screenshot2Match){
+      const preview=buildPlaybackPreview(screenshot2Fixture,screenshot2Match.slot);
+      const moves=algorithmForSlot(screenshot2Match.case.alg,screenshot2Match.slot);
+      screenshot2PlaybackSolved=E.facts(E.applySeq(preview.state,moves),screenshot2Match.slot).inSlotSolved;
+      if(!screenshot2PlaybackSolved)failures.push('Screenshot UFR/UB pair matched '+screenshot2Match.case.id+' but its guided algorithm did not solve FR.');
+    }
     const screenshot2CornerSig=signature(position(CORNERS,'UFR').pos,screenshot2Fixture.cornerColors,0,0);
     const screenshot2EdgeSig=signature(position(EDGES,'UB').pos,screenshot2Fixture.edgeColors,0,0);
     const screenshot2Matrix=[];
@@ -513,7 +520,7 @@
         if(matches.length)screenshot2Matrix.push({positionQ,colorQ,cases:matches.map(c=>c.id)});
       }
     }
-    const screenshot2={match:screenshot2Match?screenshot2Match.case.id:null,slot:screenshot2Match?screenshot2Match.slot:null,cornerSig:screenshot2CornerSig,edgeSig:screenshot2EdgeSig,matrix:screenshot2Matrix};
+    const screenshot2={match:screenshot2Match?screenshot2Match.case.id:null,slot:screenshot2Match?screenshot2Match.slot:null,cornerSig:screenshot2CornerSig,edgeSig:screenshot2EdgeSig,matrix:screenshot2Matrix,playbackSolved:screenshot2PlaybackSolved};
     let wrongColorChecks=0;
     for(const face of Object.keys(fr.cornerColors).filter(f=>f!==fr.whiteFace)){
       SIDE_COLOR_IDS.filter(color=>!expected.includes(color)).forEach(color=>{
