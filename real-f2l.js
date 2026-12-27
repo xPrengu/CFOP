@@ -85,11 +85,11 @@
     const a=map(corner),b=map(edge);
     return signature(a.pos,a.colors,0)+'|'+signature(b.pos,b.colors,0);
   }
-  function signature(pos,colors,q) {
+  function signature(pos,colors,q,colorQ=q) {
     const normalizedPos=rotateY(pos,q), normalizedColors={};
     Object.keys(colors).forEach(face=>{
       const targetFace=faceOfNormal(rotateY(FACE_VECS[face],q));
-      normalizedColors[targetFace]=rotateColor(colors[face],q);
+      normalizedColors[targetFace]=rotateColor(colors[face],colorQ);
     });
     return vecKey(normalizedPos)+':'+Object.keys(normalizedColors).sort().map(f=>f+'='+normalizedColors[f]).join(',');
   }
@@ -125,11 +125,13 @@
   }
   function findMatchInSlot(model,slot) {
     if(!SLOT_NAMES[slot]||!hasExactStickerColors(model,slot))return null;
-    const q=SLOT_ROTATIONS[slot]||0;
+    const colorQ=SLOT_ROTATIONS[slot]||0;
+    const orientationQ=Number.isInteger(model.orientationQ)?model.orientationQ:0;
+    const positionQ=(colorQ-orientationQ+4)%4;
     const cornerPos=position(CORNERS,model.cornerPos).pos;
     const edgePos=position(EDGES,model.edgePos).pos;
-    const c=signature(cornerPos,model.cornerColors,q);
-    const e=signature(edgePos,model.edgeColors,q);
+    const c=signature(cornerPos,model.cornerColors,positionQ,colorQ);
+    const e=signature(edgePos,model.edgeColors,positionQ,colorQ);
     const matches=CASE_INDEX.get(c+'|'+e);
     return matches&&matches.length?{case:matches[0],slot,q}:null;
   }
@@ -280,6 +282,28 @@
       edgeColors:ep.colors
     };
   }
+  function rotateSampleForCenterOrientation(sample,orientationQ){
+    const rotateMap=map=>{
+      const out={};
+      Object.keys(map||{}).forEach(face=>{
+        const targetFace=faceOfNormal(rotateY(FACE_VECS[face],orientationQ));
+        out[targetFace]=map[face];
+      });
+      return out;
+    };
+    const corner=position(CORNERS,sample.cornerPos).pos;
+    const edge=position(EDGES,sample.edgePos).pos;
+    return {
+      ...sample,
+      orientationQ,
+      cornerPos:E.pieceName(rotateY(corner,orientationQ)),
+      edgePos:E.pieceName(rotateY(edge,orientationQ)),
+      whiteFace:faceOfNormal(rotateY(FACE_VECS[sample.whiteFace],orientationQ)),
+      cornerColors:rotateMap(sample.cornerColors),
+      edgeColors:rotateMap(sample.edgeColors)
+    };
+  }
+
   function runSignatureSelfTest() {
     const failures=[];
     Object.keys(SLOT_ROTATIONS).forEach(slot=>{
@@ -330,9 +354,9 @@
           failures.push(test.front+'/'+physicalSlot+': center color pair normalization mismatch');
         }
         CORE_CASES.forEach(c=>{
-          const sample=sampleModelForCase(c,canonical);
+          const sample=rotateSampleForCenterOrientation(sampleModelForCase(c,canonical),test.q);
           sample.physicalSlot=physicalSlot;
-          sample.orientationQ=test.q;
+          sample.slot=canonical;
           sample.frontCenterFace=test.front;
           sample.rightCenterFace=test.right;
           const match=findMatch(sample);
@@ -457,22 +481,6 @@
     const screenshotMatch=findMatch(screenshotFixture);
     const screenshotCornerSig=signature(position(CORNERS,'UBR').pos,screenshotFixture.cornerColors,SLOT_ROTATIONS[screenshotSlot]);
     const screenshotEdgeSig=signature(position(EDGES,'UF').pos,screenshotFixture.edgeColors,SLOT_ROTATIONS[screenshotSlot]);
-    const screenshotRotationDiagnostics=[];
-    for(let positionQ=0;positionQ<4;positionQ++){
-      for(let colorQ=0;colorQ<4;colorQ++){
-        const separated=(pos,colors)=>{
-          const normalizedPos=rotateY(pos,positionQ),normalizedColors={};
-          Object.keys(colors).forEach(face=>{
-            const targetFace=faceOfNormal(rotateY(FACE_VECS[face],positionQ));
-            normalizedColors[targetFace]=rotateColor(colors[face],colorQ);
-          });
-          return vecKey(normalizedPos)+':'+Object.keys(normalizedColors).sort().map(face=>face+'='+normalizedColors[face]).join(',');
-        };
-        const corner=separated(position(CORNERS,'UBR').pos,screenshotFixture.cornerColors);
-        const edge=separated(position(EDGES,'UF').pos,screenshotFixture.edgeColors);
-        screenshotRotationDiagnostics.push({positionQ,colorQ,cases:(CASE_INDEX.get(corner+'|'+edge)||[]).map(c=>c.id)});
-      }
-    }
     if(screenshotSlot!=='BR')failures.push('Screenshot fixture: physical FR with Red-front/Green-right should normalize to canonical BR, got '+screenshotSlot+'.');
     if(!screenshotMatch){
       const cornerCandidates=CORE_CASES.filter(c=>caseSignature(c).split('|')[0]===screenshotCornerSig).map(c=>c.id);
