@@ -824,10 +824,11 @@ function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1, o
     '</a>';
 }
 function libFilter() { const rank = c => { const s = L.caseStats(c.id); return s.attempts ? (s.accuracy - Math.min(.3, s.hints / (s.attempts * 10))) : 2; };
-  let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || (LF.level === '5' ? !!c.core : String(c.level) === LF.level)) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
+  let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || (LF.level === '5' ? !!c.core : String(c.level) === LF.level)) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery) && (!LF.white || f2lCaseOrientation(c).whiteFace === LF.white));
   if (LF.sort === 'weak') cs = cs.slice().sort((a, b) => rank(a) - rank(b));
   else if (LF.sort === 'recent') cs = cs.slice().sort((a, b) => (L.caseStats(b.id).last || 0) - (L.caseStats(a.id).last || 0));
   else if (LF.sort === 'moves') cs = cs.slice().sort((a, b) => a.moves - b.moves);
+  if (LF.groupBy === 'white') { const rank=Object.fromEntries(F2L_WHITE_ORDER.map((face,index)=>[face,index])); cs=cs.slice().sort((a,b)=>(rank[f2lCaseOrientation(a).whiteFace]??99)-(rank[f2lCaseOrientation(b).whiteFace]??99)); }
   return cs; }
 function libBody() { const cs = libFilter(), small = !matchMedia('(min-width:981px)').matches, active = !!(LF.q || LF.diff || LF.mastery || LF.slot || LF.level); let h = '', first = true;
   for (const k of ['A', 'B', 'C']) { const list = cs.filter(c => c.category === k); if (!list.length && active) continue;
@@ -985,6 +986,7 @@ function f2lLibraryFilterTitle(){
   if(LF.diff)parts.push(LF.diff);
   if(LF.mastery)parts.push(LF.mastery);
   if(LF.slot)parts.push(SLOT_NAMES[LF.slot]||LF.slot);
+  if(LF.white)parts.push((F2L_WHITE_META[LF.white]||{}).label||'White '+LF.white);
   if(LF.q)parts.push('Search: '+LF.q.trim());
   return parts.join(' · ')||'All F2L cases';
 }
