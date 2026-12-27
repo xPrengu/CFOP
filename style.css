@@ -1459,7 +1459,7 @@ body[data-page="review"] #app>.panel .btn{white-space:nowrap}
 .home-explorer{isolation:isolate}
 .home-explorer-top{min-height:48px}
 .home-cube-viewport{min-height:0}
-.home-cube-host{contain:layout paint}
+
 .home-cube-hint{line-height:1.35;text-align:center}
 .home-explorer-copy{min-width:0}
 .home-explorer-copy h2{line-height:1.16}
