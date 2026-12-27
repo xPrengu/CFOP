@@ -1844,14 +1844,30 @@ function isFullySolvedCube(state){
   return !!normalized&&normalized.state.every((id,index)=>id===index);
 }
 function isQualityCFOPScramble(moves){
-  return Array.isArray(moves)&&moves.length===CFOP_SCRAMBLE_LENGTH&&moves.every((m,i)=>{
-    if(!E.PERMS[m]||!'UDRLFB'.includes(m[0]))return false;
-    return i===0||CFOP_AXES[m[0]]!==CFOP_AXES[moves[i-1][0]];
-  });
+  const faces='UDRLFB';
+  return Array.isArray(moves)&&moves.length===CFOP_SCRAMBLE_LENGTH&&
+    faces.split('').every(face=>moves.some(move=>move[0]===face))&&
+    moves.every((move,index)=>E.PERMS[move]&&faces.includes(move[0])&&
+      (index===0||CFOP_AXES[move[0]]!==CFOP_AXES[moves[index-1][0]]));
 }
 function makeCFOPChallenge(){
-  const challenge=CROSS_TRAINER.makeChallenge(CFOP_SCRAMBLE_LENGTH);
-  return {scramble:challenge.scramble.slice(),state:challenge.state.slice()};
+  const faces=['U','D','R','L','F','B'];
+  let firstSix=null;
+  for(let attempt=0;attempt<100&&!firstSix;attempt++){
+    const candidate=faces.slice();
+    for(let i=candidate.length-1;i>0;i--){const j=rand(i+1);[candidate[i],candidate[j]]=[candidate[j],candidate[i]];}
+    if(candidate.every((face,index)=>index===0||CFOP_AXES[face]!==CFOP_AXES[candidate[index-1]]))firstSix=candidate;
+  }
+  if(!firstSix)firstSix=['U','R','D','F','L','B'];
+  const suffixes=['',"'",'2'];
+  const scramble=firstSix.map(face=>face+suffixes[rand(suffixes.length)]);
+  while(scramble.length<CFOP_SCRAMBLE_LENGTH){
+    const lastAxis=CFOP_AXES[scramble[scramble.length-1][0]];
+    const choices=faces.filter(face=>CFOP_AXES[face]!==lastAxis);
+    const face=choices[rand(choices.length)];
+    scramble.push(face+suffixes[rand(suffixes.length)]);
+  }
+  return {scramble,state:E.applySeq(E.solved(),scramble)};
 }
 function startCFOPChallenge(scramble){
   const moves=scramble&&isQualityCFOPScramble(scramble)?scramble:makeCFOPChallenge().scramble;
