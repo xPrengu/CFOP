@@ -142,7 +142,7 @@ assert.ok(realCubeSource.includes('rc-color-error'), 'Incorrect duplicate-color 
 assert.ok(realCubeSource.includes('function findPairAndCrossSolution(state,slot,maxDepth=12,nodeLimit=100000)'), 'The fallback should search the selected pair while preserving the cross');
 assert.ok(realCubeSource.includes('function resolvePairSolution(model)'), 'The trainer must validate library algorithms before displaying them');
 assert.ok(realCubeSource.includes('F2L · GENERATED SOLUTION'), 'A generated result must not be mislabeled as a library case');
-assert.ok(realCubeSource.includes('Pair + cross preserved'), 'Generated playback should state that the cross remains solved');
+assert.ok(realCubeSource.includes('Cross-safe if cross is solved'), 'Generated playback should disclose the solved-cross precondition');
 
 assert.ok(realCubeSource.includes('Assumes your cross is already solved.'), 'Generated algorithms must disclose that the physical cross is assumed solved');
 assert.ok(realCubeSource.includes('Cross-safe if cross is solved'), 'Generated solution and playback labels must disclose the cross precondition');
