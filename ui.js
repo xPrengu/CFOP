@@ -849,7 +849,8 @@ function mountTrainer(host, o) {
   view.turnCb = m => { if (T.half) { T.half = false; view.halfNext = false; } addTurn(m); };
   const FNAME = { F: 'front', B: 'back', L: 'left', R: 'right', U: 'upper', D: 'down' };
   function selectFace(letter) { T.front = true; T.ref = letter; T.half = false; T.pick = false; syncLock(); renderOv(); toast('F Lock is on for the ' + FNAME[letter] + ' face. Drag its left or right column, or its top or bottom row to turn it.'); }
-  view.tapCb = letter => { if (T.gesture || T.tab !== 'practice' || view.camAnim) return; const was = T.front && T.ref === letter;
+  // A centre tap is delivered before pointer-up clears T.gesture when View Lock routes it through the pending-turn path. Do not block tap callbacks on T.gesture: that prevents F Lock toggling while View Lock is on.
+  view.tapCb = letter => { if (T.tab !== 'practice' || view.camAnim) return; const was = T.front && T.ref === letter;
     if (was) T.front = false; else { T.front = true; T.ref = letter; }
     T.half = false; syncLock(); toast(was ? 'F Lock off' : 'F Lock on: ' + FNAME[letter] + ' face selected.'); };
   view.gestureCb = on => { T.gesture = on; syncLock(); };
