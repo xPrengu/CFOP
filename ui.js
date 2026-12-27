@@ -674,7 +674,7 @@ function pLearn(parts, q) {
         return '<details class="oll-shape-group f2l-learn-group" data-f2l-group="'+key+'" '+(open?'open':'')+'><summary><span class="f2l-group-key">'+key+'</span><span><b>'+key+' · '+esc(L.CATEGORIES[key])+'</b><small>'+groupTips[key]+'</small></span><em>'+list.length+' cases</em></summary><div class="cases">'+(list.map(caseCard).join('')||'<p class="muted small">No cases in this group match the current filters.</p>')+'</div></details>';
       }).join('');
       $('#learnBody',host).innerHTML=html||'<p class="muted">No cases match these filters.</p>';
-      const count=filtered.length;
+      const count=filtered.length,learnable=filtered.filter(c=>c.verified);
       $('#f2lFilterCount',host).textContent=count+' of '+verifiedTotal+' verified F2L cases';
       const ids=filtered.filter(c=>c.verified).map(c=>c.id),signature=f2lLibraryQueueSignature(ids),savedQueue=f2lLibraryQueueState(signature);
       const matches=!!(savedQueue&&savedQueue.caseIds.join('|')===ids.join('|'));
