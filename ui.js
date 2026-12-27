@@ -133,7 +133,7 @@ function initHeaderCube() {
   }
 
   const token = ++headerCubeToken;
-  const moveDuration = 70;
+  const moveDuration = 130;
   async function play(moves) {
     for (const move of moves) {
       if (token !== headerCubeToken) return false;
@@ -154,7 +154,7 @@ function initHeaderCube() {
       if (!(await play(cycle.scrambleMoves))) return;
       for (const stageMoves of cycle.solutions) {
         if (!(await play(stageMoves))) return;
-        await sleep(170);
+        await sleep(250);
       }
       await sleep(900);
     }
@@ -338,7 +338,7 @@ function pHome(){
   const fallbackPLL = PLL_DATA.allVerified()[0] || null;
   const view = mountCube($('#homeCubeHost'), { stage: 'cross', slot: null, side: 'right' },
     cycle ? cycle.entries[0] : E.solved(), { mode: 'focus' });
-  view.setYaw(-38, 62); view.locked = false; view.turnOn = false;
+  view.setYaw(-38, -28); view.locked = false; view.turnOn = false;
 
   const stageInfo = [
     { id: 'cross', kicker: 'STAGE 01 · FOUNDATION', state: cycle ? cycle.entries[0] : E.solved(),
@@ -381,7 +381,7 @@ function pHome(){
         cornerIds: new Set(OLL_DATA.topCornerIds), edgeIds: new Set(OLL_DATA.topEdgeIds),
         slotSlots: new Set(), labels: false });
     }
-    view.setYaw(-38, index === 0 ? 62 : -28);
+
   }
 
   function renderStage(index) {
@@ -454,7 +454,7 @@ function pHome(){
       while (cursor !== index) {
         const segment = cursor < index ? cursor : cursor - 1;
         const moves = cursor < index ? cycle.solutions[segment] : E.invert(cycle.solutions[segment]);
-        if (!(await moveThrough(moves, token, 115))) return;
+        if (!(await moveThrough(moves, token, 145))) return;
         cursor += cursor < index ? 1 : -1;
       }
       if (token === transitionToken && !homeDisposed) {
@@ -489,8 +489,8 @@ function pHome(){
     setControlsDisabled(true);
     try {
       if (!(await moveThrough(info.solution, token, 210))) return;
-      await sleep(650);
-      if (!(await moveThrough(E.invert(info.solution), token, 145))) return;
+      await sleep(850);
+      if (!(await moveThrough(E.invert(info.solution), token, 175))) return;
     } catch (error) {
       console.warn('Home cube solution preview stopped:', error);
     } finally {
