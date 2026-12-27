@@ -45,6 +45,9 @@ assert.ok(realCubeSource.includes('slotSlots:targetSlots'), 'The initial playbac
 assert.ok(realCubeSource.includes('function refreshPlaybackPieceHighlight()'), 'The highlighted pair should be refreshed after each move');
 assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
 const playbackStateBlock = realCubeSource.slice(realCubeSource.indexOf('function playbackState()'), realCubeSource.indexOf('function startPlayback()'));
+assert.ok(playbackStateBlock.includes('const colorMap={}'), 'Playback must declare the exact colorMap variable it passes to CubeView');
+assert.ok(!playbackStateBlock.includes('colourMap'), 'Playback must not use a mismatched colourMap spelling');
+assert.ok(playbackStateBlock.includes('colorMap\n      });'), 'Playback must pass the declared color map to CubeView');
 assert.ok(!playbackStateBlock.includes('E.targetPositions('), 'Playback state must not use full-cube target normalization');
 assert.ok(playbackStateBlock.includes('view.caseRef=null'), 'Playback must disable the renderer case highlighter that expects a complete cube');
 const autoPlaybackBlock = realCubeSource.slice(realCubeSource.indexOf('async function stepPlaybackForwardAuto'), realCubeSource.indexOf('function restartPlayback'));
