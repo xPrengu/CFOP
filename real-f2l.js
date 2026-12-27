@@ -24,7 +24,8 @@
   const FRONT_ROTATIONS = {F:0,R:1,B:2,L:3};
   const CORE_CASES = L.coreCases().filter(c => c.verified && c.slot === 'FR');
   const CASE_INDEX = new Map();
-  const COLORS = {white:'#f7f9fc',a:'#52c8e8',b:'#f0a35b'};
+  const COLORS = {white:'#f7f9fc'};
+  const SIDE_COLOR_IDS = [1,2,4,5];
 
   function vecKey(v) { return v.join(','); }
   function faceOfNormal(v) {
@@ -99,43 +100,40 @@
     CASE_INDEX.get(sig).push(c);
   });
 
-  function markerAssignments(model) {
-    const cornerFaces=faceList(position(CORNERS,model.cornerPos).pos);
-    const edgeFaces=faceList(position(EDGES,model.edgePos).pos);
-    const white=cornerFaces.includes(model.whiteFace)?model.whiteFace:cornerFaces[0];
-    const cornerA=cornerFaces.includes(model.cornerAFace)&&model.cornerAFace!==white
-      ?model.cornerAFace:cornerFaces.find(f=>f!==white);
-    const cornerB=cornerFaces.find(f=>f!==white&&f!==cornerA);
-    const edgeA=edgeFaces.includes(model.edgeAFace)?model.edgeAFace:edgeFaces[0];
-    const edgeB=edgeFaces.find(f=>f!==edgeA);
+  function modelColorMaps(model) {
     return {
-      corner:Object.fromEntries([[white,'W'],[cornerA,'A'],[cornerB,'B']]),
-      edge:Object.fromEntries([[edgeA,'A'],[edgeB,'B']])
+      corner:model.cornerColors||{},
+      edge:model.edgeColors||{}
     };
   }
-  function signatureColors(markers,pair,swap) {
-    const a=swap?pair[1]:pair[0], b=swap?pair[0]:pair[1], out={};
-    Object.keys(markers).forEach(face=>{
-      out[face]=markers[face]==='W'?3:markers[face]==='A'?a:b;
-    });
-    return out;
+  function hasExactStickerColors(model,slot) {
+    const cp=position(CORNERS,model.cornerPos);
+    const ep=position(EDGES,model.edgePos);
+    if(!cp||!ep||!model.whiteFace)return false;
+    const maps=modelColorMaps(model),cornerFaces=faceList(cp.pos),edgeFaces=faceList(ep.pos);
+    const corner=maps.corner,edge=maps.edge;
+    if(!cornerFaces.includes(model.whiteFace)||corner[model.whiteFace]!==3)return false;
+    if(Object.keys(corner).length!==3||Object.keys(edge).length!==2)return false;
+    if(!cornerFaces.every(face=>Number.isInteger(corner[face])&&corner[face]>=0&&corner[face]<=5))return false;
+    if(!edgeFaces.every(face=>Number.isInteger(edge[face])&&edge[face]>=0&&edge[face]<=5))return false;
+    const expected=pairColorIds(slot).slice().sort((a,b)=>a-b);
+    const cornerSide=cornerFaces.filter(face=>face!==model.whiteFace).map(face=>corner[face]).sort((a,b)=>a-b);
+    const edgeSide=edgeFaces.map(face=>edge[face]).sort((a,b)=>a-b);
+    if(cornerSide.length!==2||edgeSide.length!==2)return false;
+    if(cornerSide.some(color=>!SIDE_COLOR_IDS.includes(color))||edgeSide.some(color=>!SIDE_COLOR_IDS.includes(color)))return false;
+    if(cornerSide[0]===cornerSide[1]||edgeSide[0]===edgeSide[1])return false;
+    return cornerSide.join(',')===expected.join(',')&&edgeSide.join(',')===expected.join(',');
   }
   function findMatchInSlot(model,slot) {
-    if(!SLOT_NAMES[slot])return null;
+    if(!SLOT_NAMES[slot]||!hasExactStickerColors(model,slot))return null;
     const q=SLOT_ROTATIONS[slot]||0;
     const cornerPos=position(CORNERS,model.cornerPos).pos;
     const edgePos=position(EDGES,model.edgePos).pos;
-    const markers=markerAssignments(model);
-    const pair=pairColorIds(slot);
-    for(const swap of [false,true]){
-      const c=signature(cornerPos,signatureColors(markers.corner,pair,swap),q);
-      const e=signature(edgePos,signatureColors(markers.edge,pair,swap),q);
-      const matches=CASE_INDEX.get(c+'|'+e);
-      if(matches&&matches.length)return {case:matches[0],swap,slot,q};
-    }
-    return null;
+    const c=signature(cornerPos,model.cornerColors,q);
+    const e=signature(edgePos,model.edgeColors,q);
+    const matches=CASE_INDEX.get(c+'|'+e);
+    return matches&&matches.length?{case:matches[0],slot,q}:null;
   }
-  // Never silently accept a case for a different slot than the user selected.
   function findMatch(model) {
     const selected=SLOT_NAMES[model.slot]?model.slot:null;
     return selected?findMatchInSlot(model,selected):null;
@@ -176,8 +174,8 @@
         ep[0]*n[0]+ep[1]*n[1]+ep[2]*n[2]===1;
     });
     const adjacent=diff.filter(v=>v!==0).length===1&&diff.reduce((a,b)=>a+b,0)===1;
-    const markers=markerAssignments(model);
-    const connected=adjacent&&shared.length===2&&shared.every(f=>markers.corner[f]===markers.edge[f]);
+    const corner=model.cornerColors||{},edge=model.edgeColors||{};
+    const connected=adjacent&&shared.length===2&&shared.every(face=>corner[face]!==undefined&&corner[face]===edge[face]);
     const whiteFace=model.whiteFace||faceList(cp)[0];
     return {
       adjacent,connected,shared,
@@ -186,17 +184,14 @@
     };
   }
   function diagnosticDetails(model) {
-    const markers=markerAssignments(model);
     const expected=pairColorIds(model.slot).map(id=>E.COLOR_NAMES[id]);
     const facts=pairFacts(model);
+    const colorNames=map=>Object.keys(map||{}).map(face=>face+': '+E.COLOR_NAMES[map[face]]);
     return {
-      expected,
-      facts,
-      cornerPos:model.cornerPos,
-      edgePos:model.edgePos,
+      expected,facts,cornerPos:model.cornerPos,edgePos:model.edgePos,
       whiteFace:model.whiteFace,
-      cornerAFace:Object.keys(markers.corner).find(face=>markers.corner[face]==='A'),
-      edgeAFace:Object.keys(markers.edge).find(face=>markers.edge[face]==='A')
+      cornerColors:colorNames(model.cornerColors),
+      edgeColors:colorNames(model.edgeColors)
     };
   }
   function markerColorMap(slot) {
@@ -221,22 +216,22 @@
   }
 
   function previewState(model) {
-    const pair=pairColorIds(model.slot), d=E.SLOT_DEFS[model.slot];
-    const cornerIds=E.cubieSlots(d.corner), edgeIds=E.cubieSlots(d.edge);
-    const markers=markerAssignments(model), usedSlots=new Set(), stickerToSlot=new Map();
-    const cornerPos=position(CORNERS,model.cornerPos).pos, edgePos=position(EDGES,model.edgePos).pos;
-    const cornerByColor=new Map([[3,cornerIds.find(id=>E.colorOfId(id)===3)],[pair[0],cornerIds.find(id=>E.colorOfId(id)===pair[0])],[pair[1],cornerIds.find(id=>E.colorOfId(id)===pair[1])]]);
-    const edgeByColor=new Map([[pair[0],edgeIds.find(id=>E.colorOfId(id)===pair[0])],[pair[1],edgeIds.find(id=>E.colorOfId(id)===pair[1])]]);
-    function place(pos,faceMarkers,idsByMarker) {
-      Object.keys(faceMarkers).forEach(face=>{
-        const marker=faceMarkers[face];
-        const id=idsByMarker.get(marker==='W'?3:marker==='A'?pair[0]:pair[1]);
+    const d=E.SLOT_DEFS[model.slot];
+    const cornerIds=E.cubieSlots(d.corner),edgeIds=E.cubieSlots(d.edge);
+    const cornerPos=position(CORNERS,model.cornerPos).pos,edgePos=position(EDGES,model.edgePos).pos;
+    const cornerByColor=new Map(cornerIds.map(id=>[E.colorOfId(id),id]));
+    const edgeByColor=new Map(edgeIds.map(id=>[E.colorOfId(id),id]));
+    const usedSlots=new Set(),stickerToSlot=new Map();
+    function place(pos,faceColors,idsByColor) {
+      Object.keys(faceColors).forEach(face=>{
+        const color=faceColors[face],id=idsByColor.get(color);
+        if(id===undefined)throw new Error('The selected '+face+' sticker color does not belong to the target F2L cubie.');
         const slot=E.slotAt(pos,FACE_VECS[face]);
         stickerToSlot.set(id,slot);usedSlots.add(slot);
       });
     }
-    place(cornerPos,markers.corner,cornerByColor);
-    place(edgePos,markers.edge,edgeByColor);
+    place(cornerPos,model.cornerColors,cornerByColor);
+    place(edgePos,model.edgeColors,edgeByColor);
     const state=new Array(54);
     stickerToSlot.forEach((slot,id)=>{state[slot]=id;});
     const selected=new Set(cornerIds.concat(edgeIds));
@@ -273,32 +268,26 @@
   }
 
   function sampleModelForCase(c,slot) {
-    const q=SLOT_ROTATIONS[slot]||0, inverse=(4-q)%4;
+    const q=SLOT_ROTATIONS[slot]||0,inverse=(4-q)%4;
     const d=E.SLOT_DEFS.FR;
-    const corner=E.locate(c.start,d.corner), edge=E.locate(c.start,d.edge);
+    const corner=E.locate(c.start,d.corner),edge=E.locate(c.start,d.edge);
     function transform(piece) {
       const colors={};
-      piece.stickers.forEach(s=>{
-        const face=faceOfNormal(s.normal);
+      piece.stickers.forEach(sticker=>{
+        const face=faceOfNormal(sticker.normal);
         const rotatedFace=faceOfNormal(rotateY(FACE_VECS[face],inverse));
-        colors[rotatedFace]=rotateColor(s.color,inverse);
+        colors[rotatedFace]=rotateColor(sticker.color,inverse);
       });
       return {pos:rotateY(piece.pos,inverse),colors};
     }
-    const cp=transform(corner),ep=transform(edge),pair=pairColorIds(slot);
-    const markerFace=(colors,marker)=>{
-      return Object.keys(colors).find(face=>{
-        const color=colors[face];
-        return marker==='W'?color===3:marker==='A'?color===pair[0]:color===pair[1];
-      });
-    };
+    const cp=transform(corner),ep=transform(edge);
     return {
       slot,
       cornerPos:E.pieceName(cp.pos),
       edgePos:E.pieceName(ep.pos),
-      whiteFace:markerFace(cp.colors,'W'),
-      cornerAFace:markerFace(cp.colors,'A'),
-      edgeAFace:markerFace(ep.colors,'A')
+      whiteFace:Object.keys(cp.colors).find(face=>cp.colors[face]===3),
+      cornerColors:cp.colors,
+      edgeColors:ep.colors
     };
   }
   function runSignatureSelfTest() {
@@ -446,7 +435,7 @@
     return {
       physicalSlot:physical,slot:q===null?physical:physicalSlotToCanonical(physical,q),
       orientationQ:q,frontCenterFace:frontCenterFace||null,rightCenterFace:rightCenterFace||null,
-      cornerPos:null,edgePos:null,whiteFace:null,cornerAFace:null,edgeAFace:null
+      cornerPos:null,edgePos:null,whiteFace:null,cornerColors:{},edgeColors:{}
     };
   }
   function resetPairModel(current) {
@@ -470,7 +459,7 @@
         const current={
           ...modelFor(physicalSlot,q,front,right),
           cornerPos:'UFR',edgePos:'UF',
-          whiteFace:'U',cornerAFace:'F',edgeAFace:'F'
+          whiteFace:'U',cornerColors:{U:3,R:1,F:2},edgeColors:{F:2,R:1}
         };
         const reset=resetPairModel(current);
         const expectedSlot=physicalSlotToCanonical(physicalSlot,q);
@@ -479,7 +468,7 @@
         if(reset.orientationQ!==q||reset.frontCenterFace!==front||reset.rightCenterFace!==right)
           failures.push(label+': center calibration was not preserved');
         if(reset.slot!==expectedSlot)failures.push(label+': canonical slot was not recalculated correctly');
-        if(reset.cornerPos||reset.edgePos||reset.whiteFace||reset.cornerAFace||reset.edgeAFace)
+        if(reset.cornerPos||reset.edgePos||reset.whiteFace||Object.keys(reset.cornerColors).length||Object.keys(reset.edgeColors).length)
           failures.push(label+': pair inputs were not cleared');
         if(progressStep(reset)!==2)failures.push(label+': reset should return to input 3/7 while keeping both centers');
       });
@@ -495,9 +484,9 @@
     if(!model.cornerPos)return 2;
     if(!model.edgePos)return 3;
     if(!model.whiteFace)return 4;
-    if(!model.cornerAFace)return 5;
-    if(!model.edgeAFace)return 6;
-    return 7;
+    const cornerAssigned=Object.keys(model.cornerColors||{}).filter(face=>face!==model.whiteFace).length;
+    const edgeAssigned=Object.keys(model.edgeColors||{}).length;
+    return Math.min(9,5+cornerAssigned+edgeAssigned);
   }
   function resultHTML(model) {
     const match=findMatch(model);
