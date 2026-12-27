@@ -732,6 +732,7 @@
               '</span></div>'+
               '<strong>What color is the '+esc(target.face)+' sticker?</strong>'+
               '<small>Choose the real color on your physical '+(target.piece==='corner'?'corner':'edge')+'.</small>'+
+              (notice?'<small class="rc-color-error">'+esc(notice)+'</small>':'')+
               '<div class="rc-real-color-grid">'+swatches+'</div>'+
             '</div>';
         }else if(target){
@@ -742,6 +743,7 @@
               '</span></div>'+
               '<strong>Tap the '+esc(target.face)+' sticker on the '+(target.piece==='corner'?'corner':'edge')+'</strong>'+
               '<small>Then select its real sticker color.</small>'+
+              (notice?'<small class="rc-color-error">'+esc(notice)+'</small>':'')+
             '</div>';
         }
         return;
@@ -942,7 +944,6 @@
         }
         switch(actionButton.dataset.action){
           case 'start-playback': startPlayback(); break;
-          case 'pick-color': chooseStickerColor(actionButton.dataset.color); break;
           case 'pick-color': chooseStickerColor(actionButton.dataset.color); break;
           case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;
           case 'restart': resetCalibration(); break;
