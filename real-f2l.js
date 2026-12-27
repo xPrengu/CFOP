@@ -45,6 +45,9 @@
     return Object.keys(E.SLOT_DEFS).find(key=>vecKey(E.SLOT_DEFS[key].corner)===vecKey(target));
   }
   function expectedRightFace(q) { return faceOfNormal(rotateY(FACE_VECS.R,q)); }
+  function canonicalSlotToPhysical(slot,q) {
+    return PHYSICAL_SLOTS.find(physical=>physicalSlotToCanonical(physical,q||0)===slot)||slot;
+  }
   function faceList(pos) {
     return FACE_ORDER.split('').filter(face => {
       const n = FACE_VECS[face];
@@ -117,25 +120,32 @@
     });
     return out;
   }
-  function findMatch(model) {
-    const preferred=SLOT_NAMES[model.slot]?model.slot:null;
-    const candidates=preferred
-      ?[preferred,...Object.keys(SLOT_NAMES).filter(slot=>slot!==preferred)]
-      :Object.keys(SLOT_NAMES);
+  function findMatchInSlot(model,slot) {
+    if(!SLOT_NAMES[slot])return null;
+    const q=SLOT_ROTATIONS[slot]||0;
     const cornerPos=position(CORNERS,model.cornerPos).pos;
     const edgePos=position(EDGES,model.edgePos).pos;
     const markers=markerAssignments(model);
-    for(const slot of candidates){
-      const q=SLOT_ROTATIONS[slot]||0;
-      const pair=pairColorIds(slot);
-      for(const swap of [false,true]){
-        const c=signature(cornerPos,signatureColors(markers.corner,pair,swap),q);
-        const e=signature(edgePos,signatureColors(markers.edge,pair,swap),q);
-        const matches=CASE_INDEX.get(c+'|'+e);
-        if(matches&&matches.length)return {case:matches[0],swap,slot,q,inferred:slot!==preferred};
-      }
+    const pair=pairColorIds(slot);
+    for(const swap of [false,true]){
+      const c=signature(cornerPos,signatureColors(markers.corner,pair,swap),q);
+      const e=signature(edgePos,signatureColors(markers.edge,pair,swap),q);
+      const matches=CASE_INDEX.get(c+'|'+e);
+      if(matches&&matches.length)return {case:matches[0],swap,slot,q};
     }
     return null;
+  }
+  // Never silently accept a case for a different slot than the user selected.
+  function findMatch(model) {
+    const selected=SLOT_NAMES[model.slot]?model.slot:null;
+    return selected?findMatchInSlot(model,selected):null;
+  }
+  function findAlternativeMatches(model) {
+    const selected=SLOT_NAMES[model.slot]?model.slot:null;
+    return Object.keys(SLOT_NAMES)
+      .filter(slot=>slot!==selected)
+      .map(slot=>findMatchInSlot(model,slot))
+      .filter(Boolean);
   }
   function algorithmForSlot(algorithm,slot) {
     const q=(4-(SLOT_ROTATIONS[slot]||0))%4;
@@ -389,9 +399,21 @@
       slots.forEach(actualSlot=>{
         const sample=sampleModelForCase(c,actualSlot);
         slots.filter(wrongSlot=>wrongSlot!==actualSlot).forEach(wrongSlot=>{
-          const match=findMatch({...sample,slot:wrongSlot});
-          if(!match||match.case.id!==c.id||match.slot!==actualSlot){
-            failures.push(c.id+'/'+actualSlot+' from '+wrongSlot+': target slot was not inferred');
+          const wrongModel={...sample,slot:wrongSlot};
+          const strict=findMatch(wrongModel);
+          if(strict&&strict.slot!==wrongSlot){
+            failures.push(c.id+'/'+actualSlot+' from '+wrongSlot+': strict matcher returned a different slot');
+          }
+          const alternatives=findAlternativeMatches(wrongModel);
+          if(alternatives.some(candidate=>candidate.slot===wrongSlot)){
+            failures.push(c.id+'/'+actualSlot+' from '+wrongSlot+': alternate suggestions included the selected slot');
+          }
+          const expected=findMatchInSlot(wrongModel,actualSlot);
+          if(!expected||expected.case.id!==c.id){
+            failures.push(c.id+'/'+actualSlot+' from '+wrongSlot+': alternate slot suggestion could not recover the verified case');
+          }
+          if(!strict&&!alternatives.some(candidate=>candidate.slot===actualSlot)){
+            failures.push(c.id+'/'+actualSlot+' from '+wrongSlot+': correct slot was not offered as an explicit suggestion');
           }
         });
       });
@@ -428,6 +450,22 @@
   function resultHTML(model) {
     const match=findMatch(model);
     if(!match){
+      const alternatives=findAlternativeMatches(model);
+      if(alternatives.length){
+        const suggestions=alternatives.map(alternative=>{
+          const physical=canonicalSlotToPhysical(alternative.slot,model.orientationQ);
+          const pair=pairColorIds(alternative.slot).map(id=>E.COLOR_NAMES[id]).join(' + ');
+          return '<button class="btn ghost rc-slot-suggestion" type="button" data-action="switch-slot" data-slot="'+esc(physical)+'">'+
+            'Use '+esc(physical)+' · '+esc(pair)+
+          '</button>';
+        }).join('');
+        return '<div class="ov rc-result rc-result-warn">'+
+          '<div class="rc-case-heading"><span>TARGET SLOT MISMATCH</span><b>These pieces do not match '+esc(model.physicalSlot)+'</b></div>'+
+          '<p class="rc-slot-warning">The sticker pattern matches another F2L slot. No algorithm will run for '+esc(model.physicalSlot)+' until you correct the selected pieces or explicitly switch slots.</p>'+
+          '<div class="rc-slot-suggestions">'+suggestions+'</div>'+
+          '<button class="btn ghost rc-start-over" type="button" data-action="restart">Re-enter pair</button>'+
+        '</div>';
+      }
       const debug=diagnosticDetails(model);
       return '<div class="ov rc-result rc-result-warn">'+
         '<div class="rc-case-heading"><span>F2L · INPUT CHECK</span><b>Pair not recognized</b></div>'+
@@ -441,9 +479,10 @@
       '</div>';
     }
     const c=match.case;
+    const displayAlgorithm=algorithmForSlot(c.alg,match.slot);
     return '<div class="ov rc-result rc-result-good">'+
-      '<div class="rc-case-heading"><span>'+esc(c.classId||c.id)+'</span><b>'+esc(c.name)+'</b></div>'+
-      '<div class="rc-result-alg" aria-label="Algorithm">'+c.alg.map(m=>'<span>'+esc(m)+'</span>').join('')+'</div>'+
+      '<div class="rc-case-heading"><span>'+esc(model.physicalSlot)+' · '+esc(c.classId||c.id)+'</span><b>'+esc(c.name)+'</b></div>'+
+      '<div class="rc-result-alg" aria-label="Algorithm">'+displayAlgorithm.map(m=>'<span>'+esc(m)+'</span>').join('')+'</div>'+
       '<div class="rc-result-actions">'+
         '<button class="btn primary rc-play-start" type="button" data-action="start-playback">Start guided algorithm</button>'+
         '<a class="rc-lesson-link" href="#/learn/case/'+encodeURIComponent(c.id)+'">Open lesson</a>'+
@@ -671,12 +710,21 @@
       if(!playback)return;
       view.setDecor({slot:true,slotSlots:playbackPieceSlots(view.state,playback.slot)});
     }
+    function switchToSuggestedSlot(physicalSlot){
+      if(!PHYSICAL_SLOTS.includes(physicalSlot))return;
+      const canonical=physicalSlotToCanonical(physicalSlot,model.orientationQ||0);
+      const alternative=findAlternativeMatches(model);
+      if(!alternative.some(candidate=>candidate.slot===canonical))return;
+      history.push({...model});
+      model={...model,physicalSlot,slot:canonical};
+      notice='';
+      update();
+    }
     function startPlayback(){
       if(playbackBusy)return;
       const match=findMatch(model);
-      if(!match){
-        notice='The pair no longer matches a verified case. Recheck the selected stickers.';
-        renderPrompt();
+      if(!match||match.slot!==model.slot){
+        overlay.innerHTML=resultHTML(model);
         return;
       }
       try{
@@ -746,6 +794,7 @@
         }
         switch(actionButton.dataset.action){
           case 'start-playback': startPlayback(); break;
+          case 'switch-slot': switchToSuggestedSlot(actionButton.dataset.slot); break;
           case 'restart': resetCalibration(); break;
           case 'previous': stepPlaybackBack(); break;
           case 'next': stepPlaybackForward(); break;
