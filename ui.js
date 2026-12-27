@@ -812,9 +812,10 @@ function openF2LOrder(order, resume) {
   else saveF2LOrderState(order, { index, started: state.started });
   go('/learn/case/' + cases[index].id + '?order=' + order + '&index=' + index);
 }
-function moveF2LOrder(order, currentIndex, direction) {
+function moveF2LOrder(order, currentIndex, direction, tab = 'watch') {
   const cases = f2lOrderCases(order);
   if (!cases.length) return go('/learn?stage=f2l&restore=1');
+  const practiceParam = tab === 'practice' ? '&tab=practice' : '';
   const index = Math.max(0, Math.min(cases.length - 1, currentIndex));
   const state = f2lOrderState(order, cases);
   const completed = new Set(state.completed);
@@ -826,11 +827,11 @@ function moveF2LOrder(order, currentIndex, direction) {
       toast(order === 'C' ? 'All three guided F2L orders are complete. You can review any order.' : 'Order ' + order + ' complete. Continue to Order ' + (order === 'A' ? 'B' : 'C') + '.');
       return go('/learn?stage=f2l&restore=1&orderComplete=' + order);
     }
-    return go('/learn/case/' + cases[nextIndex].id + '?order=' + order + '&index=' + nextIndex);
+    return go('/learn/case/' + cases[nextIndex].id + '?order=' + order + '&index=' + nextIndex + practiceParam);
   }
   const previousIndex = Math.max(0, index - 1);
   saveF2LOrderState(order, { index: previousIndex });
-  go('/learn/case/' + cases[previousIndex].id + '?order=' + order + '&index=' + previousIndex);
+  go('/learn/case/' + cases[previousIndex].id + '?order=' + order + '&index=' + previousIndex + practiceParam);
 }
 
 
@@ -896,9 +897,10 @@ function openF2LLibraryQueue(cases,title,resume){
   if(!state||!state.total)return;
   go('/learn/case/'+state.cases[state.index].id+'?queue=library&queueId='+signature);
 }
-function moveF2LLibraryQueue(signature,currentIndex,direction){
+function moveF2LLibraryQueue(signature,currentIndex,direction,tab='watch'){
   const state=f2lLibraryQueueState(signature);
   if(!state||!state.total){toast('This filtered learning list is no longer available.');return go('/learn?stage=f2l&restore=1');}
+  const practiceParam=tab==='practice'?'&tab=practice':'';
   const index=Math.max(0,Math.min(state.total-1,currentIndex));
   const completed=new Set(state.completed);
   if(direction>0){
@@ -909,11 +911,11 @@ function moveF2LLibraryQueue(signature,currentIndex,direction){
       toast('You completed all '+state.total+' '+state.title+' lessons.');
       return go('/learn?stage=f2l&restore=1&queueComplete='+signature);
     }
-    return go('/learn/case/'+state.caseIds[nextIndex]+'?queue=library&queueId='+signature);
+    return go('/learn/case/'+state.caseIds[nextIndex]+'?queue=library&queueId='+signature+practiceParam);
   }
   const previousIndex=Math.max(0,index-1);
   saveF2LLibraryQueue(signature,{index:previousIndex,started:true});
-  go('/learn/case/'+state.caseIds[previousIndex]+'?queue=library&queueId='+signature);
+  go('/learn/case/'+state.caseIds[previousIndex]+'?queue=library&queueId='+signature+practiceParam);
 }
 
 function pLearn(parts, q) {
@@ -1172,7 +1174,11 @@ function pCase(id,q) {
     state=saveF2LLibraryQueue(queueId,{index:libraryIndex,started:true});
   }
   const backLabel=sequence?(sequence.kind==='library'?'Back to '+sequence.title:'Back to Order '+order):'Back to F2L Learn';
-  const moveSequence=direction=>sequence.kind==='library'?moveF2LLibraryQueue(sequence.signature,sequence.index,direction):moveF2LOrder(order,sequence.index,direction);
+  let trainer=null;
+  const moveSequence=(direction,tab)=>{
+    const currentTab=tab||(trainer&&trainer.tab==='practice'?'practice':'watch');
+    return sequence.kind==='library'?moveF2LLibraryQueue(sequence.signature,sequence.index,direction,currentTab):moveF2LOrder(order,sequence.index,direction,currentTab);
+  };
   const sectionTitle=sequence&&sequence.kind==='library'?esc(sequence.title):'Order '+order;
   const tracker=sequence?'<section class="f2l-sequence-banner">'+
     '<div class="f2l-sequence-top"><span>'+esc(sequence.label)+'</span><span>ALGORITHM '+(sequence.index+1)+' / '+sequence.total+'</span></div>'+
@@ -1186,7 +1192,8 @@ function pCase(id,q) {
     '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(sequence.index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(sequence.index===sequence.total-1?(sequence.kind==='library'?'Complete selection':'Complete Order '+order):'Next algorithm →')+'</button></div>'+
     '</section>':'';
   app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+esc(backLabel)+'</a>'+tracker+'<div id="tr"></div>'+footer;
-  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn',sequence:sequence?{order:sequence.order,index:sequence.index,total:sequence.total,label:sequence.label}:null,onPrevious:sequence?()=>moveSequence(-1):null,onNext:sequence?()=>moveSequence(1):null});
+  const initialTab=sequence&&q&&q.get('tab')==='practice'?'practice':'watch';
+  trainer=mountTrainer($('#tr'),{c,tab:initialTab,mode:'learn',sequence:sequence?{order:sequence.order,index:sequence.index,total:sequence.total,label:sequence.label}:null,onPrevious:sequence?()=>moveSequence(-1):null,onNext:sequence?()=>moveSequence(1):null});
   if(sequence){
     $('#f2lSequencePrevious').onclick=()=>moveSequence(-1);
     $('#f2lSequenceNext').onclick=()=>moveSequence(1);
@@ -1619,7 +1626,18 @@ function mountTrainer(host, o) {
     const seqMarkup = sequence ? '<div class="fs-sequence-nav"><div class="fs-sequence-copy"><b>'+esc(sequence.label||('ORDER '+sequence.order))+' · ALGORITHM '+(sequence.index+1)+' / '+sequence.total+'</b><small>'+(sequence.total-sequence.index-1)+' more algorithm'+(sequence.total-sequence.index-1===1?'':'s')+' after this</small></div><div class="fs-sequence-actions"><button class="btn sm" type="button" id="fsAlgPrev" '+(sequence.index===0?'disabled':'')+'>Previous</button><button class="btn primary sm" type="button" id="fsAlgNext">'+(sequence.index===sequence.total-1?(sequence.label&&sequence.label.startsWith('FILTERED')?'Complete selection':'Complete order'):'Next algorithm')+'</button></div></div>' : '';
     $('#fsTop').innerHTML = `${isLastLayer ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${isPLL ? 'Goal: permute all last-layer corners and edges until the entire cube is solved.' : c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}" title="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}">‹</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
       <div class="fsrow"><span class="lab you">YOU</span><div class="fsb" id="youB">${you}</div><span class="cnt ${k > a.length ? 'over' : ''}">${k}/${a.length}</span></div>${seqMarkup}`;
-    $('#fsBack').onclick = () => { if (mode === 'learn' && T.tab === 'practice') switchTab('watch'); else history.back(); };
+    $('#fsBack').onclick = () => {
+      if (mode === 'learn' && T.tab === 'practice') {
+        switchTab('watch');
+        if (sequence) {
+          const [routePath, queryString = ''] = location.hash.slice(2).split('?');
+          const params = new URLSearchParams(queryString);
+          params.delete('tab');
+          const cleanHash = '#/' + routePath + (params.toString() ? '?' + params.toString() : '');
+          history.replaceState(history.state, '', cleanHash);
+        }
+      } else history.back();
+    };
     const seqPrev=$('#fsAlgPrev'); if(seqPrev)seqPrev.onclick=()=>{if(o.onPrevious)o.onPrevious();};
     const seqNext=$('#fsAlgNext'); if(seqNext)seqNext.onclick=()=>{if(o.onNext)o.onNext();};
     const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
