@@ -457,6 +457,11 @@
     const screenshotMatch=findMatch(screenshotFixture);
     const screenshotCornerSig=signature(position(CORNERS,'UBR').pos,screenshotFixture.cornerColors,SLOT_ROTATIONS[screenshotSlot]);
     const screenshotEdgeSig=signature(position(EDGES,'UF').pos,screenshotFixture.edgeColors,SLOT_ROTATIONS[screenshotSlot]);
+    const screenshotRotationDiagnostics=[0,1,2,3].map(rotation=>{
+      const corner=signature(position(CORNERS,'UBR').pos,screenshotFixture.cornerColors,rotation);
+      const edge=signature(position(EDGES,'UF').pos,screenshotFixture.edgeColors,rotation);
+      return {rotation,cases:(CASE_INDEX.get(corner+'|'+edge)||[]).map(c=>c.id)};
+    });
     if(screenshotSlot!=='BR')failures.push('Screenshot fixture: physical FR with Red-front/Green-right should normalize to canonical BR, got '+screenshotSlot+'.');
     if(!screenshotMatch){
       const cornerCandidates=CORE_CASES.filter(c=>caseSignature(c).split('|')[0]===screenshotCornerSig).map(c=>c.id);
@@ -479,7 +484,7 @@
         wrongColorChecks++;
       });
     }
-    return {fixtures:1,wrongColorChecks,screenshot:{slot:screenshotSlot,match:screenshotMatch?screenshotMatch.case.id:null,cornerSig:screenshotCornerSig,edgeSig:screenshotEdgeSig},failures};
+    return {fixtures:1,wrongColorChecks,screenshot:{slot:screenshotSlot,match:screenshotMatch?screenshotMatch.case.id:null,cornerSig:screenshotCornerSig,edgeSig:screenshotEdgeSig,rotationDiagnostics:screenshotRotationDiagnostics},failures};
   }
   const PHYSICAL_STICKER_COLOR_SELF_TEST=runPhysicalStickerColorSelfTest();
   if(PHYSICAL_STICKER_COLOR_SELF_TEST.failures.length)console.warn('Real Cube exact sticker-color self-test failed:',PHYSICAL_STICKER_COLOR_SELF_TEST.failures);
