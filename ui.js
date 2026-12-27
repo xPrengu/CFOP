@@ -1568,7 +1568,8 @@ function pCrossPractice() {
       '<button type="button" data-pstage="cross" class="on" aria-current="page"><b>01</b><span>Cross<small>White cross</small></span></button>'+
       '<button type="button" data-pstage="f2l"><b>02</b><span>F2L<small>58 cases</small></span></button>'+
       '<button type="button" data-pstage="oll"><b>03</b><span>OLL<small>57 cases</small></span></button>'+
-      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button></div>'+
+      '<button type="button" data-pstage="pll"><b>04</b><span>PLL<small>21 cases</small></span></button>'+
+      '<button type="button" data-pstage="cfop"><b>05</b><span>CFOP<small>Full cube solve</small></span></button></div>'+
     '<section class="practice-config panel cross-config">'+
       '<div class="practice-section-heading"><div><div class="kicker">STATE-BASED PRACTICE</div><h2>Choose a Cross challenge</h2><p class="muted small">Each challenge begins with a fresh scramble. The trainer checks the real cube state, so any correct solution works.</p></div><span class="practice-total">4-edge goal</span></div>'+
       '<div class="cross-stats"><div><b>'+stats.successes+'/'+stats.attempts+'</b><small>successful solves</small></div><div><b>'+pct(stats.accuracy)+'</b><small>solve rate</small></div><div><b>'+fmt(stats.bestTime)+'</b><small>best time</small></div><div><b>'+(stats.averageMoves?stats.averageMoves.toFixed(1):'—')+'</b><small>average moves</small></div></div>'+
