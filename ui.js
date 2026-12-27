@@ -959,12 +959,12 @@ function pLearn(parts, q) {
     '</section>'+
     '<div class="cross-learn-layout">'+
       '<section class="oll-lesson-block cross-visual-panel"><div class="oll-block-head"><div><div class="kicker">THE TARGET</div><h3>White on D, side colours aligned</h3><p class="muted small">The four edge pieces sit around the white centre on the bottom face.</p></div><span class="chip ok">4 edges</span></div><div id="crossLearnCube" class="cross-learn-cube"></div><div class="cross-targets">'+
-      [{id:'DF',name:'White + Green',face:'Front'},{id:'DR',name:'White + Red',face:'Right'},{id:'DB',name:'White + Blue',face:'Back'},{id:'DL',name:'White + Orange',face:'Left'}].map(x=>'<div class="cross-target"><b>'+x.id+'</b><span>'+x.name+'</span><small>Match the '+x.face.toLowerCase()+' centre</small></div>').join('')+
+      [{id:'DF',name:'White + Blue',face:'Front'},{id:'DR',name:'White + Red',face:'Right'},{id:'DB',name:'White + Green',face:'Back'},{id:'DL',name:'White + Orange',face:'Left'}].map(x=>'<div class="cross-target"><b>'+x.id+'</b><span>'+x.name+'</span><small>Match the '+x.face.toLowerCase()+' centre</small></div>').join('')+
       '</div></section>'+
       '<section class="oll-lesson-block"><div class="kicker">LEARN THE METHOD</div><h3>Think in pieces, not algorithms</h3>'+
       '<ol class="cross-steps">'+
       '<li><b>Identify an edge</b><p>Find a piece with white and one other colour. Its second colour tells you which side centre it must meet.</p></li>'+
-      '<li><b>Choose its destination</b><p>White–green belongs between the white and green centres; white–red belongs between white and red, and so on.</p></li>'+
+      '<li><b>Choose its destination</b><p>White–blue belongs between the white and blue centres; white–red belongs between white and red, and so on.</p></li>'+
       '<li><b>Plan its route</b><p>Track where the edge is now and how it is oriented. Bring it into position without breaking edges you have already solved.</p></li>'+
       '<li><b>Check both stickers</b><p>White must face down on D, and the other sticker must line up with its matching side centre. Repeat until all four are correct.</p></li>'+
       '</ol><div class="lesson-callout"><b>Beginner tip</b><p>At first, solve one edge at a time. As you improve, inspect all four edges before turning and look for pairs of moves that solve more than one edge efficiently.</p></div>'+
@@ -1974,7 +1974,7 @@ function runCrossPractice(q) {
   const start=E.applySeq(E.solved(),scramble);
   const edgeIds=new Set(E.CROSS.flatMap(pos=>E.cubieSlots(pos)));
   const targets=['DF','DB','DR','DL'];
-  const targetNames=['White + Green','White + Blue','White + Red','White + Orange'];
+  const targetNames=['White + Blue','White + Green','White + Red','White + Orange'];
   app.classList.add('fs');
   document.body.classList.add('fsp');
   app.innerHTML=
