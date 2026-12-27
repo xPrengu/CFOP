@@ -698,17 +698,125 @@ function pLevels() { const s = L.summary(), cur = L.currentLevel();
 
 
 // ---------- learn ----------
-const LF = { q: '', diff: '', mastery: '', slot: '', level: '', sort: 'default' };
+
+const LF = { q: '', diff: '', mastery: '', slot: '', level: '', sort: 'default', groupBy:'white', white:'' };
 const SLOT_NAMES = { FR: 'Front-right', FL: 'Front-left', BR: 'Back-right', BL: 'Back-left' };
-function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1;
+const F2L_WHITE_ORDER=['U','F','R','L','B','D'];
+const F2L_WHITE_META={
+  U:{label:'White Up',short:'Up',description:'The corner’s white sticker faces upward.'},
+  F:{label:'White Front',short:'Front',description:'The corner’s white sticker faces you.'},
+  R:{label:'White Right',short:'Right',description:'The corner’s white sticker faces your right.'},
+  L:{label:'White Left',short:'Left',description:'The corner’s white sticker faces your left.'},
+  B:{label:'White Back',short:'Back',description:'The corner’s white sticker faces away from you.'},
+  D:{label:'White Down',short:'Down',description:'The corner’s white sticker faces downward.'}
+};
+const F2L_ORIENTATION_CACHE=new Map();
+const F2L_CANONICAL_ALG_CACHE=new Map();
+function f2lSlotRotation(slot){
+  return ({FR:[],FL:["y'"],BR:['y'],BL:['y2']})[slot]||[];
+}
+function f2lFaceMap(slot){
+  const rotated=E.applySeq(E.solved(),f2lSlotRotation(slot)),map={};
+  E.FACE_LETTERS.split('').forEach((face,index)=>{
+    const normal=E.FACE_NORMALS[index],centre=E.slotAt(normal,normal);
+    const currentSlot=rotated.findIndex(id=>id===centre);
+    const faceIndex=E.FACE_NORMALS.findIndex(v=>E.same(v,E.SLOTS[currentSlot].normal));
+    map[face]=E.FACE_LETTERS[faceIndex];
+  });
+  return map;
+}
+const F2L_FACE_MAPS={FR:f2lFaceMap('FR'),FL:f2lFaceMap('FL'),BR:f2lFaceMap('BR'),BL:f2lFaceMap('BL')};
+function f2lCanonicalAlgorithm(c){
+  if(F2L_CANONICAL_ALG_CACHE.has(c.id))return F2L_CANONICAL_ALG_CACHE.get(c.id);
+  const map=F2L_FACE_MAPS[c.slot]||F2L_FACE_MAPS.FR;
+  const moves=(c.alg||[]).map(move=>E.isRotation(move)?move:map[move[0]]+move.slice(1));
+  F2L_CANONICAL_ALG_CACHE.set(c.id,moves);
+  return moves;
+}
+function f2lCaseOrientation(c){
+  if(F2L_ORIENTATION_CACHE.has(c.id))return F2L_ORIENTATION_CACHE.get(c.id);
+  try{
+    const state=E.applySeq(c.start,f2lSlotRotation(c.slot));
+    const slot=E.SLOT_DEFS[c.slot];
+    if(!slot)throw new Error('Unknown F2L target slot');
+    const corner=E.locate(state,slot.corner),edge=E.locate(state,slot.edge);
+    const white=corner.stickers.find(sticker=>sticker.color===3);
+    if(!white)throw new Error('White corner sticker was not found');
+    const faceIndex=E.FACE_NORMALS.findIndex(normal=>E.same(normal,white.normal));
+    const whiteFace=E.FACE_LETTERS[faceIndex];
+    const cornerLayer=E.layerOf(corner.pos),edgeLayer=E.layerOf(edge.pos);
+    const delta=corner.pos.map((value,index)=>Math.abs(value-edge.pos[index]));
+    const adjacent=delta.filter(Boolean).length===1&&delta.reduce((sum,value)=>sum+value,0)===1;
+    let connected=adjacent;
+    if(adjacent){
+      for(const edgeSticker of edge.stickers){
+        const cornerSticker=corner.stickers.find(sticker=>E.same(sticker.normal,edgeSticker.normal));
+        if(!cornerSticker||cornerSticker.color!==edgeSticker.color)connected=false;
+      }
+    }
+    const cornerInSlot=E.same(corner.pos,E.SLOT_DEFS.FR.corner);
+    const edgeInSlot=E.same(edge.pos,E.SLOT_DEFS.FR.edge);
+    let relationship='Other placement';
+    if(cornerInSlot&&edgeInSlot)relationship='Both pieces in target slot';
+    else if(cornerInSlot)relationship='Corner in target slot';
+    else if(edgeInSlot)relationship='Edge in target slot';
+    else if(cornerLayer==='top'&&edgeLayer==='top'){
+      relationship=connected?'Connected pair on top':adjacent?'Adjacent, colours do not match':'Separated on top';
+    }
+    const profile={whiteFace,whiteLabel:(F2L_WHITE_META[whiteFace]||{}).label||'Unknown white direction',
+      cornerLayer,edgeLayer,cornerInSlot,edgeInSlot,adjacent,connected,relationship,
+      positionLabel:'Corner '+cornerLayer+' · Edge '+edgeLayer};
+    F2L_ORIENTATION_CACHE.set(c.id,profile);
+    return profile;
+  }catch(error){
+    const fallback={whiteFace:null,whiteLabel:'White direction unknown',cornerLayer:'unknown',edgeLayer:'unknown',
+      cornerInSlot:false,edgeInSlot:false,adjacent:false,connected:false,relationship:'Unclassified placement',
+      positionLabel:'Position not classified'};
+    F2L_ORIENTATION_CACHE.set(c.id,fallback);
+    console.warn('Unable to classify F2L case '+c.id,error);
+    return fallback;
+  }
+}
+const F2L_COMMON_MOVE_PATTERNS=(()=>{
+  const counts=new Map();
+  L.verifiedCases().forEach(c=>{
+    const segments=[];let current=[];
+    f2lCanonicalAlgorithm(c).forEach(move=>{
+      if(E.isRotation(move)){if(current.length)segments.push(current);current=[];}
+      else current.push(move);
+    });
+    if(current.length)segments.push(current);
+    const seen=new Set();
+    segments.forEach(segment=>{
+      for(let i=0;i<=segment.length-3;i++)seen.add(segment.slice(i,i+3).join(' '));
+    });
+    seen.forEach(pattern=>counts.set(pattern,(counts.get(pattern)||0)+1));
+  });
+  return [...counts].filter(([,count])=>count>=3).map(([moves,count])=>({moves,count}))
+    .sort((a,b)=>b.count-a.count||a.moves.localeCompare(b.moves));
+})();
+function f2lCommonMovePattern(c){
+  const segments=[];let current=[];
+  f2lCanonicalAlgorithm(c).forEach(move=>{
+    if(E.isRotation(move)){if(current.length)segments.push(current);current=[];}
+    else current.push(move);
+  });
+  if(current.length)segments.push(current);
+  const present=new Set();
+  segments.forEach(segment=>{for(let i=0;i<=segment.length-3;i++)present.add(segment.slice(i,i+3).join(' '));});
+  return F2L_COMMON_MOVE_PATTERNS.find(pattern=>present.has(pattern.moves))||null;
+}
+
+function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1, orientation=f2lCaseOrientation(c), pattern=f2lCommonMovePattern(c);
   return '<a class="casecard casecard-visual" href="#/learn/case/' + c.id + '">' +
     '<div class="casecard-head"><strong>' + esc(c.name) + '</strong>' + masteryChip(c.id) + '</div>' +
     '<div class="casecard-info"><div class="alg">' + esc(algText(c.alg)) + '</div>' +
-    '<div class="muted small case-meta">' + c.moves + ' moves · ' + (SLOT_NAMES[c.slot] || c.slot) + ' slot' +
+    '<div class="muted small case-meta">' + c.moves + ' moves · ' + (SLOT_NAMES[c.slot] || c.slot) + ' slot · ' + esc(orientation.positionLabel) + ' · ' + esc(orientation.relationship) +
       (st.attempts ? ' · ' + pct(st.accuracy) + ' (' + st.successes + '/' + st.attempts + ')' : '') + '</div>' +
     '<div class="chips">' + diffChip(c.difficulty) +
       (c.core || c.level ? '<span class="chip">Level ' + c.level + '</span>' : '') +
-      '' +
+      (orientation.whiteFace ? '<span class="chip acc">'+esc(orientation.whiteLabel)+'</span>' : '<span class="chip bad">White direction unknown</span>') +
+      (pattern ? '<span class="chip" title="Shown in the front-right reference frame after normalizing the target slot; appears in '+pattern.count+' verified F2L solutions">Shared FR segment · '+esc(pattern.moves)+' ('+pattern.count+')</span>' : '') +
       (c.tag === 'flowchart' ? '<span class="chip acc">From the flowchart</span>' : c.core ? '<span class="chip">Standard case ' + c.classId + '</span>' : '<span class="chip">Additional standard' + (c.classId ? ' · same case as ' + c.classId : '') + '</span>') +
       (alts > 0 ? '<span class="chip ok">+' + alts + ' verified alternative' + (alts > 1 ? 's' : '') + '</span>' : '') +
       (c.verified ? '' : '<span class="chip bad">Unverified: not playable</span>') + '</div></div>' +
@@ -716,10 +824,11 @@ function caseCard(c) { const st = L.caseStats(c.id), alts = c.algs.length - 1;
     '</a>';
 }
 function libFilter() { const rank = c => { const s = L.caseStats(c.id); return s.attempts ? (s.accuracy - Math.min(.3, s.hints / (s.attempts * 10))) : 2; };
-  let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || (LF.level === '5' ? !!c.core : String(c.level) === LF.level)) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery));
+  let cs = L.CASES.filter(c => (!LF.q || [c.name, c.id, algText(c.alg), c.note || '', c.classId || '', c.category || ''].join(' ').toLowerCase().includes(LF.q.toLowerCase())) && (!LF.diff || c.difficulty === LF.diff) && (!LF.slot || c.slot === LF.slot) && (!LF.level || (LF.level === '5' ? !!c.core : String(c.level) === LF.level)) && (!LF.mastery || L.masteryStatus(c.id) === LF.mastery) && (!LF.white || f2lCaseOrientation(c).whiteFace === LF.white));
   if (LF.sort === 'weak') cs = cs.slice().sort((a, b) => rank(a) - rank(b));
   else if (LF.sort === 'recent') cs = cs.slice().sort((a, b) => (L.caseStats(b.id).last || 0) - (L.caseStats(a.id).last || 0));
   else if (LF.sort === 'moves') cs = cs.slice().sort((a, b) => a.moves - b.moves);
+  if (LF.groupBy === 'white') { const rank=Object.fromEntries(F2L_WHITE_ORDER.map((face,index)=>[face,index])); cs=cs.slice().sort((a,b)=>(rank[f2lCaseOrientation(a).whiteFace]??99)-(rank[f2lCaseOrientation(b).whiteFace]??99)); }
   return cs; }
 function libBody() { const cs = libFilter(), small = !matchMedia('(min-width:981px)').matches, active = !!(LF.q || LF.diff || LF.mastery || LF.slot || LF.level); let h = '', first = true;
   for (const k of ['A', 'B', 'C']) { const list = cs.filter(c => c.category === k); if (!list.length && active) continue;
@@ -877,6 +986,7 @@ function f2lLibraryFilterTitle(){
   if(LF.diff)parts.push(LF.diff);
   if(LF.mastery)parts.push(LF.mastery);
   if(LF.slot)parts.push(SLOT_NAMES[LF.slot]||LF.slot);
+  if(LF.white)parts.push((F2L_WHITE_META[LF.white]||{}).label||'White '+LF.white);
   if(LF.q)parts.push('Search: '+LF.q.trim());
   return parts.join(' · ')||'All F2L cases';
 }
@@ -1008,11 +1118,14 @@ function pLearn(parts, q) {
     '<div class="f2l-method-grid">'+methodCards+'</div>'+
     '<div class="tabs f2l-learn-tabs" style="margin-top:20px"><button class="'+(tab==='cases'?'on':'')+'" data-t="cases">Case lessons</button><button class="'+(tab==='moves'?'on':'')+'" data-t="moves">Move guide</button></div>'+
     (tab==='moves'?'<div id="learnMoveBody"></div>':
-      '<section class="oll-full-library f2l-case-library"><div class="oll-block-head"><div><div class="kicker">F2L CASE LIBRARY</div><h2>Explore the A/B/C case groups</h2><p class="muted small">Search by case name or algorithm, filter by difficulty and mastery, then open a case to study its cube state and guided solution.</p></div><span class="practice-total">'+verifiedTotal+' verified</span></div>'+
+      '<section class="oll-full-library f2l-case-library"><div class="oll-block-head"><div><div class="kicker">F2L CASE LIBRARY</div><h2 id="f2lLibraryHeading">Explore by white sticker direction</h2><p class="muted small" id="f2lLibraryDescription">Cases are grouped by the direction the corner’s white sticker faces after the target slot is aligned to front-right. A/B/C remains available as an alternate learning order.</p></div><span class="practice-total">'+verifiedTotal+' verified</span></div>'+
+      '<div class="lesson-callout f2l-orientation-note"><b>How to classify a case on your physical cube</b><p>First, hold the cube so the slot you are solving is at the front-right. Then look at the white sticker on its corner: up, front (toward you), right, left, back (away from you), or down. After that, check whether the edge is on top, in the middle, or already in the slot.</p></div>'+
       '<div class="library-toolbar filters f2l-learn-filters"><input id="lfQ" type="search" placeholder="Search name, case ID, or algorithm" value="'+esc(LF.q)+'" aria-label="Search cases">'+
       '<select id="lfD" aria-label="Difficulty">'+opt('','Any difficulty',LF.diff)+['Beginner','Intermediate','Advanced'].map(d=>opt(d,d,LF.diff)).join('')+'</select>'+
       '<select id="lfM" aria-label="Mastery">'+opt('','Any mastery',LF.mastery)+['Not Started','Learning','Practicing','Mastered'].map(d=>opt(d,d,LF.mastery)).join('')+'</select>'+
       '<select id="lfL" aria-label="Level">'+opt('','Any level',LF.level)+[1,2,3,4].map(n=>opt(String(n),'Level '+n+': '+L.LEVELS[n-1].name,LF.level)).join('')+opt('5','Level 5: F2L Mastery (all core)',LF.level)+'</select>'+
+      '<select id="lfG" aria-label="Group cases by">'+opt('white','Group: white direction',LF.groupBy)+opt('abc','Group: A/B/C',LF.groupBy)+'</select>'+
+      '<select id="lfW" aria-label="White sticker direction">'+opt('','Any white direction',LF.white)+F2L_WHITE_ORDER.map(face=>opt(face,F2L_WHITE_META[face].label,LF.white)).join('')+'</select>'+
       '<select id="lfS" aria-label="Target slot">'+opt('','Any slot',LF.slot)+slots.map(k=>opt(k,SLOT_NAMES[k]+' slot',LF.slot)).join('')+'</select>'+
       '<select id="lfO" aria-label="Sort">'+opt('default','Sort: stage order',LF.sort)+opt('weak','Sort: weakest first',LF.sort)+opt('recent','Sort: recently practised',LF.sort)+opt('moves','Sort: fewest moves',LF.sort)+'</select></div>'+
       '<div class="row learn-controls"><span class="muted small" id="f2lFilterCount">'+verifiedTotal+' verified F2L cases</span><span class="row"><button class="btn sm" id="learnExpand">Expand all</button><button class="btn sm" id="learnCollapse">Collapse all</button></span></div>'+
@@ -1024,29 +1137,55 @@ function pLearn(parts, q) {
     $$('[data-f2l-order-start]',host).forEach(button=>button.onclick=()=>openF2LOrder(button.dataset.f2lOrderStart,button.dataset.resume==='1'));
     $$('.f2l-learn-tabs button',host).forEach(button=>button.onclick=()=>go('/learn?stage=f2l'+(button.dataset.t==='moves'?'&tab=moves':'')));
     if(tab==='moves'){moveGuide($('#learnMoveBody',host));return;}
-    let openGroups=new Set(['A']);
+    let openGroups=new Set([LF.groupBy==='white'?'U':'A']);
     const redraw=()=>{
       const filtered=libFilter();
-      const active=!!(LF.q||LF.diff||LF.mastery||LF.slot||LF.level);
-      const html=groupKeys.map(key=>{
-        const list=filtered.filter(c=>c.category===key);
+      const active=!!(LF.q||LF.diff||LF.mastery||LF.slot||LF.level||LF.white);
+      const byWhite=LF.groupBy==='white';
+      $('#f2lLibraryHeading',host).textContent=byWhite?'Explore by white sticker direction':'Explore the A/B/C case groups';
+      $('#f2lLibraryDescription',host).textContent=byWhite
+        ?'The target slot is normalized to front-right. Groups show which face the corner’s white sticker points toward; piece placement and shared move patterns are shown on each case.'
+        :'Switch back to the original A/B/C learning order. The white-sticker direction and piece positions remain visible on every case.';
+      const keys=byWhite?F2L_WHITE_ORDER:groupKeys;
+      const html=keys.map(key=>{
+        const list=byWhite?filtered.filter(c=>f2lCaseOrientation(c).whiteFace===key):filtered.filter(c=>c.category===key);
         if(!list.length&&active)return '';
         const open=active||openGroups.has(key);
+        if(byWhite){
+          const meta=F2L_WHITE_META[key],learnable=list.filter(c=>c.verified);
+          const ids=learnable.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);
+          const matches=!!(saved&&saved.caseIds.join('|')===ids.join('|'));
+          const completed=matches?saved.completed.length:0;
+          const label=!learnable.length?'No matching cases':matches&&saved.started?(saved.index>=saved.total?'Review group':'Continue · '+(saved.index+1)+'/'+saved.total):'Learn '+learnable.length+' cases';
+          const core=list.filter(c=>c.core).length;
+          return '<details class="oll-shape-group f2l-learn-group f2l-orientation-group" data-f2l-group="'+key+'" '+(open?'open':'')+'>'+
+            '<summary><span class="f2l-group-key">'+key+'</span><span><b>'+meta.label+'</b><small>'+meta.description+' · '+list.length+' cases · '+core+' core</small></span><em>'+list.length+' cases</em></summary>'+
+            '<div class="f2l-orientation-group-body"><div class="cases">'+(list.map(caseCard).join('')||'<p class="muted small">No cases in this direction match the current filters.</p>')+'</div>'+
+            '<div class="f2l-orientation-learn"><span>'+(matches?completed+' / '+saved.total+' guided lessons completed':learnable.length+' verified lessons available')+'</span>'+
+            '<button class="btn primary sm" type="button" data-f2l-white-learn="'+key+'" '+(!learnable.length?'disabled':'')+'>'+label+'</button></div></div></details>';
+        }
         const c=counts[key];
         return '<details class="oll-shape-group f2l-learn-group" data-f2l-group="'+key+'" '+(open?'open':'')+'><summary><span class="f2l-group-key">'+key+'</span><span><b>'+key+' · '+esc(L.CATEGORIES[key])+'</b><small>'+groupTips[key]+'</small></span><em>'+list.length+' cases</em></summary><div class="cases">'+(list.map(caseCard).join('')||'<p class="muted small">No cases in this group match the current filters.</p>')+'</div></details>';
       }).join('');
-      $('#learnBody',host).innerHTML=html||'<p class="muted">No cases match these filters.</p>';
+      const patternSummary=byWhite?'<section class="f2l-pattern-summary"><div class="kicker">RECURRING THREE-MOVE SEGMENTS</div><p>These short patterns appear inside many verified F2L solutions. Learn the movement, then recognize when the cube state calls for it.</p><div class="f2l-pattern-list">'+F2L_COMMON_MOVE_PATTERNS.slice(0,5).map(pattern=>'<span><b>'+esc(pattern.moves)+'</b><small>'+pattern.count+' / '+verifiedTotal+' cases</small></span>').join('')+'</div><small class="muted">Orientation labels use the corner’s white sticker. Left-side target slots are rotated into the same front-right reference frame before classification.</small></section>':'';
+      $('#learnBody',host).innerHTML=patternSummary+(html||'<p class="muted">No cases match these filters.</p>');
       const count=filtered.length,learnable=filtered.filter(c=>c.verified);
       $('#f2lFilterCount',host).textContent=count+' of '+verifiedTotal+' verified F2L cases';
       const ids=learnable.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),savedQueue=f2lLibraryQueueState(signature);
       const matches=!!(savedQueue&&savedQueue.caseIds.join('|')===ids.join('|'));
       const startButton=$('#learnFilteredStart',host),resetButton=$('#learnFilteredReset',host);
       const levelName=LF.level?(LF.level==='5'?'F2L Mastery':(L.LEVELS.find(x=>String(x.n)===LF.level)?.name||'Level '+LF.level)):'filtered';
-      $('#f2lLibraryLearnTitle',host).textContent=LF.level?'Learn '+levelName+' cases':'Learn the filtered cases';
+      const whiteName=LF.white?(F2L_WHITE_META[LF.white]||{}).label:null;
+      $('#f2lLibraryLearnTitle',host).textContent=whiteName?'Learn '+whiteName+' cases':LF.level?'Learn '+levelName+' cases':(LF.groupBy==='white'?'Learn by white direction':'Learn the filtered cases');
       $('#f2lLibraryLearnDescription',host).textContent=learnable.length+' matching verified case'+(learnable.length===1?'':'s')+'. The sequence follows your current filters and sorting.';
       startButton.disabled=!learnable.length;
       startButton.textContent=!learnable.length?'No cases to learn':matches&&savedQueue.started?(savedQueue.index>=savedQueue.total?'Review completed set':'Continue · Case '+(savedQueue.index+1)+' of '+savedQueue.total):'Learn '+learnable.length+' case'+(learnable.length===1?'':'s');
       resetButton.hidden=!(matches&&savedQueue.started&&learnable.length);
+      $$('[data-f2l-white-learn]',host).forEach(button=>button.onclick=()=>{
+        const face=button.dataset.f2lWhiteLearn,groupCases=libFilter().filter(c=>c.verified&&f2lCaseOrientation(c).whiteFace===face);
+        const ids=groupCases.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);
+        openF2LLibraryQueue(groupCases,'F2L '+F2L_WHITE_META[face].label,!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));
+      });
       $$('[data-f2l-group]',host).forEach(details=>details.addEventListener('toggle',()=>{
         if(details.open)openGroups.add(details.dataset.f2lGroup);else openGroups.delete(details.dataset.f2lGroup);
       }));
@@ -1056,12 +1195,14 @@ function pLearn(parts, q) {
     $('#lfD',host).onchange=e=>{LF.diff=e.target.value;redraw();};
     $('#lfM',host).onchange=e=>{LF.mastery=e.target.value;redraw();};
     $('#lfL',host).onchange=e=>{LF.level=e.target.value;redraw();};
+    $('#lfG',host).onchange=e=>{LF.groupBy=e.target.value;openGroups=new Set([LF.groupBy==='white'?'U':'A']);redraw();};
+    $('#lfW',host).onchange=e=>{LF.white=e.target.value;redraw();};
     $('#lfS',host).onchange=e=>{LF.slot=e.target.value;redraw();};
     $('#lfO',host).onchange=e=>{LF.sort=e.target.value;redraw();};
     $('#learnFilteredStart',host).onclick=()=>{const current=libFilter().filter(c=>c.verified),ids=current.map(c=>c.id),signature=f2lLibraryQueueSignature(ids),saved=f2lLibraryQueueState(signature);openF2LLibraryQueue(current,f2lLibraryFilterTitle(),!!(saved&&saved.started&&saved.caseIds.join('|')===ids.join('|')));};
     $('#learnFilteredReset',host).onclick=()=>openF2LLibraryQueue(libFilter().filter(c=>c.verified),f2lLibraryFilterTitle(),false);
-    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(groupKeys);};
-    $('#learnCollapse',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
+    $('#learnExpand',host).onclick=()=>{$$('[data-f2l-group]',host).forEach(d=>d.open=true);openGroups=new Set(LF.groupBy==='white'?F2L_WHITE_ORDER:groupKeys);};
+    $('#learnCollapse',host).onclick=()=>{$$$('[data-f2l-group]',host).forEach(d=>d.open=false);openGroups.clear();};
     redraw();
   }
 
