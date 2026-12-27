@@ -332,6 +332,7 @@
       if(physicalSlotToCanonical('FR',test.q)!==test.canonical)failures.push(test.front+': physical FR slot mapping mismatch');
       PHYSICAL_SLOTS.forEach(physicalSlot=>{
         const canonical=physicalSlotToCanonical(physicalSlot,test.q);
+        if(canonicalSlotToPhysical(canonical,test.q)!==physicalSlot) failures.push(test.front+'/'+physicalSlot+': suggested canonical slot did not map back to its physical slot');
         const expectedCanonicalCorner=rotateY(E.SLOT_DEFS[physicalSlot].corner,test.q);
         const normalizeQ=SLOT_ROTATIONS[canonical];
         if(vecKey(E.SLOT_DEFS[canonical].corner)!==vecKey(expectedCanonicalCorner)){
@@ -495,7 +496,7 @@
       const link=document.createElement('link');
       link.id='realCubeTapStyles';
       link.rel='stylesheet';
-      link.href='./real-cube.css?v=real-cube-compact-player-20261227';
+      link.href='./real-cube.css?v=real-cube-slot-guard-20261227';
       document.head.appendChild(link);
     }
     let model=modelFor('FR'),view=null,alive=true,history=[],notice='',dragStart=null,dragged=false,pressedIndex=null,cameraFrontFace='F',playback=null,playbackTimer=null,playbackBusy=false,playbackSpeed=420;
