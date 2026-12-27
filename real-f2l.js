@@ -24,7 +24,6 @@
   const FRONT_ROTATIONS = {F:0,R:1,B:2,L:3};
   const CORE_CASES = L.coreCases().filter(c => c.verified && c.slot === 'FR');
   const CASE_INDEX = new Map();
-  const COLORS = {white:'#f7f9fc'};
   const SIDE_COLOR_IDS = [1,2,4,5];
 
   function vecKey(v) { return v.join(','); }
@@ -193,15 +192,6 @@
       cornerColors:colorNames(model.cornerColors),
       edgeColors:colorNames(model.edgeColors)
     };
-  }
-  function markerColorMap(slot) {
-    const pair=pairColorIds(slot), cornerIds=E.cubieSlots(E.SLOT_DEFS[slot].corner), edgeIds=E.cubieSlots(E.SLOT_DEFS[slot].edge);
-    const out={};
-    cornerIds.concat(edgeIds).forEach(id=>{
-      const color=E.colorOfId(id);
-      out[id]=color===3?COLORS.white:color===pair[0]?'var(--rc-a)':'var(--rc-b)';
-    });
-    return out;
   }
   // The temporary playback state only models the selected pair; unrelated stickers are placeholders.
   // Locate the two cubies directly instead of calling Engine.targetPositions(), which normalizes a full cube.
