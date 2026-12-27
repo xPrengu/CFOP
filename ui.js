@@ -826,7 +826,7 @@ function pCase(id,q) {
     '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(sequence.index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(sequence.index===sequence.total-1?(sequence.kind==='library'?'Complete selection':'Complete Order '+order):'Next algorithm →')+'</button></div>'+
     '</section>':'';
   app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+esc(backLabel)+'</a>'+tracker+'<div id="tr"></div>'+footer;
-  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn',sequence:sequence?{order:sequence.order,index:sequence.index,total:sequence.total,label:sequence.label}:null,onNext:sequence?()=>moveSequence(1):null});
+  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn',sequence:sequence?{order:sequence.order,index:sequence.index,total:sequence.total,label:sequence.label}:null,onPrevious:sequence?()=>moveSequence(-1):null,onNext:sequence?()=>moveSequence(1):null});
   if(sequence){
     $('#f2lSequencePrevious').onclick=()=>moveSequence(-1);
     $('#f2lSequenceNext').onclick=()=>moveSequence(1);
@@ -1260,8 +1260,8 @@ function mountTrainer(host, o) {
     $('#fsTop').innerHTML = `${isLastLayer ? `<div class="fsoll-label"><b>${esc(c.name)}</b><span>${isPLL ? 'Goal: permute all last-layer corners and edges until the entire cube is solved.' : c.type === 'two-look-edge' ? 'Goal: orient the four top edges to make the yellow cross.' : 'Goal: orient all nine top stickers while keeping F2L solved.'}</span></div>` : ''}<div class="fsrow"><button class="fsback" id="fsBack" aria-label="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}" title="${mode === 'learn' ? 'Back to Watch and Learn' : 'Back'}">‹</button><span class="lab">REF</span><div class="fsb">${ref}</div>${tm ? `<div class="fstime">${tm}</div>` : ''}</div>
       <div class="fsrow"><span class="lab you">YOU</span><div class="fsb" id="youB">${you}</div><span class="cnt ${k > a.length ? 'over' : ''}">${k}/${a.length}</span></div>${seqMarkup}`;
     $('#fsBack').onclick = () => { if (mode === 'learn' && T.tab === 'practice') switchTab('watch'); else history.back(); };
-    const seqPrev=$('#fsAlgPrev'); if(seqPrev)seqPrev.onclick=()=>moveF2LOrder(sequence.order,sequence.index,-1);
-    const seqNext=$('#fsAlgNext'); if(seqNext)seqNext.onclick=()=>moveF2LOrder(sequence.order,sequence.index,1);
+    const seqPrev=$('#fsAlgPrev'); if(seqPrev)seqPrev.onclick=()=>{if(o.onPrevious)o.onPrevious();};
+    const seqNext=$('#fsAlgNext'); if(seqNext)seqNext.onclick=()=>{if(o.onNext)o.onNext();};
     const ts = $('#tStart'); if (ts) ts.onclick = () => { T.timerStart = performance.now(); startTick(); renderSide(); };
     const yb = $('#youB'); if (yb) yb.scrollLeft = yb.scrollWidth; }
   function renderTools() { const done = !!(T.result && T.result.ok), k = T.entered.length;
