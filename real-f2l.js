@@ -244,18 +244,20 @@
       if(physicalSlotToCanonical('FR',test.q)!==test.canonical)failures.push(test.front+': physical FR slot mapping mismatch');
       PHYSICAL_SLOTS.forEach(physicalSlot=>{
         const canonical=physicalSlotToCanonical(physicalSlot,test.q);
-        const normalizedCorner=rotateY(E.SLOT_DEFS[canonical].corner,SLOT_ROTATIONS[canonical]);
-        const normalizedEdge=rotateY(E.SLOT_DEFS[canonical].edge,SLOT_ROTATIONS[canonical]);
-        if(vecKey(canonical?E.SLOT_DEFS[canonical].corner:[])!==vecKey(rotateY(E.SLOT_DEFS[physicalSlot].corner,test.q))){
-          failures.push(test.front+'/'+physicalSlot+': physical corner did not map to its canonical slot');
+        const expectedCanonicalCorner=rotateY(E.SLOT_DEFS[physicalSlot].corner,test.q);
+        const normalizeQ=SLOT_ROTATIONS[canonical];
+        if(vecKey(E.SLOT_DEFS[canonical].corner)!==vecKey(expectedCanonicalCorner)){
+          failures.push(test.front+'/'+physicalSlot+': physical slot did not map to its canonical location');
         }
-        if(vecKey(normalizedCorner)!==vecKey(E.SLOT_DEFS[physicalSlot].corner)||
-           vecKey(normalizedEdge)!==vecKey(E.SLOT_DEFS[physicalSlot].edge)){
-          failures.push(test.front+'/'+physicalSlot+': slot normalization failed');
+        const normalizedCorner=rotateY(E.SLOT_DEFS[canonical].corner,normalizeQ);
+        const normalizedEdge=rotateY(E.SLOT_DEFS[canonical].edge,normalizeQ);
+        if(vecKey(normalizedCorner)!==vecKey(E.SLOT_DEFS.FR.corner)||
+           vecKey(normalizedEdge)!==vecKey(E.SLOT_DEFS.FR.edge)){
+          failures.push(test.front+'/'+physicalSlot+': canonical slot did not normalize to reference FR');
         }
-        const mapped=pairColorIds(canonical).map(color=>rotateColor(color,SLOT_ROTATIONS[canonical])).sort((a,b)=>a-b);
-        const physicalPair=pairColorIds(physicalSlot).sort((a,b)=>a-b);
-        if(mapped.join(',')!==physicalPair.join(',')){
+        const mapped=pairColorIds(canonical).map(color=>rotateColor(color,normalizeQ)).sort((a,b)=>a-b);
+        const base=pairColorIds('FR').sort((a,b)=>a-b);
+        if(mapped.join(',')!==base.join(',')){
           failures.push(test.front+'/'+physicalSlot+': center color pair normalization mismatch');
         }
       });
