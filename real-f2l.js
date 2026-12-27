@@ -486,6 +486,17 @@
       failures.push('Screenshot fixture UBR/UF White-Green-Red / Green-Red was not recognized in physical FR (canonical '+screenshotSlot+').');
     }
     const expected=pairColorIds('FR').slice().sort((a,b)=>a-b);
+    const screenshot2Fixture={
+      physicalSlot:'FR',slot:'FR',orientationQ:0,
+      frontCenterFace:'F',rightCenterFace:'R',
+      cornerPos:'UFR',edgePos:'UB',whiteFace:'F',
+      cornerColors:{F:3,U:2,R:1},
+      edgeColors:{U:1,B:2}
+    };
+    const screenshot2Match=findMatch(screenshot2Fixture);
+    const screenshot2CornerSig=signature(position(CORNERS,'UFR').pos,screenshot2Fixture.cornerColors,0,0);
+    const screenshot2EdgeSig=signature(position(EDGES,'UB').pos,screenshot2Fixture.edgeColors,0,0);
+    const screenshot2={match:screenshot2Match?screenshot2Match.case.id:null,slot:screenshot2Match?screenshot2Match.slot:null,cornerSig:screenshot2CornerSig,edgeSig:screenshot2EdgeSig};
     let wrongColorChecks=0;
     for(const face of Object.keys(fr.cornerColors).filter(f=>f!==fr.whiteFace)){
       SIDE_COLOR_IDS.filter(color=>!expected.includes(color)).forEach(color=>{
@@ -501,7 +512,7 @@
         wrongColorChecks++;
       });
     }
-    return {fixtures:1,wrongColorChecks,screenshot:{slot:screenshotSlot,match:screenshotMatch?screenshotMatch.case.id:null,cornerSig:screenshotCornerSig,edgeSig:screenshotEdgeSig},failures};
+    return {fixtures:2,wrongColorChecks,screenshot:{slot:screenshotSlot,match:screenshotMatch?screenshotMatch.case.id:null,cornerSig:screenshotCornerSig,edgeSig:screenshotEdgeSig},screenshot2,failures};
   }
   const PHYSICAL_STICKER_COLOR_SELF_TEST=runPhysicalStickerColorSelfTest();
   if(PHYSICAL_STICKER_COLOR_SELF_TEST.failures.length)console.warn('Real Cube exact sticker-color self-test failed:',PHYSICAL_STICKER_COLOR_SELF_TEST.failures);
