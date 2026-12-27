@@ -798,33 +798,42 @@ function pCase(id,q) {
   L.markSeen(id);
   const requestedOrder=(q&&q.get('order')||'').toUpperCase();
   const order=['A','B','C'].includes(requestedOrder)&&c.category===requestedOrder?requestedOrder:null;
-  const cases=order?f2lOrderCases(order):[];
-  const index=order?cases.findIndex(item=>item.id===c.id):-1;
-  const sequence=order&&index>=0?{order,cases,index,total:cases.length}:null;
-  if(sequence)saveF2LOrderState(order,{index,started:true});
-  const state=sequence?f2lOrderState(order,cases):null;
-  const backLabel=sequence?'Back to Order '+order:'Back to F2L Learn';
+  const orderCases=order?f2lOrderCases(order):[];
+  const orderIndex=order?orderCases.findIndex(item=>item.id===c.id):-1;
+  const queueId=q&&q.get('queue')==='library'?(q.get('queueId')||''): '';
+  const libraryState=queueId?f2lLibraryQueueState(queueId):null;
+  const libraryIndex=libraryState?libraryState.caseIds.indexOf(c.id):-1;
+  let sequence=null,state=null;
+  if(order&&orderIndex>=0){
+    sequence={kind:'order',order,title:'Order '+order,index:orderIndex,total:orderCases.length,label:'GUIDED F2L · ORDER '+order};
+    state=saveF2LOrderState(order,{index:orderIndex,started:true});
+  }else if(libraryState&&libraryIndex>=0){
+    sequence={kind:'library',order:'FILTERED',title:libraryState.title||'Filtered cases',signature:queueId,index:libraryIndex,total:libraryState.total,label:'FILTERED LEARNING · '+(libraryState.title||'Selected cases').toUpperCase()};
+    state=saveF2LLibraryQueue(queueId,{index:libraryIndex,started:true});
+  }
+  const backLabel=sequence?(sequence.kind==='library'?'Back to '+sequence.title:'Back to Order '+order):'Back to F2L Learn';
+  const moveSequence=direction=>sequence.kind==='library'?moveF2LLibraryQueue(sequence.signature,sequence.index,direction):moveF2LOrder(order,sequence.index,direction);
+  const sectionTitle=sequence&&sequence.kind==='library'?esc(sequence.title):'Order '+order;
   const tracker=sequence?'<section class="f2l-sequence-banner">'+
-    '<div class="f2l-sequence-top"><span>GUIDED F2L · ORDER '+order+'</span><span>ALGORITHM '+(index+1)+' / '+sequence.total+'</span></div>'+
-    '<div class="f2l-sequence-title"><b>'+esc(c.name)+'</b><span>'+(sequence.total-index-1)+' more algorithm'+(sequence.total-index-1===1?'':'s')+' after this one</span></div>'+
+    '<div class="f2l-sequence-top"><span>'+esc(sequence.label)+'</span><span>ALGORITHM '+(sequence.index+1)+' / '+sequence.total+'</span></div>'+
+    '<div class="f2l-sequence-title"><b>'+esc(c.name)+'</b><span>'+(sequence.total-sequence.index-1)+' more algorithm'+(sequence.total-sequence.index-1===1?'':'s')+' after this one</span></div>'+
     '<div class="f2l-sequence-track"><i style="width:'+state.percent+'%"></i></div>'+
-    '<div class="f2l-sequence-meta"><span>'+state.completed.length+' / '+sequence.total+' guided lessons completed</span><span>'+Math.max(0,sequence.total-state.completed.length)+' to go</span></div>'+
-    '<div class="f2l-sequence-quick-actions"><button class="btn sm" id="f2lSequenceQuickPrevious" type="button" '+(index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary sm" id="f2lSequenceQuickNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
+    '<div class="f2l-sequence-meta"><span>'+state.completed.length+' / '+sequence.total+(sequence.kind==='library'?' selected lessons completed':' guided lessons completed')+'</span><span>'+state.remaining+' to go</span></div>'+
+    '<div class="f2l-sequence-quick-actions"><button class="btn sm" id="f2lSequenceQuickPrevious" type="button" '+(sequence.index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary sm" id="f2lSequenceQuickNext" type="button">'+(sequence.index===sequence.total-1?(sequence.kind==='library'?'Complete selection':'Complete Order '+order):'Next algorithm →')+'</button></div>'+
     '</section>':'';
   const footer=sequence?'<section class="f2l-sequence-footer">'+
-    '<div class="f2l-sequence-footer-copy"><span>ORDER '+order+' · ALGORITHM '+(index+1)+' OF '+sequence.total+'</span><b>'+(index===sequence.total-1?'Final algorithm in this order':'Continue through Order '+order)+'</b></div>'+
-    '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(index===sequence.total-1?'Complete Order '+order:'Next algorithm →')+'</button></div>'+
+    '<div class="f2l-sequence-footer-copy"><span>'+sectionTitle.toUpperCase()+' · ALGORITHM '+(sequence.index+1)+' OF '+sequence.total+'</span><b>'+(sequence.index===sequence.total-1?'Final algorithm in this learning set':'Continue through '+sectionTitle)+'</b></div>'+
+    '<div class="f2l-sequence-footer-actions"><button class="btn sm" id="f2lSequencePrevious" type="button" '+(sequence.index===0?'disabled':'')+'>← Previous algorithm</button><button class="btn primary" id="f2lSequenceNext" type="button">'+(sequence.index===sequence.total-1?(sequence.kind==='library'?'Complete selection':'Complete Order '+order):'Next algorithm →')+'</button></div>'+
     '</section>':'';
-  app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+backLabel+'</a>'+tracker+'<div id="tr"></div>'+footer;
-  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn',sequence:sequence?{order,index,total:sequence.total}:null,onNext:sequence?()=>moveF2LOrder(order,index,1):null});
+  app.innerHTML='<a class="back" href="#/learn?stage=f2l&restore=1">‹ '+esc(backLabel)+'</a>'+tracker+'<div id="tr"></div>'+footer;
+  mountTrainer($('#tr'),{c,tab:'watch',mode:'learn',sequence:sequence?{order:sequence.order,index:sequence.index,total:sequence.total,label:sequence.label}:null,onNext:sequence?()=>moveSequence(1):null});
   if(sequence){
-    $('#f2lSequencePrevious').onclick=()=>moveF2LOrder(order,index,-1);
-    $('#f2lSequenceNext').onclick=()=>moveF2LOrder(order,index,1);
-    $('#f2lSequenceQuickPrevious').onclick=()=>moveF2LOrder(order,index,-1);
-    $('#f2lSequenceQuickNext').onclick=()=>moveF2LOrder(order,index,1);
+    $('#f2lSequencePrevious').onclick=()=>moveSequence(-1);
+    $('#f2lSequenceNext').onclick=()=>moveSequence(1);
+    $('#f2lSequenceQuickPrevious').onclick=()=>moveSequence(-1);
+    $('#f2lSequenceQuickNext').onclick=()=>moveSequence(1);
   }
 }
-
 
 function mountOLLCaseTrainer(host,c,opts={}) {
   const mode=opts.mode||'learn',task=opts.task||'recall',isPractice=mode==='practice',started=performance.now();
