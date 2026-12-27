@@ -198,6 +198,18 @@
     });
     return out;
   }
+  // The temporary playback state only models the selected pair; unrelated stickers are placeholders.
+  // Locate the two cubies directly instead of calling Engine.targetPositions(), which normalizes a full cube.
+  function playbackPieceSlots(state,slot) {
+    const d=E.SLOT_DEFS[slot];
+    const corner=E.locate(state,d.corner);
+    const edge=E.locate(state,d.edge);
+    if(corner.stickers.length!==3||edge.stickers.length!==2) {
+      throw new Error('The playback preview is missing a corner or edge sticker.');
+    }
+    return new Set(E.cubieSlots(corner.pos).concat(E.cubieSlots(edge.pos)));
+  }
+
   function previewState(model) {
     const pair=pairColorIds(model.slot), d=E.SLOT_DEFS[model.slot];
     const cornerIds=E.cubieSlots(d.corner), edgeIds=E.cubieSlots(d.edge);
@@ -322,8 +334,17 @@
           }
           const initial=previewState({...sample,slot:match.slot});
           const moves=algorithmForSlot(match.case.alg,match.slot);
-          const result=E.applySeq(initial,moves);
-          const facts=E.facts(result,match.slot);
+          if(playbackPieceSlots(initial,match.slot).size!==5){
+            failures.push(slot+'/'+c.id+': initial preview could not locate exactly one corner and one edge');
+          }
+          let stepped=initial;
+          moves.forEach((move,index)=>{
+            stepped=E.applyMove(stepped,move);
+            if(playbackPieceSlots(stepped,match.slot).size!==5){
+              failures.push(slot+'/'+c.id+': pair highlight failed after move '+(index+1));
+            }
+          });
+          const facts=E.facts(stepped,match.slot);
           if(!facts.inSlotSolved)failures.push(slot+'/'+c.id+': transformed algorithm did not solve the target pair');
         }catch(error){
           failures.push(slot+'/'+c.id+': '+error.message);
@@ -620,15 +641,22 @@
         else if(cornerIds.has(id)||edgeIds.has(id))colourMap[id]='var(--c'+E.colorOfId(id)+')';
         else colourMap[id]='#303943';
       }
-      view.caseRef={slot};
+      const targetSlots=playbackPieceSlots(state,slot);
+      // Keep caseRef unset: CubeView's generic case highlighter normalizes a complete cube,
+      // but this deliberately reconstructed preview only contains a valid target pair.
+      view.caseRef=null;
       view.setDecor({
         mode:'full',corner:true,edge:true,slot:true,
         cornerIds,edgeIds,
-        slotSlots:new Set(E.targetPositions(state,slot)),
+        slotSlots:targetSlots,
         colorMap
       });
       view.setState(state);
       return state;
+    }
+    function refreshPlaybackPieceHighlight(){
+      if(!playback)return;
+      view.setDecor({slot:true,slotSlots:playbackPieceSlots(view.state,playback.slot)});
     }
     function startPlayback(){
       if(playbackBusy)return;
@@ -728,6 +756,7 @@
       playbackBusy=true;stopPlaybackAuto();renderPlayback();
       try{
         await view.move(playback.moves[playback.index],playbackSpeed);
+        refreshPlaybackPieceHighlight();
         playback.index++;playback.error='';
       }catch(error){
         playback.error=error.message||'Could not animate this move.';playback.playing=false;
@@ -738,6 +767,7 @@
       playbackBusy=true;stopPlaybackAuto();renderPlayback();
       try{
         await view.move(E.invMove(playback.moves[playback.index-1]),playbackSpeed);
+        refreshPlaybackPieceHighlight();
         playback.index--;playback.error='';
       }catch(error){playback.error=error.message||'Could not reverse this move.';}
       finally{playbackBusy=false;renderPlayback();}
@@ -759,6 +789,7 @@
       playbackBusy=true;
       try{
         await view.move(playback.moves[playback.index],playbackSpeed);
+        refreshPlaybackPieceHighlight();
         playback.index++;playback.error='';
       }catch(error){playback.error=error.message||'Could not animate this move.';playback.playing=false;}
       finally{playbackBusy=false;renderPlayback();}
@@ -766,6 +797,7 @@
     function restartPlayback(){
       if(!playback||playbackBusy)return;
       stopPlaybackAuto();view.setState(playback.initialState);
+      refreshPlaybackPieceHighlight();
       playback.index=0;playback.userConfirmed=false;renderPlayback();
     }
     function closePlayback(){

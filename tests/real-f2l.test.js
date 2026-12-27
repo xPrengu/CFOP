@@ -40,3 +40,12 @@ assert.ok(realCubeSource.includes("overlay.addEventListener('click',onOverlayCli
 assert.ok(realCubeSource.includes('data-action="start-playback"'), 'The result should expose a guided algorithm action');
 assert.ok(realCubeSource.includes("case 'start-playback': startPlayback(); break;"), 'The guided algorithm action should start the player');
 assert.ok(realCubeSource.includes('async function stepPlaybackForward()'), 'The player should animate a move on demand');
+assert.ok(realCubeSource.includes('function playbackPieceSlots(state,slot)'), 'Playback should locate the selected cubies without normalizing placeholder stickers');
+assert.ok(realCubeSource.includes('slotSlots:targetSlots'), 'The initial playback highlight should use direct cubie locations');
+assert.ok(realCubeSource.includes('function refreshPlaybackPieceHighlight()'), 'The highlighted pair should be refreshed after each move');
+assert.ok(!realCubeSource.includes('new Set(E.targetPositions(state,slot))'), 'Playback initialization must not call full-cube normalization for a pair-only preview');
+const playbackStateBlock = realCubeSource.slice(realCubeSource.indexOf('function playbackState()'), realCubeSource.indexOf('function startPlayback()'));
+assert.ok(!playbackStateBlock.includes('E.targetPositions('), 'Playback state must not use full-cube target normalization');
+assert.ok(playbackStateBlock.includes('view.caseRef=null'), 'Playback must disable the renderer case highlighter that expects a complete cube');
+const autoPlaybackBlock = realCubeSource.slice(realCubeSource.indexOf('async function stepPlaybackForwardAuto'), realCubeSource.indexOf('function restartPlayback'));
+assert.ok(autoPlaybackBlock.includes('refreshPlaybackPieceHighlight()'), 'Auto playback must refresh pair highlights without normalizing the whole cube');
