@@ -289,7 +289,7 @@
     const overlay=host.querySelector('#fsOv');
     const top=host.querySelector('#fsTop');
     view=new CubeView(cube,{yaw:-38,drag:scene});
-    view.setYaw(-38,62);
+    view.setYaw(-38,-28);
     view.turnOn=false;
     view.locked=false;
     view.frontMode=false;
