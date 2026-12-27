@@ -1403,3 +1403,50 @@ body[data-page="review"] #app>.panel .btn{white-space:nowrap}
  .f2l-library-learn-buttons{grid-template-columns:1fr}
  .f2l-library-learn-buttons .btn{width:100%;white-space:normal}
 }
+
+
+/* Full CFOP solves: 25-turn scramble preview and live full-cube trainer. */
+.practice-stage-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cfop-full-config{overflow:hidden}
+.cfop-full-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.cfop-full-stats>div{display:grid;gap:3px;min-width:0;padding:11px;border:1px solid rgba(130,150,165,.14);border-radius:10px;background:rgba(7,13,18,.35)}
+.cfop-full-stats b{font:800 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cfop-full-stats small{font-size:10px;color:var(--muted)}
+.cfop-setup-layout{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:13px;margin-top:14px;align-items:stretch}
+.cfop-preview-panel,.cfop-scramble-panel{min-width:0;padding:13px;border:1px solid rgba(130,150,165,.17);border-radius:12px;background:linear-gradient(145deg,#101920,#0e1419)}
+.cfop-preview-panel{display:flex;flex-direction:column;gap:7px}
+.cfop-panel-kicker{font:800 10px var(--mono);letter-spacing:.1em;color:var(--accent);text-transform:uppercase}
+.cfop-preview-cube{flex:1;display:grid;place-items:center;min-height:220px;overflow:hidden}
+.cfop-preview-cube .scene{height:245px;max-width:100%;background:transparent;border:0;overflow:visible}
+.cfop-preview-cube .cube{--s:43px}
+.cfop-preview-panel>small{font-size:10px;line-height:1.4}
+.cfop-scramble-panel{display:flex;flex-direction:column;gap:11px}
+.cfop-scramble-text{padding:13px;border:1px solid rgba(34,211,238,.2);border-radius:10px;background:#0a1117;color:#e5f7fa;font:700 13px/1.85 var(--mono);letter-spacing:.015em;overflow-wrap:anywhere;min-height:110px}
+.cfop-scramble-panel>.muted{font-size:11px;line-height:1.5}
+.cfop-setup-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:auto}
+.cfop-setup-actions #cfopStartSolve{grid-column:1/-1;min-height:47px}
+.cfop-setup-actions .btn{justify-content:center}
+.cfop-fs-scramble{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;padding:7px 10px;margin-top:4px;border-top:1px solid rgba(148,163,184,.12);border-bottom:1px solid rgba(148,163,184,.12);background:rgba(12,17,22,.58)}
+.cfop-fs-scramble>b{font:800 9px var(--mono);letter-spacing:.08em;color:var(--accent);white-space:nowrap}
+.cfop-fs-scramble>span{font:600 10px/1.5 var(--mono);color:#d6e2e9;overflow-wrap:anywhere}
+.cfop-fs-trainer .cubepanel{min-height:0}
+.cfop-result-best{margin:0;padding:7px 9px;border:1px solid rgba(34,211,238,.2);border-radius:8px;color:var(--accent)!important;background:rgba(34,211,238,.06);font-weight:700}
+@media(max-width:760px){
+ .practice-stage-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cfop-setup-layout{grid-template-columns:1fr}
+ .cfop-preview-panel{min-height:250px}
+ .cfop-preview-cube .scene{height:230px}
+}
+@media(max-width:520px){
+ .cfop-full-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cfop-full-stats>div{padding:9px}
+ .cfop-full-stats b{font-size:14px}
+ .cfop-preview-panel,.cfop-scramble-panel{padding:11px}
+ .cfop-preview-cube{min-height:205px}
+ .cfop-preview-cube .scene{height:205px}
+ .cfop-preview-cube .cube{--s:37px}
+ .cfop-setup-actions{grid-template-columns:1fr}
+ .cfop-setup-actions #cfopStartSolve{grid-column:auto}
+ .cfop-fs-scramble{grid-template-columns:1fr;gap:4px;padding:6px 8px}
+ .cfop-fs-scramble>span{font-size:9px;line-height:1.4;max-height:41px;overflow:auto}
+}
