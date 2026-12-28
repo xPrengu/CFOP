@@ -2692,9 +2692,9 @@ function pPractice(parts, q) {
     $('#practiceCategories').innerHTML=options.map(([key,title,description,disabled])=>
       '<button type="button" data-category="'+key+'" class="'+(pf.cat===key?'on':'')+'" aria-pressed="'+(pf.cat===key)+'" '+(disabled?'disabled':'')+'><b>'+title+'</b><small>'+description+'</small></button>'
     ).join('');
-    $('[data-category]',$('#practiceCategories')).forEach(button=>button.onclick=()=>{
+    $$('[data-category]',$('#practiceCategories')).forEach(button=>button.onclick=()=>{
       pf.cat=button.dataset.category;
-      $('[data-category]',$('#practiceCategories')).forEach(item=>{
+      $$('[data-category]',$('#practiceCategories')).forEach(item=>{
         const on=item===button;item.classList.toggle('on',on);item.setAttribute('aria-pressed',String(on));
       });
       updateSummary();
