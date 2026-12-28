@@ -7,6 +7,7 @@ global.Engine = Engine;
 global.F2L_CASES = F2L_CASES;
 const Logic = require('../logic.js');
 const ui = fs.readFileSync(require.resolve('../ui.js'), 'utf8');
+const indexHtml = fs.readFileSync(require.resolve('../index.html'), 'utf8');
 
 function sliceBetween(source, startText, endText) {
   const start = source.indexOf(startText);
@@ -104,6 +105,7 @@ assert.ok(ui.includes("groupBy:pf.groupBy,group:pf.cat"), 'The selected orientat
 assert.ok(ui.includes("q.get('groupBy')") && ui.includes("q.get('group')"), 'The trainer route must restore its selected orientation pool');
 assert.ok(ui.includes('front-right reference frame'), 'The practice prompt should explain the physical-cube reference frame');
 assert.doesNotMatch(ui, /(?<!\$)\$\(\s*(['"])[^'"]+\1(?:\s*,\s*\$\([^)]*\))?\s*\)\s*\.\s*(?:forEach|map|filter|reduce)\s*\(/m, 'A single-element query must never be used as a collection');
+assert.ok(indexHtml.includes('ui.js?v=f2l-practice-white-orientation-fix-20261228'), 'The corrected UI must have a fresh cache key');
 
 console.log(JSON.stringify({
   verifiedCases: verified.length,
