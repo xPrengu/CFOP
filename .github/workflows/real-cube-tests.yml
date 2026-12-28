@@ -34,3 +34,5 @@ jobs:
           node --check ui.js
       - name: Verify Real Cube F2L recognition
         run: node tests/real-f2l.test.js
+      - name: Verify white-orientation F2L practice pools
+        run: node tests/f2l-orientation-practice.test.js
