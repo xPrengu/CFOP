@@ -1786,3 +1786,25 @@ body[data-page="review"] #app>.panel .btn{white-space:nowrap}
  .f2l-pattern-list{grid-template-columns:1fr 1fr}
  .f2l-orientation-group-body{padding:0 8px 9px}
 }
+
+
+/* F2L Practice: switch between A/B/C progression and white-sticker orientation. */
+.practice-group-control{align-content:start}
+.practice-group-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.practice-group-tabs button{min-width:0;min-height:38px;padding:7px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font-size:12px;font-weight:750;cursor:pointer}
+.practice-group-tabs button.on{border-color:var(--accent-d);background:#10262c;color:var(--text)}
+.practice-categories button:disabled{opacity:.38;cursor:not-allowed}
+.practice-orientation-tip{display:grid;gap:4px;margin-top:13px;padding:12px 14px;border:1px solid rgba(34,211,238,.2);border-left:3px solid var(--accent);border-radius:10px;background:linear-gradient(100deg,rgba(34,211,238,.08),rgba(17,24,31,.9))}
+.practice-orientation-tip[hidden]{display:none}
+.practice-orientation-tip b{font-size:12px;color:var(--accent)}
+.practice-orientation-tip span{font-size:11px;line-height:1.55;color:var(--muted)}
+@media(max-width:760px){
+ .practice-group-control{grid-column:1/-1}
+ .practice-categories{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:520px){
+ .practice-group-tabs button{padding:7px 5px;font-size:11px}
+ .practice-categories{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .practice-categories button{min-height:58px}
+ .practice-orientation-tip{padding:10px 11px}
+}
