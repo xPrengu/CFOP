@@ -2781,10 +2781,10 @@ function pPractice(parts, q) {
     $('#practiceCustom').style.display = pf.type === 'selected' ? 'block' : 'none';
     updateSummary();
   });
-  $('[data-practice-groupby]').forEach(button=>button.onclick=()=>{
+  $$('[data-practice-groupby]').forEach(button=>button.onclick=()=>{
     pf.groupBy=button.dataset.practiceGroupby;
     pf.cat='all';
-    $('[data-practice-groupby]').forEach(item=>{
+    $$('[data-practice-groupby]').forEach(item=>{
       const on=item===button;item.classList.toggle('on',on);item.setAttribute('aria-pressed',String(on));
     });
     renderCategoryButtons();
