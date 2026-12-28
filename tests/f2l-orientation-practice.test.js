@@ -103,7 +103,7 @@ assert.ok(ui.includes('data-practice-groupby="abc"'), 'A/B/C grouping control sh
 assert.ok(ui.includes("groupBy:pf.groupBy,group:pf.cat"), 'The selected orientation pool must be included in the practice route');
 assert.ok(ui.includes("q.get('groupBy')") && ui.includes("q.get('group')"), 'The trainer route must restore its selected orientation pool');
 assert.ok(ui.includes('front-right reference frame'), 'The practice prompt should explain the physical-cube reference frame');
-assert.ok(!/^\s*\$\('[^']+'\)\.forEach/m.test(ui), 'Collection bindings must use the plural query helper');
+assert.doesNotMatch(ui, /(?<!\$)\$\(\s*(['"])[^'"]+\1(?:\s*,\s*\$\([^)]*\))?\s*\)\s*\.\s*(?:forEach|map|filter|reduce)\s*\(/m, 'A single-element query must never be used as a collection');
 
 console.log(JSON.stringify({
   verifiedCases: verified.length,
