@@ -2823,10 +2823,25 @@ function pPractice(parts, q) {
   updateSummary();
 }
 
-function runPractice(q) { const c = L.byId(q.get('case')), mode = q.get('mode') || 'random'; if (!c || !c.verified) return go('/practice');
-  app.innerHTML = `<a class="back" href="#/practice">\u2039 Practice</a><div id="tr"></div>`;
-  mountTrainer($('#tr'), { c, tab: 'practice', mode: 'practice', reason: mode === 'smart' ? nextReason : mode === 'due' ? 'This case is due for review from your own rating.' : mode === 'retry' ? 'You chose to retry this case from your mistakes.' : '',
-    onNext: () => mode === 'smart' ? startSmart() : mode === 'retry' ? go('/practice') : mode === 'due' ? (L.dueCases().length ? go(`/practice/run?case=${L.dueCases()[0].id}&mode=due`) : go('/practice')) : startRandom() }); }
+function runPractice(q) {
+  const c=L.byId(q.get('case')),mode=q.get('mode')||'random';
+  const requestedGrouping=q.get('groupBy'),requestedGroup=q.get('group');
+  if(['white','abc'].includes(requestedGrouping))pf.groupBy=requestedGrouping;
+  if(requestedGroup){
+    const valid=pf.groupBy==='white'
+      ? requestedGroup==='all'||F2L_WHITE_ORDER.some(face=>'white-'+face===requestedGroup)
+      : requestedGroup==='all'||['A','B','C'].includes(requestedGroup);
+    if(valid)pf.cat=requestedGroup;
+  }
+  if(!c||!c.verified)return go('/practice');
+  const orientationReason=pf.groupBy==='white'&&pf.cat.startsWith('white-')
+    ? 'White sticker orientation: '+((F2L_WHITE_META[pf.cat.slice(6)]||{}).label||'selected direction')+'. The groups use a front-right reference frame: hold the cube so the slot you are solving is at the front-right, then check the white sticker on its corner.'
+    : '';
+  const reason=mode==='smart'?nextReason:mode==='due'?'This case is due for review from your own rating.':mode==='retry'?'You chose to retry this case from your mistakes.':orientationReason;
+  app.innerHTML='<a class="back" href="#/practice">‹ Practice</a><div id="tr"></div>';
+  mountTrainer($('#tr'),{c,tab:'practice',mode:'practice',reason,
+    onNext:()=>mode==='smart'?startSmart():mode==='retry'?go('/practice'):mode==='due'?(L.dueCases().length?go('/practice/run?case='+L.dueCases()[0].id+'&mode=due'):go('/practice')):startRandom()});
+}
 
 // ---------- timed ----------
 let timedAll = false;
