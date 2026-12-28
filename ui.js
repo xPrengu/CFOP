@@ -2677,12 +2677,29 @@ function pPractice(parts, q) {
     ['mixed', 'Mixed', 'Cycle across all levels.'],
     ['selected', 'Custom selection', 'Choose cases from A, B, and C.']
   ];
-  const catOptions = [
-    ['all', 'All F2L', 'All learning groups'],
-    ['A', 'A · Find & prepare', L.CATEGORIES.A],
-    ['B', 'B · Set up pair', L.CATEGORIES.B],
-    ['C', 'C · Insert pair', L.CATEGORIES.C]
-  ];
+  const categoryOptions = () => pf.groupBy === 'white'
+    ? [['all','All directions',unlocked.length+' unlocked F2L cases',false]].concat(F2L_WHITE_ORDER.map(face=>{
+        const count=unlocked.filter(c=>f2lCaseOrientation(c).whiteFace===face).length;
+        return ['white-'+face,F2L_WHITE_META[face].label,count+' unlocked cases',count===0];
+      }))
+    : [
+        ['all','All F2L','All learning groups',false],
+        ...['A','B','C'].map(key=>[key,key+' · '+({A:'Find & prepare',B:'Set up pair',C:'Insert pair'}[key]),L.CATEGORIES[key]+' · '+unlocked.filter(c=>c.category===key).length+' cases',unlocked.every(c=>c.category!==key)])
+      ];
+  const renderCategoryButtons = () => {
+    const options=categoryOptions();
+    $('#practiceCategoryHeading').textContent=pf.groupBy==='white'?'White sticker direction':'A/B/C learning group';
+    $('#practiceCategories').innerHTML=options.map(([key,title,description,disabled])=>
+      '<button type="button" data-category="'+key+'" class="'+(pf.cat===key?'on':'')+'" aria-pressed="'+(pf.cat===key)+'" '+(disabled?'disabled':'')+'><b>'+title+'</b><small>'+description+'</small></button>'
+    ).join('');
+    $('[data-category]',$('#practiceCategories')).forEach(button=>button.onclick=()=>{
+      pf.cat=button.dataset.category;
+      $('[data-category]',$('#practiceCategories')).forEach(item=>{
+        const on=item===button;item.classList.toggle('on',on);item.setAttribute('aria-pressed',String(on));
+      });
+      updateSummary();
+    });
+  };
   const groupMarkup = ['A','B','C'].map(key => {
     const list = unlocked.filter(c => c.category === key);
     return '<details class="practice-folder" data-folder="' + key + '">' +
@@ -2695,14 +2712,18 @@ function pPractice(parts, q) {
   stageHost.innerHTML =
     '<section class="practice-config panel">' +
       '<div class="practice-section-heading"><div><div class="kicker">F2L · FIRST TWO LAYERS</div><h2>Choose how to practise</h2>' +
-      '<p class="muted small">The practice pool follows the same A/B/C learning folders used in Learn and Library.</p></div><span class="practice-total">' + unlocked.length + ' available</span></div>' +
+      '<p class="muted small">Choose White direction to practise by the corner’s white-sticker orientation, or switch to the original A/B/C learning stages.</p></div><span class="practice-total">' + unlocked.length + ' available</span></div>' +
       '<div class="practice-modes" id="practiceModes">' + modeOptions.map(([key,title,description]) =>
         '<button type="button" class="practice-mode ' + (pf.type === key ? 'on' : '') + '" data-mode="' + key + '" aria-pressed="' + (pf.type === key) + '"><b>' + title + '</b><small>' + description + '</small></button>'
       ).join('') + '</div>' +
       '<div class="practice-filters" id="practiceFilters">' +
-        '<div class="practice-control"><b>Learning group</b><div class="practice-categories" id="practiceCategories">' + catOptions.map(([key,title,description]) =>
-          '<button type="button" data-category="' + key + '" class="' + (pf.cat === key ? 'on' : '') + '" aria-pressed="' + (pf.cat === key) + '"><b>' + title + '</b><small>' + description + '</small></button>'
-        ).join('') + '</div></div>' +
+        '<div class="practice-control practice-group-control"><b>Group cases by</b><div class="practice-group-tabs" id="practiceGroupBy" role="group" aria-label="F2L practice grouping">'+
+          '<button type="button" data-practice-groupby="white" class="'+(pf.groupBy==='white'?'on':'')+'" aria-pressed="'+(pf.groupBy==='white')+'">White direction</button>'+
+          '<button type="button" data-practice-groupby="abc" class="'+(pf.groupBy==='abc'?'on':'')+'" aria-pressed="'+(pf.groupBy==='abc')+'">A/B/C stage</button></div>'+
+          '<b id="practiceCategoryHeading">'+(pf.groupBy==='white'?'White sticker direction':'A/B/C learning group')+'</b>'+
+          '<div class="practice-categories" id="practiceCategories">'+categoryOptions().map(([key,title,description,disabled])=>
+            '<button type="button" data-category="'+key+'" class="'+(pf.cat===key?'on':'')+'" aria-pressed="'+(pf.cat===key)+'" '+(disabled?'disabled':'')+'><b>'+title+'</b><small>'+description+'</small></button>'
+          ).join('')+'</div></div>' +
         '<label class="practice-control" id="practiceDifficulty"><b>Difficulty</b><select id="fDiff">' + ['All','Beginner','Intermediate','Advanced'].map(d =>
           '<option value="' + d + '"' + (L.settings().difficulty === d ? ' selected' : '') + '>' + (d === 'All' ? 'All difficulties' : d) + '</option>'
         ).join('') + '</select></label>' +
@@ -2714,7 +2735,8 @@ function pPractice(parts, q) {
         '<div class="practice-custom-head"><div><b>Custom case list</b><small>Select cases inside the same A/B/C folders as the Library.</small></div><div class="row"><button class="btn sm" type="button" id="selectAllCases">Select all</button><button class="btn sm" type="button" id="clearCases">Clear</button></div></div>' +
         '<div class="practice-folders">' + groupMarkup + '</div>' +
       '</div>' +
-      '<div class="practice-summary"><div><b id="practiceCount">' + poolCases().length + ' cases available</b><small id="practiceDescription">Random practice draws from all available F2L cases.</small></div><button class="btn primary" id="goRand" type="button">Start random F2L practice</button></div>' +
+      '<div class="practice-orientation-tip" id="practiceOrientationTip" '+(pf.groupBy==='white'?'':'hidden')+'><b>Use the front-right reference frame</b><span>Hold the cube so the slot you are solving is at the front-right. Then check which direction the corner’s white sticker faces: up, front, right, left, back, or down.</span></div>'+
+      '<div class="practice-summary"><div><b id="practiceCount">'+poolCases().length+' cases available</b><small id="practiceDescription">Random practice draws from all available F2L cases.</small></div><button class="btn primary" id="goRand" type="button">Start random F2L practice</button></div>' +
     '</section>' +
     '<div class="practice-shortcuts">' +
       '<button class="practice-shortcut" id="goSmart" type="button"><b>Smart Practice</b><small>Target cases that need more review.</small></button>' +
@@ -2725,20 +2747,31 @@ function pPractice(parts, q) {
   const f2lPracticePreview=L.verifiedCases().find(c=>c.core)||L.verifiedCases()[0];
   if(f2lPracticePreview)mountPageCubePreview(app,{stage:'f2l',context:'practice',anchor:'.practice-stage-nav',caseData:f2lPracticePreview,state:f2lPracticePreview.start,moves:f2lPracticePreview.alg,badge:'F2L · '+f2lPracticePreview.slot,eyebrow:'PRACTICE PREVIEW',title:'See a corner-edge pair being inserted',description:'Inspect the matching pair and target slot. Play a representative F2L example before building your own practice pool.',note:'Verified F2L example · '+f2lPracticePreview.name});
 
+  const selectedGroupLabel = () => {
+    if(pf.cat==='all')return pf.groupBy==='white'?'all white directions':'all A/B/C groups';
+    if(pf.groupBy==='white'){
+      const face=pf.cat.startsWith('white-')?pf.cat.slice(6):'';
+      return F2L_WHITE_META[face]?.label||'selected white direction';
+    }
+    return 'Order '+pf.cat+' · '+L.CATEGORIES[pf.cat];
+  };
   const descriptions = {
-    random: 'Random cases from the selected F2L group and difficulty.',
-    level: 'Cases from the selected level, with no progression locks.',
-    mixed: 'Every level gets an equal chance to appear.',
-    selected: 'Only the cases you checked in the A/B/C folders are included.'
+    random: () => 'Random cases from '+selectedGroupLabel()+' and the selected difficulty.',
+    level: () => 'Level '+pf.level+' cases from '+selectedGroupLabel()+', respecting your current unlocks.',
+    mixed: () => 'Balanced level selection from '+selectedGroupLabel()+'.',
+    selected: () => 'Only the cases you checked in the A/B/C custom list are included.'
   };
   const updateSummary = () => {
     const count = poolCases().length;
     $('#practiceCount').textContent = count + ' case' + (count === 1 ? '' : 's') + ' available';
-    $('#practiceDescription').textContent = descriptions[pf.type];
+    $('#practiceDescription').textContent = descriptions[pf.type]();
     $('#goRand').disabled = count === 0;
     $('#goRand').textContent = pf.type === 'selected' ? 'Start custom practice' :
       pf.type === 'level' ? 'Start Level ' + pf.level + ' practice' :
-      pf.type === 'mixed' ? 'Start mixed practice' : 'Start random F2L practice';
+      pf.type === 'mixed' ? 'Start mixed practice' :
+      pf.cat!=='all' ? 'Start '+selectedGroupLabel()+' practice' : 'Start random F2L practice';
+    const tip=$('#practiceOrientationTip');
+    if(tip)tip.hidden=pf.groupBy!=='white';
   };
   $$('#practiceModes button').forEach(b => b.onclick = () => {
     pf.type = b.dataset.mode;
@@ -2748,11 +2781,16 @@ function pPractice(parts, q) {
     $('#practiceCustom').style.display = pf.type === 'selected' ? 'block' : 'none';
     updateSummary();
   });
-  $$('#practiceCategories button').forEach(b => b.onclick = () => {
-    pf.cat = b.dataset.category;
-    $$('#practiceCategories button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+  $('[data-practice-groupby]').forEach(button=>button.onclick=()=>{
+    pf.groupBy=button.dataset.practiceGroupby;
+    pf.cat='all';
+    $('[data-practice-groupby]').forEach(item=>{
+      const on=item===button;item.classList.toggle('on',on);item.setAttribute('aria-pressed',String(on));
+    });
+    renderCategoryButtons();
     updateSummary();
   });
+  renderCategoryButtons();
   $('#fDiff').onchange = e => { L.settings().difficulty = e.target.value; L.save(); updateSummary(); };
   $('#fLevel').onchange = e => { pf.level = e.target.value; updateSummary(); };
   $$('[data-case-select]').forEach(box => box.onchange = () => {
