@@ -1855,7 +1855,7 @@ function mountTrainer(host, o) {
   renderSide(); return T; }
 
 // ---------- practice ----------
-const pf = { stage: 'f2l', cat: 'all', type: 'random', level: '1', selected: new Set(), ollType: 'two-look', ollGroup: 'dot', ollSelected: new Set(), lastOLL: null, pllType: 'two-look', pllGroup: 'edges', pllSelected: new Set(), lastPLL: null };
+const pf = { stage: 'f2l', cat: 'all', groupBy: 'white', type: 'random', level: '1', selected: new Set(), ollType: 'two-look', ollGroup: 'dot', ollSelected: new Set(), lastOLL: null, pllType: 'two-look', pllGroup: 'edges', pllSelected: new Set(), lastPLL: null };
 function practiceStageCases() { return pf.stage === 'f2l' ? L.unlockedCases() : []; }
 function poolCases() {
   let p = practiceStageCases();
@@ -1863,8 +1863,12 @@ function poolCases() {
   if (pf.type === 'selected') return p.filter(c => pf.selected.has(c.id));
   if (pf.type === 'level') p = p.filter(c => pf.level === '5' ? c.core : String(Math.min(4, c.level)) === pf.level && L.levelUnlocked(+pf.level));
   const st = L.settings();
-  return p.filter(c => (pf.cat === 'all' || c.category === pf.cat) &&
-    (st.difficulty === 'All' || c.difficulty === st.difficulty));
+  return p.filter(c => {
+    const inGroup = pf.cat === 'all' || (pf.groupBy === 'white'
+      ? pf.cat.startsWith('white-') && f2lCaseOrientation(c).whiteFace === pf.cat.slice(6)
+      : c.category === pf.cat);
+    return inGroup && (st.difficulty === 'All' || c.difficulty === st.difficulty);
+  });
 }
 let lastRandom = null;
 function pickRandom() {
@@ -1879,7 +1883,8 @@ function pickRandom() {
 function startRandom() {
   const c = pickRandom();
   if (!c) return toast('No unlocked cases match this practice setup.');
-  go('/practice/run?case=' + encodeURIComponent(c.id) + '&mode=' + encodeURIComponent(pf.type));
+  const params = new URLSearchParams({case:c.id,mode:pf.type,groupBy:pf.groupBy,group:pf.cat});
+  go('/practice/run?' + params.toString());
 }
 function ollPracticePool() {
   if (pf.ollType === 'two-look') return OLL_DATA.twoLookCases();
